@@ -1,11 +1,11 @@
 import { jobReferenceBlock } from '../../../assistant/prompts/reference-doc'
-import { gateTerms } from '../../../assistant/relevance/lexical-gate'
-import { selectSections } from '../../../assistant/relevance/reference-sections'
+import { selectSections } from '../../../assistant/relevance/section-ranking'
 import type { AssistSnapshot } from './suggestion-requests'
 
 // Background sources for one request (docs/plans/relevance-ask-chat-screenshots.md, A2): the
-// reference document sections the current exchange concerns, plus the (already gated)
-// past-meeting evidence, and a record of exactly what was included, so validation reads the
+// reference document sections, only when the current exchange names one of the document's
+// identifiers (section-ranking.ts), plus the past-meeting evidence the retrieval worker already
+// gated on the same exchange, and a record of exactly what was included, so validation reads the
 // inclusion itself rather than guessing it from the answer's wording.
 
 /** What one request included from background sources; empty lists mean nothing was. */
@@ -23,15 +23,14 @@ const EVIDENCE_LABEL = /^\[(?:transcript|generated summary): .*\]$/gm
  *  and the questions it carries, the question, or the typed request), appended to its user
  *  content, and the record of what it holds. */
 export function pullSources(
-  snap: Pick<AssistSnapshot, 'referenceSections' | 'window'>,
+  snap: Pick<AssistSnapshot, 'reference' | 'window'>,
   exchange: string,
   evidence = '',
 ): { context: string; sourcePull: SourcePull } {
   const recent = snap.window.slice(-EXCHANGE_FINALS).map((l) => l.text)
-  const pulled = selectSections(
-    snap.referenceSections ?? [],
-    gateTerms([exchange, ...recent].join('\n')),
-  )
+  const pulled = snap.reference
+    ? selectSections(snap.reference, [exchange, ...recent].join('\n'))
+    : []
   return {
     context: jobReferenceBlock(pulled.map((p) => p.section)) + evidence,
     sourcePull: {

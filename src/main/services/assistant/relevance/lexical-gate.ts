@@ -1,11 +1,11 @@
 import { COMMON_WORDS } from './common-words'
 
-// The relevance gate shared by the reference document and past-meeting evidence
-// (docs/plans/relevance-ask-chat-screenshots.md, A2): background material reaches a prompt only
-// when the current exchange names enough of the material's own specific terms. Lexical on
-// purpose: deterministic, instant at request time, and auditable through the matched terms.
+// Lexical relevance terms (docs/plans/relevance-ask-chat-screenshots.md, A2): the past-meeting
+// evidence gate (a hit reaches a prompt only when the exchange names enough of its specific
+// terms) and the ranking of reference-doc sections once the identifier gate (doc-identifiers.ts)
+// has opened. Deterministic, instant at request time, and auditable through the matched terms.
 
-/** Minimum gate score for a candidate to be included (see `gateScore`). */
+/** Minimum gate score for a past-meeting hit to be included (see `gateScore`). */
 export const GATE_THRESHOLD = 5
 
 const NEGATIONS = new Set(['not', 'no', 'without', 'except', 'besides', 'never'])
@@ -13,8 +13,22 @@ const NEGATIONS = new Set(['not', 'no', 'without', 'except', 'besides', 'never']
 const NEGATION_REACH = 3
 const TOKEN = /[\p{L}\p{N}_][\p{L}\p{N}_.-]*[\p{L}\p{N}_]|[\p{L}\p{N}]/gu
 
-function tokens(text: string): string[] {
+export function tokens(text: string): string[] {
   return text.replace(/n['’]t\b/gi, ' not').match(TOKEN) ?? []
+}
+
+/** The text with every negation, and the words within its reach, blanked out. */
+export function maskNegated(text: string): string {
+  let reach = 0
+  return text.replace(/n['’]t\b/gi, ' not').replace(TOKEN, (raw) => {
+    if (NEGATIONS.has(raw.toLowerCase())) {
+      reach = NEGATION_REACH
+      return ' '
+    }
+    if (reach === 0) return raw
+    reach--
+    return ' '
+  })
 }
 
 /** An identifier-shaped term counts double: a letter plus a digit, an underscore or an inner
@@ -40,7 +54,17 @@ export function gateTerms(text: string): Map<string, number> {
   return terms
 }
 
-/** Every lowercase term a candidate text contains (a reference section or a past-meeting hit). */
+/** How often each lowercase term occurs in a text (a reference section). */
+export function termCounts(text: string): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const t of tokens(text)) {
+    const term = t.toLowerCase()
+    counts.set(term, (counts.get(term) ?? 0) + 1)
+  }
+  return counts
+}
+
+/** Every lowercase term a candidate text contains (a past-meeting hit). */
 export function candidateTerms(text: string): Set<string> {
   return new Set(tokens(text).map((t) => t.toLowerCase()))
 }

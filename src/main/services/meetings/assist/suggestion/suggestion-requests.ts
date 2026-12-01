@@ -20,7 +20,7 @@ import {
 } from '../../../assistant/coach/coach-prompts'
 import { suggestionTimeoutMs, type SuggestionTrigger } from './suggestion-in-flight'
 import type { SuggestionRequest } from './suggestion-runner'
-import type { ReferenceSection } from '../../../assistant/relevance/reference-sections'
+import type { ReferenceIndex } from '../../../assistant/relevance/reference-sections'
 import { pullSources } from './source-pull'
 
 // Turns "what the meeting looks like right now" plus the saved settings into a complete,
@@ -44,9 +44,9 @@ export interface AssistSnapshot {
   assistanceMode?: AssistanceMode
   /** The meeting's cached system prompt: persona + job context pack + glossary. */
   system: string
-  /** The job reference document split at Start; a request attaches only the sections its own
-   *  exchange concerns (source-pull.ts). */
-  referenceSections?: readonly ReferenceSection[]
+  /** The job reference document prepared at Start; a request attaches sections only when its
+   *  own exchange names one of the document's identifiers (source-pull.ts). */
+  reference?: ReferenceIndex
   window: TranscriptLine[]
   names?: SpeakerNames
   /** Headlines of suggestions already shown this meeting, oldest first (next points). */
