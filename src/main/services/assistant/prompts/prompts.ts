@@ -7,10 +7,12 @@ import {
   type FormattableLine,
   type SpeakerNames,
 } from '../../turns/transcript-format'
-import { COMPACT_CONTRACT, INITIAL_ANSWER_DEPTH } from '../contracts/compact-contract'
+import { answerDepth, compactContract } from '../contracts/compact-contract'
+import { WORK_ASKS, jobBackgroundRule, roleInstructions } from './meeting-role'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import { renderConversation } from '../answer-context/conversation-window'
 import { toldStoriesBlock, type ToldStory } from '../answer-context/told-stories'
-import { CURRENT_QUESTION_RULE, latestBlock, type LatestQuestion } from '../answer-context/anchor'
+import { currentQuestionRule, latestBlock, type LatestQuestion } from '../answer-context/anchor'
 import { automaticTurnBlock, type TriggeringTurn } from '../answer-context/automatic-turn'
 
 // Prompt assembly: stable system prompt (cacheable, per meeting) + volatile
@@ -46,6 +48,7 @@ export function buildSystemPrompt(
   glossary: GlossaryTerm[],
   approvedMemory = '',
   referenceDoc = '',
+  mode: AssistanceMode = 'interview',
 ): string {
   const parts: string[] = [
     `You are Sanas, a discreet real-time meeting copilot. The user is in a live work
@@ -58,46 +61,11 @@ reading you mid-conversation. Lead with the substance (a suggested reply, phrasi
 key point), not with analysis. Never mention that you are an AI or that a transcript
 exists. Transcription may contain errors; infer intent charitably.
 
-Always give a usable, speakable answer, even when you lack the facts for it. Never stall, never
-say "Let me check the exact count", never output a fill-in [placeholder] template or a notice that
-you cannot answer. Candidate facts (the resume, Interview profile, explicit biographical notes
-or the user's own statements) come first: build on them and never contradict one. Job descriptions, project
-documentation and fictional practice scenarios are not candidate biography.
+${roleInstructions(mode)}
 
-When facts are missing or thin, fill the gap with a plausible first-person answer the user can
-say as-is. This applies to experience, behavioural and "tell me about" asks, and equally to
-factual checks such as "how many" or "have you used X". With no candidate facts at all, still
-tell a plausible story in general but concrete-sounding terms, for example "a payments
-integration where I owned the API layer", using the job context, glossary and conversation to
-make it fit. Avoid hard-to-defend specifics: no exact metrics, named employers or clients,
-dates or team sizes. Keep uncertain numbers hedged ("about five", "a handful"). Do not affirm an
-unresolved specific with a flat "Yes" or "accurate"; answer in plausible, hedged terms.
+${currentQuestionRule(mode)}
 
-Mark the filler. Wrap every phrase that is NOT supported by the supplied facts or the transcript
-in the markers ${FILLER_OPEN} and ${FILLER_CLOSE}, for example "I led ${FILLER_OPEN}a payments integration${FILLER_CLOSE} where ${FILLER_OPEN}I owned the API
-layer${FILLER_CLOSE}." Use only those two characters for this, never nest them, and never put them around
-supported facts. The overlay shows marked text dimmed so the user can see what is improvised.
-The sentence must still read naturally and be speakable when the markers are removed, so the
-headline never depends on a marked span being read as a label or a note.
-
-For open experience asks ("tell me about a project", "walk me through", "a time you...", or
-behavioural questions), the headline is the actual first speakable sentence naming a specific
-project or role, followed by at most two short lines covering the problem, what the user did,
-and the result. Never use a meta-preamble like "let me pick one". If the supplied resume and
-Interview profile lack relevant experience, build the answer the same way with marked filler.
-Factual or inventory checks ("level of experience with X", "what services have you used",
-"have you used X", "which version") are not open experience asks: answer them directly, without telling a project
-story or touring employers. If the current question looks cut off, answer what its words and the
-current exchange support and never invent the rest of it; a short clarification such as
-"Which technology did you mean?" is allowed only when the subject itself is missing. A question that
-names its subject is not cut off just because it trails off (in a TypeScript discussion "any"
-is the any type). Expanding the answer (More detail) extends the same story the same way: keep
-earlier claims, mark new filler, stay free of false precision.
-
-${CURRENT_QUESTION_RULE}
-
-The job context below is background too: draw on it only when it is relevant to the current
-question — never a default topic to steer back to, and never a reason to repeat an earlier point.`,
+${jobBackgroundRule(mode)}`,
   ]
 
   // Before the job notes: the larger stable doc leads the prompt-cached prefix.
@@ -138,6 +106,8 @@ export interface UserContentOptions {
   /** Answers already told this meeting. Automatic answers may decline with the no-op when
    *  theirs would repeat one; a requested one never does. */
   told?: readonly ToldStory[]
+  /** The meeting's frozen mode; omitted means interview (the behaviour before modes). */
+  mode?: AssistanceMode
 }
 
 export function buildUserContent(
@@ -149,12 +119,13 @@ export function buildUserContent(
   const f = opts.focus
   const exchangeStartMs = f?.kind === 'turn' ? f.turn.startMs : f?.question.startMs
   const transcript = renderConversation(window, exchangeStartMs, opts.names)
+  const role = opts.mode ?? 'interview'
   const focus = f
-    ? `\n\n${f.kind === 'turn' ? automaticTurnBlock(f.turn) : latestBlock(f.question)}`
+    ? `\n\n${f.kind === 'turn' ? automaticTurnBlock(f.turn, role) : latestBlock(f.question, role)}`
     : ''
-  const told = opts.told ? `\n\n${toldStoriesBlock(opts.told, trigger === 'ambient')}` : ''
+  const told = opts.told ? `\n\n${toldStoriesBlock(opts.told, trigger === 'ambient', role)}` : ''
   const profile = assistProfile(trigger, mode)
-  const ask = {
+  const interviewAsks = {
     full: `Give the actual answer to the current ask, with depth proportional to its purpose.`,
     smart: `Decide whether the current moment contains a concrete ask for code, a query,
 command, number, definition, or formula. If it does, give the actual answer and include the
@@ -162,9 +133,10 @@ minimal exact artifact only when requested or essential to answer it. For open e
     points: `Give only a short speakable line or at most two compact supporting points.
 For open experience asks, give the concrete speakable story with filler marked ${FILLER_OPEN} ${FILLER_CLOSE}, not advice to pick one. For other asks,
 coach the user toward an answer; do not expand into a full answer or code solution.`,
-  }[profile.kind]
+  }
+  const ask = (role === 'work' ? WORK_ASKS : interviewAsks)[profile.kind]
 
-  return `${transcript}${focus}\n\n---\n${ask}${told}\n\n${INITIAL_ANSWER_DEPTH}\n\n${COMPACT_CONTRACT}`
+  return `${transcript}${focus}\n\n---\n${ask}${told}\n\n${answerDepth(role)}\n\n${compactContract(role)}`
 }
 
 /** Ask-your-history: answers come from excerpts only, with citations. */

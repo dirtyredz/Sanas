@@ -1,6 +1,7 @@
 import type { CoverageSnapshot } from '../../../assistant/coach/coverage/ledger'
 import { meetingContextBlock } from '../../../assistant/live-controls/prompts'
 import type { Settings } from '@shared/types'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import { speakerLabel, type SpeakerNames } from '../../../turns/transcript-format'
 import type { CompletedTurn } from '../../../turns/types'
 import {
@@ -37,6 +38,8 @@ export interface AssistSnapshot {
   meetingId: number
   /** The meeting clock (audio received), which stored suggestion times use. */
   atMs: number
+  /** The meeting's frozen assistance mode; omitted means interview (pre-mode behaviour). */
+  assistanceMode?: AssistanceMode
   /** The meeting's cached system prompt: persona + job context pack + glossary. */
   system: string
   window: TranscriptLine[]
@@ -126,6 +129,7 @@ export function answerRequest(
         names: snap.names,
         focus,
         told: snap.told,
+        mode: snap.assistanceMode,
       }) +
       meetingContext(snap) +
       evidence,
@@ -274,6 +278,7 @@ export function coachRequest(
         names: snap.names,
         recent: snap.recent,
         question: input.question ? promptQuestion(snap, input.question) : undefined,
+        mode: snap.assistanceMode,
       }),
     maxTokens: COACH_PROFILE.maxTokens,
     effort: COACH_PROFILE.effort,

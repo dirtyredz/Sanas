@@ -347,7 +347,7 @@ export function startMeeting(
 
     // no await between resolving the job's saved resume and creating the meeting: the
     // snapshot is exactly what was saved when Start ran
-    const { resume, interviewProfile } = resolveStartGrounding(
+    const { resume, interviewProfile, assistanceMode } = resolveStartGrounding(
       jobId,
       request,
       settings.interviewProfile,
@@ -361,6 +361,7 @@ export function startMeeting(
         meetingContext: request.meetingContext,
         resume,
         interviewProfile,
+        assistanceMode,
       },
     )
     capture.meetingChanged() // drafts and feedback belong to one meeting

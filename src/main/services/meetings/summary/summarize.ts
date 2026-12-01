@@ -93,11 +93,15 @@ export async function summarizeStoredMeeting(meetingId: number): Promise<Meeting
   // same job context the live meeting would have had, rebuilt from the DB
   const job = getJob(meeting.jobId)
   const presentation = hasLegacySlides(meetingId)
+  const grounding = getMeetingGrounding(meetingId)
   const systemPrompt =
     buildSystemPrompt(
       presentation && job ? { ...job, talkingPoints: '' } : job,
       listGlossary(meeting.jobId),
-    ) + meetingCandidateFacts(getMeetingGrounding(meetingId))
+      '',
+      '',
+      grounding.mode,
+    ) + meetingCandidateFacts(grounding)
   // marked while it runs: merge must not fold a meeting whose summary is still coming
   await whilePostProcessing(meetingId, () => summarizeLines(meetingId, lines, systemPrompt))
   return getMeeting(meetingId) ?? meeting

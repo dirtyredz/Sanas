@@ -1,6 +1,6 @@
 import type { Admission, ManualRequest } from '@shared/live-controls/types'
 import type { SuggestionGroundingRow } from '../../../../db/repos/suggestion/suggestion-grounding'
-import { COMPACT_CONTRACT } from '../../../assistant/contracts/compact-contract'
+import { compactContract } from '../../../assistant/contracts/compact-contract'
 import {
   AUDIENCE_INSTRUCTION,
   DETAIL_INSTRUCTION,
@@ -118,7 +118,7 @@ export function manualRequest(
       '\n<typed-request>\n' +
       input.text +
       '\n</typed-request>\n' +
-      COMPACT_CONTRACT,
+      compactContract(snap.assistanceMode ?? 'interview'),
   }
 }
 
