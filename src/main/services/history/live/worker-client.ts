@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads'
-import { join } from 'node:path'
+import { outPath } from '../../../paths/out-path'
 import type { RetrievalQuery, RetrievalReply } from './protocol'
 
 /** One in-flight query, no unbounded message queue. Timeouts recycle a stalled worker. */
@@ -21,7 +21,7 @@ export class HistoryWorker {
   start(): void {
     if (this.worker || this.retiring) return
     try {
-      const worker = (this.worker = new Worker(join(__dirname, '../history-worker.js'), {
+      const worker = (this.worker = new Worker(outPath('main', 'history-worker.js'), {
         workerData: { path: this.path },
       }))
       this.startup = setTimeout(() => this.dispose(), 2000)

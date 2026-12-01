@@ -11,6 +11,7 @@ const f = vi.hoisted(() => ({
   closed: null as (() => void) | null,
 }))
 vi.mock('electron', () => ({
+  app: { getAppPath: () => '/app.asar' },
   screen: {
     getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1536, height: 864 } }),
     getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1536, height: 864 } }],

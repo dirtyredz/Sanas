@@ -19,6 +19,7 @@ vi.mock('node:worker_threads', () => ({
     }
   },
 }))
+vi.mock('electron', () => ({ app: { getAppPath: () => '/app.asar' } }))
 import { HistoryWorker } from './worker-client'
 afterEach(() => {
   f.workers = []

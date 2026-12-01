@@ -1,5 +1,5 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions, type WebPreferences } from 'electron'
-import { join } from 'node:path'
+import { outPath } from '../paths/out-path'
 
 /** Per-window webPreferences that may be added on top of the shared security baseline. */
 export type AppWindowExtraPreferences = Pick<
@@ -19,7 +19,7 @@ export interface AppWindowOptions {
  *  renderer itself stays isolated (contextIsolation on, no node integration). */
 export function appWebPreferences(extra: AppWindowExtraPreferences = {}): WebPreferences {
   return {
-    preload: join(__dirname, '../preload/index.js'),
+    preload: outPath('preload', 'index.js'),
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: false,
@@ -38,5 +38,5 @@ export function createAppWindow(opts: AppWindowOptions): BrowserWindow {
 export function loadAppPage(window: BrowserWindow, page: string): Promise<void> {
   return process.env.ELECTRON_RENDERER_URL
     ? window.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}`)
-    : window.loadFile(join(__dirname, '../renderer', page))
+    : window.loadFile(outPath('renderer', page))
 }
