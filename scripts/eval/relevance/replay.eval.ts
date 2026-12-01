@@ -19,6 +19,7 @@ import {
   type MeetingData,
   type StoredRequest,
 } from './dataset'
+import { a2Report, type A2Row } from './a2-report'
 import { RUBRIC, scoreAnswer, summarize, type RateSummary, type RowScore } from './rubric'
 
 // Work-meeting relevance replay (docs/plans/relevance-ask-chat-screenshots.md, Validation).
@@ -126,6 +127,8 @@ interface ReplayRow {
   unavailable: string[]
   /** The meeting's frozen assistance mode in this tree (null: the tree predates modes). */
   assistanceMode: string | null
+  /** A2: what the builder included from the reference doc and past meetings (detail: its source's). */
+  sourcePull: A2Row['sourcePull']
   answer: string | null
   error: string | null
   score: RowScore | null
@@ -277,7 +280,10 @@ async function replayMeeting(
   const names: ReadonlyMap<number, string> = p.speakerNameMap(meeting.id)
   const shown = new p.ShownLedger()
   const coverage = new p.CoverageLedger(prompts.coverageCatalog)
-  const produced = new Map<number, { userContent: string; answer: string }>()
+  const produced = new Map<
+    number,
+    { userContent: string; answer: string; sourcePull: A2Row['sourcePull'] }
+  >()
   const pendingShown: { at: number; text: string; purpose: string; manualKind: string | null }[] =
     []
   const firstRun = env.EVAL_REPLAY_RUN === '1'
@@ -498,8 +504,13 @@ async function replayMeeting(
         }
       if (answer === null && !error) error = 'no answer supplied'
     }
+    const pull: A2Row['sourcePull'] = !built
+      ? null
+      : (built.sourcePull ??
+        (req.kind === 'detail' ? produced.get(req.sourceSuggestionId ?? -1)?.sourcePull : null) ??
+        null)
     if (built && answer !== null) {
-      produced.set(req.id, { userContent: built.userContent, answer })
+      produced.set(req.id, { userContent: built.userContent, answer, sourcePull: pull })
       if (!answer.trimStart().startsWith(RUBRIC.suppressed.prefix))
         pendingShown.push({
           at: req.tMs + SHOWN_LAG_MS,
@@ -526,6 +537,7 @@ async function replayMeeting(
         !!built && withoutEvidence(built.userContent) === withoutEvidence(req.storedPrompt),
       unavailable,
       assistanceMode: frozen.assistanceMode ?? null,
+      sourcePull: pull,
       answer,
       error,
       score: answer !== null ? scoreAnswer(answer, req.rubricContext) : null,
@@ -630,6 +642,7 @@ function writeSummary(data: Dataset): void {
       )
     }
   }
+  lines.push(...a2Report(runs))
   writeFileSync(join(out, 'summary.md'), lines.join('\n') + '\n')
   writeFileSync(
     join(out, 'manifest.json'),

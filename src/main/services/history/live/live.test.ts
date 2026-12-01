@@ -11,19 +11,38 @@ it('searches summary-only facts, scopes current ownership and maintains triggers
   const { db, sqlite } = sqliteTestDatabase()
   try {
     runMigrations(db)
+    // five specific terms: enough to pass the relevance gate (lexical-gate.ts)
+    const atlas = 'Atlas ledger rollout forecast pipeline'
+    const borealis = 'Borealis ledger rollout forecast pipeline'
     db.exec(`INSERT INTO jobs(id,name) VALUES(1,'Unsorted'),(2,'Acme'),(3,'Other');
     INSERT INTO meetings(id,job_id,title,ended_at,summary,practice) VALUES
-    (1,2,'Past','now','Atlas 42',0),(2,2,'Current','now','Atlas current',0),(3,3,'Other','now','Atlas wrong',0),
-    (4,2,'Live',NULL,'Atlas live',0),(5,2,'Practice','now','Atlas practice',1),(6,1,'Bucket','now','Atlas bucket',0);`)
-    expect(liveHits(db, 2, 2, 'Atlas').map((h) => h.meetingId)).toEqual([1])
-    db.exec("UPDATE meetings SET summary='Borealis' WHERE id=1")
+    (1,2,'Past','now','${atlas} 42',0),(2,2,'Current','now','${atlas} current',0),(3,3,'Other','now','${atlas} wrong',0),
+    (4,2,'Live',NULL,'${atlas} live',0),(5,2,'Practice','now','${atlas} practice',1),(6,1,'Bucket','now','${atlas} bucket',0);`)
+    expect(liveHits(db, 2, 2, atlas).map((h) => h.meetingId)).toEqual([1])
+    db.exec(`UPDATE meetings SET summary='${borealis}' WHERE id=1`)
     expect(liveHits(db, 2, 2, 'Atlas')).toEqual([])
-    expect(liveHits(db, 2, 2, 'Borealis')).toHaveLength(1)
+    expect(liveHits(db, 2, 2, borealis)).toHaveLength(1)
     db.exec('UPDATE meetings SET job_id=3 WHERE id=1')
-    expect(liveHits(db, 2, 2, 'Borealis')).toEqual([])
+    expect(liveHits(db, 2, 2, borealis)).toEqual([])
     expect(() => liveHits(db, 2, 2, '" OR * ( :')).not.toThrow()
     db.exec('DELETE FROM meetings WHERE id=1')
-    expect(liveHits(db, 3, 2, 'Borealis')).toEqual([])
+    expect(liveHits(db, 3, 2, borealis)).toEqual([])
+  } finally {
+    sqlite.close()
+  }
+})
+it('drops past-meeting hits that fail the relevance gate for the query', () => {
+  const { db, sqlite } = sqliteTestDatabase()
+  try {
+    runMigrations(db)
+    db.exec(`INSERT INTO jobs(id,name) VALUES(2,'Acme');
+    INSERT INTO meetings(id,job_id,title,ended_at,summary,practice) VALUES
+    (1,2,'Past','now','Atlas ledger rollout forecast pipeline',0),(2,2,'Current','now','',0);`)
+    // the index matches one shared term; the gate needs the hit to concern the exchange
+    expect(liveHits(db, 2, 2, 'Atlas budget')).toEqual([])
+    expect(liveHits(db, 2, 2, 'Atlas ledger rollout forecast pipeline')).toHaveLength(1)
+    // negated terms do not count toward the gate
+    expect(liveHits(db, 2, 2, 'not Atlas ledger rollout forecast pipeline')).toEqual([])
   } finally {
     sqlite.close()
   }
