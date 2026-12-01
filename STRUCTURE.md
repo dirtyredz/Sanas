@@ -380,6 +380,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/shared/updates/` — renderer-safe update state and operation contracts.
 - `scripts/` — repository tooling plus release and owner-operation entry points.
 - `scripts/release/publish/` — `repo.mjs` (the one derivation of the GitHub owner/repo from `electron-builder.yml`; `Get-ReleaseRepo` in `owner/owner-run.ps1` shells to it), versioning, asset inventory, GitHub client, publication, package check and the owner-run `start.ps1` dispatch.
+- `scripts/owner/constellation-notes-cleanup.{ps1,cjs}` — show-only owner step: reads a COPY of the live DB, writes `.tmp/a2/notes-cleanup-diff.md` + `notes-archive.md` for the job 3 always-on Notes/Talking points cleanup; `-Apply` (guarded, backs up first) is the only write path.
 - `scripts/release/install/` — owner-run `install-latest.ps1`/`install-version.ps1` and `validate-download.mjs` (imports `../publish/assets.mjs`).
 - `scripts/release/smoke/` — owner/CI-run packaged `smoke.ps1` and `smoke.test.ts` (guards against hardcoded schema versions). Contract: `diagnostics/smoke.ts` reports `expectedSchemaVersion` from `db/migrations`, and `smoke.ps1` compares `schemaVersion` against it, so the two change together.
 - `scripts/git-hooks/` — `install.mjs` (wired to `npm run prepare`; copies hook sources into git's hooks dir, runs from any cwd), `pre-commit.sh` (lint-staged + full typecheck gate) and `install.test.ts`.
