@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { nextVersion, publishedReleases, stamp } from './version.mjs'
 it('allocates numerically above all published canonical tags, including prereleases', () => {
   expect(nextVersion([])).toBe('0.1.1')
@@ -45,4 +46,19 @@ it('stamps all three version fields in the supplied checkout only', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+it('loads only Node builtins and relative modules (the version job runs without npm ci)', () => {
+  const dir = dirname(fileURLToPath(import.meta.url))
+  const seen = new Set<string>()
+  const scan = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    const src = readFileSync(file, 'utf8')
+    for (const [, spec] of src.matchAll(/^import\s[^'"]*['"]([^'"]+)['"]/gm)) {
+      if (spec.startsWith('.')) scan(join(dirname(file), spec))
+      else expect(spec, file).toMatch(/^node:/)
+    }
+  }
+  scan(join(dir, 'version.mjs'))
+  expect(seen.size).toBeGreaterThan(2)
 })
