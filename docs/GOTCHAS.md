@@ -534,6 +534,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 ## Releases, upgrades and recovery
 
 - Vitest runs on Linux in CI, so PowerShell-dependent tests must be Windows-guarded; the Windows build job still runs the packaged smoke.
+- The release workflow's `version` job runs with NO `npm ci` (only node-setup): `version.mjs` and everything it imports (`github.mjs`, `repo.mjs`) may use only `node:` builtins and relative modules. A `js-yaml` import in `repo.mjs` broke every release from 2026-11 until fixed (run 46547875773); `version.test.ts` now scans for it. The `verify`/`build`/`publish` jobs do install dependencies.
 - Never hard-code the schema version in release scripts/tests: smoke.ts reports `expectedSchemaVersion` (from db/migrations/index.ts) and smoke.ps1 compares `schemaVersion` to it (a literal 8 broke Release when v9 landed).
 - Dev and installed Sanas share APPDATA/sanas. Close both before owner installation/backup; never run
   an older schema build after an upgrade. Future-schema startup fails instead of replacing data.
