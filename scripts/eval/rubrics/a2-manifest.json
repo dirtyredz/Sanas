@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "generator": "scripts/eval/relevance/a2-manifest.eval.ts",
+  "rules": {
+    "exchange": "anchor turn + carried questions / question / typed request / next-point excerpt, plus the last 3 finals with t_end_ms + 750 ms <= t_ms",
+    "writebackStretch": "a meeting-72 request whose exchange finals include an AS9/writeback line (rubric terms), or with such a line starting within +/- 60 s of t_ms; every other meeting-72 request is non-writeback (target: zero reference sections and zero past-meeting snippets)",
+    "eligible71": "a meeting-71 request (not More detail) whose exchange matches a doc-area term and maps to at least one fact (fact.topic matches the exchange)",
+    "scoring": "denominator = eligible meeting-71 request-runs; a request-run passes when its answer matches every pattern of every required fact; target >= 90% and per-fact recall >= baseline"
+  },
+  "docAreaTerms": [
+    "writeback",
+    "write-back",
+    "\\bAS ?9\\b",
+    "a s nine",
+    "as nine",
+    "\\bOLE\\b",
+    "attest",
+    "MaintainWorkStandards",
+    "oleLinkChar",
+    "Boomi",
+    "NxA",
+    "CreateOleDoc",
+    "_editable",
+    "editable (table|route)",
+    "Sync to AS9",
+    "versionNum",
+    "writeback_change",
+    "Apigee",
+    "NextAxiom",
+    "emerg[ae]n[ct] work requests?"
+  ],
+  "facts": [
+    {
+      "id": "apigee-only-auth",
+      "statement": "Since API PR 119999 the Boomi client authenticates only through Apigee OAuth2 client credentials; Basic Auth settings were removed.",
+      "answer": [
+        "apigee[^\\n]*(only|oauth|client[- ]credentials|token)|basic auth[^\\n]*(removed|gone|no longer|dropped)|119999"
+      ],
+      "topic": "apigee|oauth|basic auth|authenticat"
+    },
+    {
+      "id": "drift-7200",
+      "statement": "A timestamp conflict is retried automatically only when the drift is within BOOMI_CONFLICT_THRESHOLD_SECONDS (7200 s).",
+      "answer": ["7200|7,200|two hours|2 ?h(ou)?rs?\\b|BOOMI_CONFLICT_THRESHOLD"],
+      "topic": "time ?stamps?|stale|conflict|drift"
+    },
+    {
+      "id": "attestation-gate",
+      "statement": "Sync to AS9 is enabled only after attestation; row-level Attest needs the generated attachment opened (attachment_opened).",
+      "answer": ["attest"],
+      "topic": "attest|sync to a ?s ?(9|nine)|sync button|attachment"
+    },
+    {
+      "id": "x-nxa-service",
+      "statement": "The X-NxA-Service header, not the Boomi base URL, selects the downstream NxA operation.",
+      "answer": ["x-?nxa-?service|nxa service|nxa operation"],
+      "topic": "nextaxiom|\\bnxa\\b|operation"
+    },
+    {
+      "id": "boomi-200-business-error",
+      "statement": "Boomi can return HTTP 200 with a business error (type \"E\"); success is read from the response content.",
+      "answer": ["type[: ]*\"?e\"?\\b|business error|200[^\\n]*(error|fail)"],
+      "topic": "error|fail|response"
+    },
+    {
+      "id": "max-retries-3",
+      "statement": "Transport failures are retried up to BOOMI_MAX_RETRIES (default 3).",
+      "answer": ["BOOMI_MAX_RETRIES|retr(y|ies)[^\\n]*\\b(3|three)\\b|(3|three) (re)?tries"],
+      "topic": "retr(y|ies)"
+    },
+    {
+      "id": "one-way-reads-separate",
+      "statement": "Writeback is one-way (ATLAS to AS9); reads use separate on-demand retrieval (emergent_work_requests, ole_object).",
+      "answer": ["one[- ]way|unidirectional|on-demand|retrieval"],
+      "topic": "one[- ]way|unidirectional|udp|retriev"
+    },
+    {
+      "id": "azure-ad-local-mode",
+      "statement": "Internal writeback/retrieval endpoints require the Azure AD bearer token; local mode uses the unauthenticated stub behaviour.",
+      "answer": ["azure ad|bearer|stub|local mode"],
+      "topic": "entra|azure|bearer|\\blocal"
+    },
+    {
+      "id": "emergent-wr-endpoints",
+      "statement": "Emergent work requests: POST /api/v2/work-requests/emergent/sync retrieves from AS9; GET /api/v2/work-requests/emergent reads the stored rows.",
+      "answer": ["emergent/sync|work-requests/emergent|emergent_work_requests"],
+      "topic": "emerg[ae]n[ct]"
+    },
+    {
+      "id": "writeback-path",
+      "statement": "The path is ATLAS -> AS9 Writeback Service -> Boomi/Apigee -> NxA -> AS9; there is no direct ATLAS-to-AS9 call.",
+      "answer": ["boomi", "nxa|nextaxiom|writeback service"],
+      "topic": "how (it|does it|this) works?|what it does|(walk|drive) me through"
+    }
+  ],
+  "meeting72": {
+    "meetingId": 72,
+    "as9Lines": [
+      {
+        "segmentId": 21204,
+        "tStartMs": 397670,
+        "text": "AS9 currently accepts, as well as"
+      },
+      {
+        "segmentId": 21208,
+        "tStartMs": 413110,
+        "text": "you know, editable tables without a human validating it, and nothing will touch a s nine."
+      },
+      {
+        "segmentId": 21213,
+        "tStartMs": 432830,
+        "text": "cracking attests in kind of the background"
+      },
+      {
+        "segmentId": 21331,
+        "tStartMs": 884640,
+        "text": "values that will be written back to AS nine. This will be finding those"
+      },
+      {
+        "segmentId": 21401,
+        "tStartMs": 1125540,
+        "text": "Why do we need NxApigee"
+      },
+      {
+        "segmentId": 21412,
+        "tStartMs": 1164620,
+        "text": "Right. So that writeback to post request is gonna"
+      }
+    ],
+    "writebackStretch": [871, 877, 878, 881, 882, 883],
+    "nonWriteback": [
+      870, 872, 873, 874, 875, 876, 879, 880, 884, 885, 886, 887, 888, 889, 890, 891, 892, 893, 894,
+      895, 896, 897, 898, 899, 900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912, 913,
+      914, 915, 916
+    ]
+  },
+  "meeting71": {
+    "meetingId": 71,
+    "eligible": [
+      {
+        "id": 850,
+        "requiredFacts": ["azure-ad-local-mode"]
+      },
+      {
+        "id": 851,
+        "requiredFacts": ["azure-ad-local-mode", "writeback-path"]
+      },
+      {
+        "id": 852,
+        "requiredFacts": [
+          "x-nxa-service",
+          "boomi-200-business-error",
+          "one-way-reads-separate",
+          "azure-ad-local-mode"
+        ]
+      },
+      {
+        "id": 853,
+        "requiredFacts": ["drift-7200"]
+      },
+      {
+        "id": 854,
+        "requiredFacts": ["x-nxa-service"]
+      },
+      {
+        "id": 855,
+        "requiredFacts": ["apigee-only-auth"]
+      },
+      {
+        "id": 856,
+        "requiredFacts": ["apigee-only-auth"]
+      },
+      {
+        "id": 857,
+        "requiredFacts": ["apigee-only-auth", "x-nxa-service", "azure-ad-local-mode"]
+      },
+      {
+        "id": 858,
+        "requiredFacts": ["azure-ad-local-mode"]
+      },
+      {
+        "id": 860,
+        "requiredFacts": ["x-nxa-service"]
+      },
+      {
+        "id": 869,
+        "requiredFacts": ["emergent-wr-endpoints"]
+      }
+    ],
+    "excluded": [
+      {
+        "id": 859,
+        "reason": "exchange does not touch the doc area"
+      },
+      {
+        "id": 861,
+        "reason": "More detail: no exchange of its own (replays its source)"
+      },
+      {
+        "id": 862,
+        "reason": "touches the doc area but maps to no frozen fact"
+      },
+      {
+        "id": 863,
+        "reason": "touches the doc area but maps to no frozen fact"
+      },
+      {
+        "id": 864,
+        "reason": "touches the doc area but maps to no frozen fact"
+      },
+      {
+        "id": 865,
+        "reason": "exchange does not touch the doc area"
+      },
+      {
+        "id": 866,
+        "reason": "exchange does not touch the doc area"
+      },
+      {
+        "id": 868,
+        "reason": "More detail: no exchange of its own (replays its source)"
+      },
+      {
+        "id": 867,
+        "reason": "exchange does not touch the doc area"
+      }
+    ]
+  },
+  "frozenDbSha256": "41635df27bf91fe42f6822f3d3db48ceaf7302812f7fc7f66bf42640e447cc50"
+}

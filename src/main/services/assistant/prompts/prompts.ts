@@ -1,5 +1,4 @@
 import { jobMemoryBlock } from '../answer-context/job-memory'
-import { jobReferenceBlock } from './reference-doc'
 import { FILLER_CLOSE, FILLER_OPEN } from '@shared/suggestion/filler-marker'
 import type { GlossaryTerm, Job, WhisperMode } from '@shared/types'
 import {
@@ -47,7 +46,6 @@ export function buildSystemPrompt(
   job: Job | null,
   glossary: GlossaryTerm[],
   approvedMemory = '',
-  referenceDoc = '',
   mode: AssistanceMode = 'interview',
 ): string {
   const parts: string[] = [
@@ -68,9 +66,8 @@ ${currentQuestionRule(mode)}
 ${jobBackgroundRule(mode)}`,
   ]
 
-  // Before the job notes: the larger stable doc leads the prompt-cached prefix.
-  if (referenceDoc) parts.push(jobReferenceBlock(referenceDoc))
-
+  // The job reference document is never here: only the sections the current exchange concerns
+  // reach a request, in its user turn (assistant/relevance/reference-sections.ts).
   if (job) {
     const sections: [string, string][] = [
       ['Company info', job.companyInfo],

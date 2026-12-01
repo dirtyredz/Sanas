@@ -22,6 +22,7 @@ import {
   type AssistSnapshot,
 } from '../suggestion/suggestion-requests'
 import type { SuggestionHandle, SuggestionRequest } from '../suggestion/suggestion-runner'
+import { pullSources } from '../suggestion/source-pull'
 
 /** A request that carries a screenshot. Built only in main, from a fresh capture or a
  *  main-owned composer draft — never from renderer input directly. */
@@ -85,8 +86,10 @@ export function manualRequest(
   }
   if (input.kind === 'capture') {
     const question = input.text?.trim()
+    const sources = pullSources(snap, question ?? '')
     return {
       ...base,
+      sourcePull: sources.sourcePull,
       image: input.image,
       requestText: question || undefined,
       maxTokens: CAPTURE_MAX_TOKENS,
@@ -97,20 +100,26 @@ export function manualRequest(
         (question ? TYPED_CAPTURE_INSTRUCTION : CAPTURE_INSTRUCTION) +
         '\n' +
         context +
-        (question ? '\n<typed-request>\n' + question + '\n</typed-request>' : ''),
+        (question ? '\n<typed-request>\n' + question + '\n</typed-request>' : '') +
+        sources.context,
     }
   }
-  if (input.kind === 'audience')
+  if (input.kind === 'audience') {
+    const sources = pullSources(snap, '')
     return {
       ...base,
       effort: 'low',
       maxTokens: 200,
       timeoutMs: 25000,
-      userContent: AUDIENCE_INSTRUCTION + '\n' + context,
+      userContent: AUDIENCE_INSTRUCTION + '\n' + context + sources.context,
+      sourcePull: sources.sourcePull,
     }
+  }
+  const sources = pullSources(snap, input.text)
   return {
     ...base,
     requestText: input.text,
+    sourcePull: sources.sourcePull,
     userContent:
       TYPED_INSTRUCTION +
       '\n' +
@@ -118,7 +127,8 @@ export function manualRequest(
       '\n<typed-request>\n' +
       input.text +
       '\n</typed-request>\n' +
-      compactContract(snap.assistanceMode ?? 'interview'),
+      compactContract(snap.assistanceMode ?? 'interview') +
+      sources.context,
   }
 }
 
