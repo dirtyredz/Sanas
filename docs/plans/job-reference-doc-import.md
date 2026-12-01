@@ -25,3 +25,14 @@ Out of scope: any network/M365, auto refresh, folder import, PDF/DOCX, deletion-
 - New meeting's system prompt contains the `<job_reference>` block ahead of notes; an existing meeting keeps its snapshot.
 - `npm run gate` + vitest on affected paths pass.
 - Validation: none (no outcome claim beyond behavior covered by tests; owner checks on a real Job after install).
+
+## Validation
+
+Outcome is measurable only on the installed app with the owner's real doc, so this takes the post-apply exception (not "none"). Baseline (pre-change SHA 7c5e93f, measured by reading the code, no data needed): there is no Reference doc tab, no `job_reference_docs` table and no `<job_reference>` block; the Constellation system prompt contains only notes, talking points, glossary and facts. **Named post-apply check REFDOC-OWNER-01 (installed build, real Constellation job; item stays open until it passes):**
+
+1. Before import: start a meeting; the frozen system prompt has no `<job_reference>` block (baseline preserved).
+2. Click Import, pick `as9-doc-extract.md`: tab shows name, char count (~57k, under the 60,000 cap) and "Imported <time>"; nothing is read without the click (no import on launch, tab open, or meeting Start).
+3. Start a new meeting: the system prompt contains the `<job_reference>` block ahead of the notes; an already-running meeting keeps its original snapshot; re-import affects the next Start only.
+4. Ask a question only the doc answers (e.g. Apigee-only auth since PR 119999); the suggestion uses it. Cache reads (`cacheReadCount`) > 0 on request 2+ of a meeting.
+5. Over-cap (60,001 chars) and wrong-extension files are rejected with a clear error; Remove clears it.
+   Pass = all five on the installed SHA. Owner-run steps are scripted/driven by the lead where possible (steps 1–3 and 5 verifiable from the DB and logs without the owner); step 4 is a live Q&A check.
