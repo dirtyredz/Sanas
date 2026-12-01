@@ -164,6 +164,13 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 
 ## Meetings
 
+- **Assistance mode is fixed at Start.** `meetings.assistance_mode` is written once by `createMeeting`;
+  moving a meeting to another job later does not change it. The prompt/context builders take the mode as an
+  optional parameter and omitting it means `interview` (the legacy behaviour), so any new caller must pass
+  the meeting's mode (read via `getMeetingGrounding`). The v17 backfill marks an old meeting interview only if
+  it kept practice, a resume snapshot or a profile snapshot; an old meeting with an explicit Interview choice
+  and no resume is backfilled as work because that choice was never stored.
+
 - **Startup closes meetings stranded by an earlier process.** Before IPC can start a new
   meeting, main gives every non-live row with no `ended_at` an end based on its last persisted
   segment (`started_at + max(t_end_ms)`), or its start when no segment made it to disk. This

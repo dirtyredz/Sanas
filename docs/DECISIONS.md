@@ -2,6 +2,19 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-01 — Work vs interview assistance mode, resolved at Start and saved on the meeting
+
+Live assistance treated every meeting as an interview (resume stories, marked filler), so a work meeting got
+answers that circled back to the job context. `resolveAssistanceMode` (`shared/meeting/assistance-mode.ts`)
+now picks `work` or `interview` once at Start and `createMeeting` saves it in `meetings.assistance_mode`
+(migration v17). Interview signals: the explicit Interview toggle (defaults on with a saved resume, the same
+`interviewApplies` rule as the Interview profile), practice/mock, a saved resume or interview profile. No
+signal means work. In a work meeting the resume is owner background only, never biography to speak from.
+Old rows are backfilled as interview only if they kept a signal (practice, resume snapshot, profile
+snapshot); an explicit Interview choice that left no trace was never stored and cannot be recovered.
+Rejected: deriving the mode per request from the row (it cannot tell an explicit Interview with no resume
+from a work meeting).
+
 ## 2026-11-09 — Mock interviewer idle prompt timing is a global, not plan data
 
 `IDLE_PROMPT_MS` (30 s) and `IDLE_PROMPT_TEXT` in `mock-interview/turns/answer-wait.ts` stay module constants:
