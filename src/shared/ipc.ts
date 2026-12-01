@@ -81,6 +81,10 @@ export const IPC = {
   JobsGetResume: 'jobs:get-resume',
   JobsSetResume: 'jobs:set-resume',
   JobsImportResume: 'jobs:import-resume',
+  JobsGetReferenceDoc: 'jobs:get-reference-doc',
+  /** Native .txt/.md picker, read and save in main; only an explicit Import click invokes it. */
+  JobsImportReferenceDoc: 'jobs:import-reference-doc',
+  JobsRemoveReferenceDoc: 'jobs:remove-reference-doc',
   /** Authoritative counts of everything deleting a job removes, plus a confirmation token. */
   JobsDeletePreview: 'jobs:delete-preview',
   /** Consume the confirmation token: back up the database, then delete the job and its history. */

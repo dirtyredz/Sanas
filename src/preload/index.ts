@@ -2,6 +2,7 @@ import type { AnswerSelection } from '../shared/live-controls/types'
 import type { JobMemoryApi } from '../shared/jobs/memory'
 import type { CaptureFrame, CaptureProbe, CaptureReply } from '../shared/meeting/audio-capture'
 import type { MeetingResume } from '../shared/meeting/meeting-resume'
+import type { JobReferenceDoc } from '../shared/jobs/reference-doc'
 import type { SuggestionVisibility } from '../shared/live-controls/visibility'
 import type {
   MockPlanId,
@@ -241,6 +242,14 @@ const api = {
       ipcRenderer.invoke(IPC.JobsSetResume, jobId, resume),
     /** Native PDF/DOCX picker; resolves with an unsaved draft, or null when cancelled. */
     importResume: (): Promise<MeetingResume | null> => ipcRenderer.invoke(IPC.JobsImportResume),
+    /** The job's imported reference document (a frozen-at-Start prompt block), or null. */
+    getReferenceDoc: (jobId: number): Promise<JobReferenceDoc | null> =>
+      ipcRenderer.invoke(IPC.JobsGetReferenceDoc, jobId),
+    /** Native .txt/.md picker; main reads and saves it. Null when cancelled. */
+    importReferenceDoc: (jobId: number): Promise<JobReferenceDoc | null> =>
+      ipcRenderer.invoke(IPC.JobsImportReferenceDoc, jobId),
+    removeReferenceDoc: (jobId: number): Promise<void> =>
+      ipcRenderer.invoke(IPC.JobsRemoveReferenceDoc, jobId),
     /** Counts everything deleting the job removes; a token when deletion is allowed. */
     deletePreview: (jobId: number): Promise<JobDeletionPreview> =>
       ipcRenderer.invoke(IPC.JobsDeletePreview, jobId),

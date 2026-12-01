@@ -4,6 +4,7 @@ import { meetingInterviewProfileSchema } from './meeting-interview-profile-schem
 import { meetingSnapshotClearSchema } from './meeting-snapshot-clear-schema'
 import { meetingResumeSchema } from './meeting-resume-schema'
 import { jobResumeSchema } from './job-resume-schema'
+import { jobReferenceDocSchema } from './job-reference-doc-schema'
 import { applicationSchema } from './application-schema'
 import { practiceSchema } from './practice-schema'
 import type { Database } from 'better-sqlite3'
@@ -103,6 +104,7 @@ const migrations: string[] = [
   applicationSchema,
   jobMemorySchema,
   summarySearchSchema,
+  jobReferenceDocSchema,
 ]
 
 export const schemaVersion = migrations.length
