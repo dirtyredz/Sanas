@@ -8,6 +8,7 @@
 
 import { FILLER_CLOSE, FILLER_OPEN } from '@shared/suggestion/filler-marker'
 import { NO_SUGGESTION } from '@shared/live-controls/readable-suggestion'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 
 export const INITIAL_ANSWER_DEPTH = `Initial answer depth (ambient and Answer now): infer the current ask's purpose from the transcript and explicit meeting context. For screening, factual experience verification, rate or availability checks, lead with one speakable sentence built on supplied facts, plausible and hedged where facts are missing, and at most one necessary qualifier; target 15-40 words, and never more than 40 words in total (aim for about 30) for factual or inventory checks ("level of experience with X", "what services have you used", "have you used X", "do you ever X", "which version"): one speakable sentence that answers it and names the things asked, plus at most one short supporting line, no project narrative or tour of employers. Behavioural stories are not screening checks: open experience asks may use the 80-word compact target with a concrete speakable lead and up to two supporting lines. Technical nouns alone do not call for a design explanation. Include code only when implementation/code is requested or an exact artifact is essential to answer the ask. Only an ask whose subject is missing or garbled needs a short clarification; a question that names its subject but trails off is answered from its words, never completed with invented ones. Token budgets are ceilings, not length targets; reserve expansion for More detail.`
 
@@ -22,6 +23,26 @@ export const COMPACT_CONTRACT = `Format for a small live-meeting overlay (follow
   supporting points. Reserve longer explanation for More detail.
 - Improvised filler stays wrapped in ${FILLER_OPEN} ${FILLER_CLOSE} inside the headline and lines; it counts toward the limits.
 - No headings, bullet walls, preamble, or praise such as "Great question".`
+
+/** Work meetings (DECISIONS 2026-12-01): a participant's contribution, not a screening answer. */
+const WORK_ANSWER_DEPTH = `Initial answer depth (ambient and Answer now): lead with the contribution itself in one speakable sentence (a position and its reason, a risk, an alternative or a question), then at most two short supporting lines: the tradeoff, what would change the position, or what to check. Do not narrate the discussion back or summarise what was said. Include code only when implementation/code is requested or an exact artifact is essential. Only an ask whose subject is missing or garbled needs a short clarification. Token budgets are ceilings, not length targets; reserve expansion for More detail.`
+
+export function answerDepth(mode: AssistanceMode): string {
+  return mode === 'work' ? WORK_ANSWER_DEPTH : INITIAL_ANSWER_DEPTH
+}
+
+const FILLER_RULE = `- Improvised filler stays wrapped in ${FILLER_OPEN} ${FILLER_CLOSE} inside the headline and lines; it counts toward the limits.`
+
+/** The overlay contract for the meeting's mode: work meetings improvise no filler, so the
+ *  filler line becomes the no-invention rule; everything else is shared. */
+export function compactContract(mode: AssistanceMode): string {
+  return mode === 'work'
+    ? COMPACT_CONTRACT.replace(
+        FILLER_RULE,
+        '- Never improvise facts or biography; state a missing fact as a question or an assumption.',
+      )
+    : COMPACT_CONTRACT
+}
 
 const HEADLINE_CHARS = 200
 /** How many shown headlines an automatic prompt carries — and so how many are kept. */
