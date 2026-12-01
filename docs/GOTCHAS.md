@@ -293,9 +293,23 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   post-meeting summary no longer sees the doc at all; a request's `sourcePull` record is a fresh
   object per build, so speculative equality compares it by JSON (`promptMismatchCategories`
   reports `source-pull`), never by identity; More detail replays its source prompt and has no
-  `sourcePull` of its own. Past-meeting hits pass the same gate against the live query (capped
-  at 8 tokens), so at `GATE_THRESHOLD` 5 nearly every hit is dropped (on meetings 71/72 the best
-  hit scores 2): past-meeting retrieval is effectively off until the gate changes.
+  `sourcePull` of its own.
+- **The reference doc opens only on its own identifiers (A2 gate (c), 2026-12-01).** Shared
+  vocabulary never opens it: the exchange must name an identifier derived from the doc at Start
+  (`relevance/doc-identifiers.ts`), minus the committed stoplists in `identifier-terms.ts`
+  (generic tech words, the job's platform names ATLAS/WPC/Work Package Creator/work standards,
+  and the job's own name and company line). Traps: a new doc can derive a generic word as an
+  identifier (the proper-noun rule picked up "Center", "Story", "Basic"); add it to
+  `GENERIC_TERMS`, and re-freeze `scripts/eval/relevance/a2-identifiers.json` (the A2 report
+  flags drift). Derived camelCase is strict: "filePath" never matches "file path", only curated
+  terms join on a space. Identifiers match whole tokens only: meeting 72's STT token "NxApigee"
+  does not name Apigee, which keeps that meeting closed; a transcription that splits it would
+  open the doc. Negation masks 3 words ("not about writeback" names nothing).
+- **Past-meeting hits gate on the full exchange, not the search query.** The worker's FTS query
+  is capped at 8 tokens; the lexical gate (`GATE_THRESHOLD` 5) reads `RetrievalQuery.exchange`
+  (request text plus the last 3 finals, `exchangeText` in `source-pull.ts`). Even so, on
+  meetings 71/72 no hit passes, so past-meeting evidence is rare by design; do not gate it on
+  `query` again.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 

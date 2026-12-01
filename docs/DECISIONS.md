@@ -842,3 +842,21 @@ Start and each request attaches only the sections its own exchange (question/anc
 request records what it included (`sourcePull`) so validation reads inclusion, not wording. No
 owner toggle; the per-meeting switch stays a deferred escape hatch. Known gap at threshold 5:
 meeting 72 pulls nothing, but 5 of 11 doc-area meeting-71 requests also pull nothing (see plan).
+
+## 2026-12-01 — A2 gate (c): the reference doc opens on its own identifiers, then ranks by BM25
+
+The threshold-5 term gate missed half the doc-area requests, and any looser term gate opened on
+the platform words every meeting says. Gate (c) splits the question in two. WHETHER the doc is
+attached: only when the exchange names one of the doc's identifiers, derived at Start
+(code-shaped tokens, proper nouns the doc never writes in lowercase, 4+ digit non-year numbers)
+and curated by committed stoplists (generic tech words; the job's platform: ATLAS, WPC, Work
+Package Creator, work standards; the job's name and company) plus curated subject terms with
+their spoken forms ("AS nine", "write back", "emergant"). WHICH sections: BM25 over the named
+identifiers (weight 2) and the other exchange terms, only sections holding a named identifier,
+capped at 20k characters (about 5k tokens) with no section-count cap. Why no count cap: on the
+AS9 doc sections run from a few hundred to 5k characters; 3 sections covered 7/11 eligible
+meeting-71 requests' facts, 6 sections 9/11, 20k characters 10/11 (91%, target 90%), stable for
+identifier weights 1 to 3. The one miss (71:853, drift-7200) asks about the writeback_change
+table while the fact lives in "Retries"/"Configuration"; accepted. Meeting 72: 0 of 46 exchanges
+name an identifier. Past-meeting hits keep the threshold-5 term gate but read the full exchange
+(question/anchor plus the last 3 finals); 0 of 411 candidate hits pass it on 71/72, accepted.
