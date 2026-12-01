@@ -9,6 +9,10 @@ import { sha256 } from './dataset'
 // eligible meeting-71 answers. Called by replay.eval.ts when it writes summary.md.
 
 const MANIFEST_PATH = 'scripts/eval/rubrics/a2-manifest.json'
+/** The identifiers gate (c) derived from the job's reference document when the slice was
+ *  accepted; a run whose tree derives a different list is flagged, since the pull numbers then
+ *  measure a different gate. */
+const IDENTIFIERS_PATH = 'scripts/eval/relevance/a2-identifiers.json'
 
 interface SourcePull {
   reference: { index: number; heading: string; matched: string[] }[]
@@ -22,6 +26,8 @@ export interface A2Row {
   answer: string | null
   /** null: the tree predates the source-pull record. */
   sourcePull: SourcePull | null
+  /** The text of the pulled reference sections (absent: the replay predates the column). */
+  pulledText?: string | null
 }
 
 interface A2Run {
@@ -29,6 +35,8 @@ interface A2Run {
   ref: string
   run: number
   rows: A2Row[]
+  /** null identifiers: the tree predates gate (c). */
+  meetings?: { id: number; referenceIdentifiers?: string[] | null }[]
 }
 
 interface Manifest {
@@ -56,20 +64,42 @@ function hasFact(answer: string, patterns: string[]): boolean {
   return patterns.every((p) => new RegExp(p, 'i').test(answer))
 }
 
+/** The run's derived identifiers against the frozen list: "ok (n)", the differences, or why
+ *  there is nothing to compare. */
+function identifierDrift(run: A2Run, frozen: string[]): string {
+  const lists = (run.meetings ?? []).map((m) => m.referenceIdentifiers ?? null)
+  const derived = lists.find((l) => l?.length)
+  if (!derived) return lists.some((l) => l) ? 'none derived' : 'not recorded'
+  const have = new Set(derived)
+  const want = new Set(frozen)
+  const added = derived.filter((t) => !want.has(t))
+  const removed = frozen.filter((t) => !have.has(t))
+  if (!added.length && !removed.length) return `ok (${derived.length})`
+  const show = (xs: string[]): string => xs.slice(0, 8).join(' ') + (xs.length > 8 ? ' ...' : '')
+  return `DRIFT +${added.length} [${show(added)}] -${removed.length} [${show(removed)}]`
+}
+
 /** Markdown lines for summary.md. */
 export function a2Report(runs: A2Run[]): string[] {
   const raw = readFileSync(resolve(MANIFEST_PATH), 'utf8')
   const m = JSON.parse(raw) as Manifest
   const facts = new Map(m.facts.map((f) => [f.id, f.answer]))
+  const frozenIds = JSON.parse(readFileSync(resolve(IDENTIFIERS_PATH), 'utf8')) as {
+    terms: string[]
+  }
   const lines = [
     '',
     '## A2 source pull (reference doc and past meetings)',
     '',
-    `Manifest: ${MANIFEST_PATH} sha256 ${sha256(raw)}. Pull counts read the builder's sourcePull record; More detail rows carry their source's record.`,
+    `Manifest: ${MANIFEST_PATH} sha256 ${sha256(raw)}. Pull counts read the builder's sourcePull record; More detail rows carry their source's record. Identifiers are checked against ${IDENTIFIERS_PATH} (${frozenIds.terms.length} terms).`,
     '',
-    '| SHA | run | membership | 72 non-writeback requests with a pull (target 0) | 72 writeback-stretch requests with a pull | 71 eligible runs with doc pulled | 71 eligible runs with every mapped fact (target >= 90%) |',
-    '|---|---|---|---|---|---|---|',
+    '| SHA | run | membership | identifiers | 72 non-writeback requests with a pull (target 0) | 72 writeback-stretch requests with a pull | 71 eligible runs with doc pulled | 71 eligible runs with every mapped fact in PULLED text (target >= 90%) | 71 eligible runs with every mapped fact in the answer |',
+    '|---|---|---|---|---|---|---|---|---|',
   ]
+  const missingInPull = (row: A2Row | undefined, required: string[]): string[] | null =>
+    row?.pulledText == null
+      ? null
+      : required.filter((f) => !hasFact(row.pulledText!, facts.get(f) ?? []))
   const recall = new Map<string, Map<string, { hit: number; of: number }>>()
   for (const r of [...runs].sort((a, b) => a.run - b.run || a.sha.localeCompare(b.sha))) {
     const byId = (meeting: number): Map<number, A2Row> =>
@@ -93,9 +123,12 @@ export function a2Report(runs: A2Run[]): string[] {
     recall.set(r.sha, perFact)
     let docPulled = 0
     let complete = 0
+    let inPull: number | null = 0
     for (const e of m.meeting71.eligible) {
       const row = r71.get(e.id)
       if (row?.sourcePull?.reference.length) docPulled++
+      const missing = missingInPull(row, e.requiredFacts)
+      inPull = missing === null || inPull === null ? null : inPull + (missing.length ? 0 : 1)
       let all = true
       for (const f of e.requiredFacts) {
         const ok = !!row?.answer && hasFact(row.answer, facts.get(f) ?? [])
@@ -108,7 +141,7 @@ export function a2Report(runs: A2Run[]): string[] {
     const n = m.meeting71.eligible.length
     const pct = (x: number): string => `${x}/${n} = ${n ? Math.round((100 * x) / n) : 0}%`
     lines.push(
-      `| ${r.sha.slice(0, 12)} | ${r.run} | ${membership} | ${recorded ? `${nonWb.length}/${m.meeting72.nonWriteback.length} ${nonWb.length ? `(${nonWb.join(', ')})` : ''}` : 'not recorded'} | ${recorded ? `${wb.length}/${m.meeting72.writebackStretch.length}` : 'not recorded'} | ${recorded ? pct(docPulled) : 'not recorded'} | ${pct(complete)} |`,
+      `| ${r.sha.slice(0, 12)} | ${r.run} | ${membership} | ${identifierDrift(r, frozenIds.terms)} | ${recorded ? `${nonWb.length}/${m.meeting72.nonWriteback.length} ${nonWb.length ? `(${nonWb.join(', ')})` : ''}` : 'not recorded'} | ${recorded ? `${wb.length}/${m.meeting72.writebackStretch.length}` : 'not recorded'} | ${recorded ? pct(docPulled) : 'not recorded'} | ${inPull === null ? 'not recorded' : pct(inPull)} | ${pct(complete)} |`,
     )
   }
   lines.push('', '### Per-fact recall (eligible meeting-71 request-runs, all runs)', '')
@@ -133,9 +166,10 @@ export function a2Report(runs: A2Run[]): string[] {
     '',
     '### Per request (first run per SHA)',
     '',
-    '| SHA | id | class | pulled |',
-    '|---|---|---|---|',
+    '| SHA | id | class | mapped facts in pulled text | pulled |',
+    '|---|---|---|---|---|',
   )
+  const required = new Map(m.meeting71.eligible.map((e) => [`71:${e.id}`, e.requiredFacts]))
   const cls = new Map<string, string>([
     ...m.meeting72.writebackStretch.map((id): [string, string] => [
       `72:${id}`,
@@ -154,8 +188,17 @@ export function a2Report(runs: A2Run[]): string[] {
     seen.add(r.sha)
     for (const row of r.rows) {
       const key = `${row.meetingId}:${row.id}`
+      const want = required.get(key)
+      const missing = want ? missingInPull(row, want) : null
+      const factCell = !want
+        ? '-'
+        : missing === null
+          ? 'not recorded'
+          : missing.length
+            ? `missing ${missing.join(', ')}`
+            : 'all'
       lines.push(
-        `| ${r.sha.slice(0, 12)} | ${key} | ${cls.get(key) ?? 'not in manifest'} | ${cell(describe(row.sourcePull))} |`,
+        `| ${r.sha.slice(0, 12)} | ${key} | ${cls.get(key) ?? 'not in manifest'} | ${factCell} | ${cell(describe(row.sourcePull))} |`,
       )
     }
   }

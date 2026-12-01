@@ -9,7 +9,7 @@ parentPort!.postMessage({ ready: true })
 parentPort!.on('message', (q: RetrievalQuery) => {
   const start = performance.now()
   try {
-    const hits = db.transaction(() => liveHits(db, q.jobId, q.meetingId, q.query))()
+    const hits = db.transaction(() => liveHits(db, q.jobId, q.meetingId, q.query, q.exchange))()
     parentPort!.postMessage({
       id: q.id,
       text: renderLiveHits(hits),
