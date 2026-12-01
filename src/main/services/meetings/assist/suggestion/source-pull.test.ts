@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitReferenceDoc } from '../../../assistant/relevance/reference-sections'
+import { indexReferenceDoc } from '../../../assistant/relevance/reference-sections'
 import { renderLiveHits } from '../../../history/live/excerpts'
 import type { CompletedTurn } from '../../../turns/types'
 import type { SuggestionGroundingRow } from '../../../../db/repos/suggestion/suggestion-grounding'
@@ -41,7 +41,7 @@ const snapshot = (lastLine = 'We covered the rollout plan'): AssistSnapshot => (
   meetingId: 1,
   atMs: 100,
   system: 'job notes glossary',
-  referenceSections: splitReferenceDoc(DOC),
+  reference: indexReferenceDoc(DOC),
   window: [{ speaker: 1, isUser: false, text: lastLine, tStartMs: 0, tEndMs: 50 }],
   recent: [],
   told: [],
@@ -66,7 +66,7 @@ describe('source pull per lane', () => {
     const req = automaticAnswerRequest(snapshot(), settings, turn(AUTH), [turn(AUTH)])
     expect(headings(req)).toEqual(['2. Authentication'])
     expect(req.sourcePull!.reference[0].matched).toEqual(
-      expect.arrayContaining(['apigee', 'oauth2', 'credentials']),
+      expect.arrayContaining(['Apigee', 'writeback', 'oauth2', 'credentials']),
     )
     expect(req.system).toBe('job notes glossary')
     expect(req.userContent).toContain('<job_reference>')
@@ -172,7 +172,7 @@ describe('source pull in speculative equality', () => {
     const req = build(snap)
     const before = JSON.stringify(req.sourcePull)
     snap.window = [{ speaker: 1, isUser: false, text: OFF_TOPIC, tStartMs: 60, tEndMs: 90 }]
-    snap.referenceSections = []
+    snap.reference = indexReferenceDoc('')
     expect(JSON.stringify(req.sourcePull)).toBe(before)
     expect(promptMismatchCategories(req, build(snap))).toContain('source-pull')
   })
