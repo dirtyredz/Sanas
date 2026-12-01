@@ -229,3 +229,9 @@ Baseline rule: every slice's baseline is measured by the independent validator o
 ## Build notes (lead)
 
 - 2026-12-01 A1 (branch work/a1-participant-mode): mode resolved at Start from interview signals (explicit Interview toggle, practice/mock, saved resume or profile); no signal = work; saved as meetings.assistance_mode (migration v17). Owner's install has no saved resume on any job (job_resumes empty; meetings 63-72 have no resume/profile), so meeting-72-style meetings resolve to work. Accepted prototype tradeoff: old meetings where Interview was explicitly chosen with no resume/profile are backfilled as work (that choice was never stored); moving a meeting to another job keeps its mode.
+
+## A2 validation definitions (lead, 2026-12-01; resolves the gate-window question found while sizing A2)
+
+- **Writeback stretch of meeting 72** = the requests whose own exchange (the question/anchor plus the 3 preceding finalized lines) contains one of the six transcript lines that mention AS9/writeback (+/- 60 s); everything else in meeting 72 is the **non-writeback stretch**. Target there: ZERO reference-doc sections and ZERO past-meeting snippets included.
+- **Meeting-71 control** is judged only on requests whose own exchange touches the doc area (an AS9/writeback identifier from the frozen term list appears in the question or the last 3 finals): the required doc facts reach the answer in >= 90% of those. Requests with no exchange text on the doc area (e.g. a bare "what was") are excluded from the denominator and reported separately.
+- The gate is turn-level (question/anchor + last 3 finals); a wider window is NOT used because it re-pulls the doc on meeting-72 stretches 871-887. If the gate cannot meet both sides, the per-meeting switch (deferred escape hatch) is built, with the failing rows reported.
