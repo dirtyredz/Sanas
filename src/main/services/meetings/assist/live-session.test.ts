@@ -25,6 +25,7 @@ vi.mock('../../../config/settings', () => ({
     coachWhileTalking: f.coaching,
   }),
 }))
+vi.mock('../../../db/repos/job/job-reference-doc', () => ({ getJobReferenceDoc: () => null }))
 vi.mock('../../../db/repos/meeting/meeting-grounding', () => ({
   getMeetingGrounding: () => ({ resume: null, interviewProfile: '', hasBiography: false }),
 }))

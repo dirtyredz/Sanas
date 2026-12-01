@@ -1,5 +1,6 @@
 import { registerMemoryIpc } from './jobs/memory'
 import { registerJobResumeIpc } from './jobs/resume/job-resume'
+import { registerJobReferenceDocIpc } from './jobs/reference-doc/reference-doc'
 import { registerJobsIpc } from './jobs/jobs'
 import { registerJobApplicationsIpc } from './jobs/applications'
 import { registerJobDeletionIpc } from './jobs/deletion'
@@ -58,6 +59,7 @@ export function registerIpcHandlers(): void {
   registerJobDeletionIpc()
   registerJobApplicationsIpc()
   registerJobResumeIpc()
+  registerJobReferenceDocIpc()
   registerMockInterviewIpc()
   registerUpdatesIpc()
   registerPresentationHistoryIpc()

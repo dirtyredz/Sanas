@@ -1,4 +1,5 @@
 import { jobMemoryBlock } from '../answer-context/job-memory'
+import { jobReferenceBlock } from './reference-doc'
 import { FILLER_CLOSE, FILLER_OPEN } from '@shared/suggestion/filler-marker'
 import type { GlossaryTerm, Job, WhisperMode } from '@shared/types'
 import {
@@ -44,6 +45,7 @@ export function buildSystemPrompt(
   job: Job | null,
   glossary: GlossaryTerm[],
   approvedMemory = '',
+  referenceDoc = '',
 ): string {
   const parts: string[] = [
     `You are Sanas, a discreet real-time meeting copilot. The user is in a live work
@@ -97,6 +99,9 @@ ${CURRENT_QUESTION_RULE}
 The job context below is background too: draw on it only when it is relevant to the current
 question — never a default topic to steer back to, and never a reason to repeat an earlier point.`,
   ]
+
+  // Before the job notes: the larger stable doc leads the prompt-cached prefix.
+  if (referenceDoc) parts.push(jobReferenceBlock(referenceDoc))
 
   if (job) {
     const sections: [string, string][] = [

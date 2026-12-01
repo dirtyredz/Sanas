@@ -116,6 +116,7 @@ it('keeps the resume editor mounted and only one panel visible on every tab', ()
   expect(first.all.filter((n) => n.props.role === 'tab').map((n) => n.props.children)).toEqual([
     'Overview',
     'Resume',
+    'Reference doc',
     'Email',
     'Meetings',
   ])
@@ -127,7 +128,7 @@ it('keeps the resume editor mounted and only one panel visible on every tab', ()
     render().tab(name).props.onClick()
     const page = render()
     const panels = page.all.filter((n) => n.props.role === 'tabpanel')
-    expect(panels).toHaveLength(4)
+    expect(panels).toHaveLength(5)
     expect(panels.filter((n) => !n.props.hidden).map((n) => n.key)).toEqual([name])
     for (const original of originals) {
       const editor = page.child(original.type)

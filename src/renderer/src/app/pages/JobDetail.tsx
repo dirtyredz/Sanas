@@ -3,6 +3,7 @@ import type { Job, Meeting } from '@shared/types'
 import { MeetingView } from './MeetingView'
 import { errorText } from '../../lib/ipc-error'
 import { JobOverview } from '../jobs/JobOverview'
+import { JobReferenceDoc } from '../jobs/reference-doc/JobReferenceDoc'
 import { JobResume } from '../jobs/resume/JobResume'
 import { ResumeUnavailable } from '../jobs/resume/ResumeUnavailable'
 import { isUnsortedJob } from '@shared/jobs/unsorted'
@@ -206,6 +207,15 @@ export function JobDetail({
                     jobId={jobId}
                     onDirtyChange={setResumeDirty}
                   />
+                ),
+            },
+            {
+              name: 'Reference doc',
+              render: () =>
+                isUnsortedJob(job) ? (
+                  <p className="muted">The Unsorted bucket takes no reference doc.</p>
+                ) : (
+                  <JobReferenceDoc key={`${jobId}-${contentVersion}`} jobId={jobId} />
                 ),
             },
             { name: 'Email', render: () => <JobEmail job={job} setJob={setJob} /> },

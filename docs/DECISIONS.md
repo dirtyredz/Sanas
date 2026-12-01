@@ -808,3 +808,13 @@ and assumed symmetric IPC delays are rejected. Use enclosing anchors only, widen
 and sample uncertainty, expire metadata after 30 s, and reject intervals over 1 s. Pause,
 capture loss, reconnect and identity changes invalidate pending evidence. The reference is
 the capture graph, not physical sound; no product latency promise or database migration.
+
+## 2026-11-30 — Job reference doc: local-file import only, no network, never automatic
+
+A job can carry one reference document, a local .txt/.md the owner picks with a button
+(native picker in main; UTF-8, BOM stripped, rejected over 60,000 characters, never truncated).
+It is stored in SQLite (`job_reference_docs`, v16) and read once at Start into the frozen system
+prompt as an escaped, untrusted `<job_reference>` block ahead of the job notes, so a re-import
+affects the next meeting only. The owner's rule: refresh happens from a click, never on a timer,
+watcher, startup or meeting start. Supersedes the M365/OneDrive pull in
+docs/plans/m365-context-refresh.md (not built). Folder import, PDF/DOCX and meter changes are out.

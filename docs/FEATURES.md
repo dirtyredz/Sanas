@@ -236,3 +236,10 @@ Delivered automatic answers can report bounded capture-graph question-end to fir
 broadcast latency beside final-receipt timing. Missing or invalid mappings stay unavailable;
 uncertainty is explicit, and the audio-cursor gap stays labelled as a proxy. This changes
 diagnostic evidence, not endpointing or answer policy, and makes no physical-sound latency promise.
+
+## Job reference doc — implemented
+
+Job page → Reference doc tab: Import / Replace / Remove a local .txt or .md (up to 60,000
+characters), showing its name, character count and import time. New meetings freeze the saved
+text into the system prompt at Start as untrusted background; the file is read only when the
+button is clicked.

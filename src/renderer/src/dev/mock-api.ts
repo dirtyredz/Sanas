@@ -185,6 +185,11 @@ const api: SanasApi = {
     importResume: async () => {
       throw new Error('Resume import needs the desktop app; paste the text instead.')
     },
+    getReferenceDoc: async () => null,
+    importReferenceDoc: async () => {
+      throw new Error('Reference doc import needs the desktop app.')
+    },
+    removeReferenceDoc: async () => {},
   },
   memory: mockMemory,
   jobApplications: mockJobApplications(jobResumes),
