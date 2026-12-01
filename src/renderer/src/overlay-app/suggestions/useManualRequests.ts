@@ -6,7 +6,11 @@ export interface ManualRequestsModel {
   pending: boolean
   notice: string
   request(kind: 'detail' | 'audience'): Promise<void>
+  /** Answer now; a press the shared request slot refused shows a notice instead of nothing. */
+  answerNow(): Promise<void>
 }
+
+export const ANSWER_NOW_BUSY_NOTICE = 'Still answering, try again when it finishes'
 
 /** Admission feedback for More detail and Ask the audience — one handler for every view. An
  *  accepted request selects its answer card; it never changes the workspace or focus. */
@@ -49,5 +53,10 @@ export function useManualRequests(
     },
     [meetingId, pending, selected, select],
   )
-  return { pending, notice, request }
+  const answerNow = useCallback(async (): Promise<void> => {
+    setNotice('')
+    const outcome = await window.sanas.assist.now()
+    if (outcome === 'busy' || outcome === 'pending') setNotice(ANSWER_NOW_BUSY_NOTICE)
+  }, [])
+  return { pending, notice, request, answerNow }
 }

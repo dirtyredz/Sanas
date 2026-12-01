@@ -69,7 +69,7 @@ function session(
       scrollRef: { current: null },
       onScroll: noop,
     },
-    manual: { pending: false, notice: '', request: async () => {} },
+    manual: { pending: false, notice: '', request: async () => {}, answerNow: async () => {} },
     composer: {
       meetingId: 7,
       state: { draft: 'What should we verify?', pending: false, error: '' },

@@ -155,7 +155,10 @@ const api: SanasApi = {
     onAnswerSelected: () => () => {},
     acknowledgeVisibility: async () => undefined,
     ...controls.assist,
-    now: async () => streamSuggestion('hotkey'),
+    now: async () => {
+      streamSuggestion('hotkey')
+      return 'started' as const
+    },
     onSuggestion,
   },
   jobs: {

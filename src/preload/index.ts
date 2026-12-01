@@ -1,4 +1,4 @@
-import type { AnswerSelection } from '../shared/live-controls/types'
+import type { AnswerNowOutcome, AnswerSelection } from '../shared/live-controls/types'
 import type { JobMemoryApi } from '../shared/jobs/memory'
 import type { CaptureFrame, CaptureProbe, CaptureReply } from '../shared/meeting/audio-capture'
 import type { MeetingResume } from '../shared/meeting/meeting-resume'
@@ -201,7 +201,7 @@ const api = {
     onAnswerEveryQuestion: (
       cb: (state: { meetingId: number | null; enabled: boolean }) => void,
     ): (() => void) => subscribe(IPC.AnswerEveryQuestionChanged, cb),
-    now: (): Promise<void> => ipcRenderer.invoke(IPC.AssistNow),
+    now: (): Promise<AnswerNowOutcome> => ipcRenderer.invoke(IPC.AssistNow),
     onSuggestion: (cb: (ev: SuggestionEvent) => void): (() => void) => {
       const listener = (_e: unknown, ev: SuggestionEvent): void => cb(ev)
       ipcRenderer.on(IPC.SuggestionEvent, listener)

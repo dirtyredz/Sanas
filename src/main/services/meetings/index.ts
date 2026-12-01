@@ -3,6 +3,7 @@ import {
   type CaptureProbe,
   type CaptureReply,
 } from '@shared/meeting/audio-capture'
+import type { AnswerNowOutcome } from '@shared/live-controls/types'
 import { CaptureBinding } from './capture/timing/capture-binding'
 import { resolveStartGrounding } from './context/grounding/start-grounding'
 import type { StartRequest } from './context/grounding/start-request'
@@ -536,9 +537,9 @@ export function stopMeeting(): Promise<MeetingState> {
 
 /** "Answer now" (hotkey or overlay button): a full answer, regardless of whisper mode and
  *  of turn detection. A no-op outside a meeting or while a requested answer is running. */
-export function answerNow(): void {
-  if (liveMeetingId() === null) return
-  assistance.answerNow()
+export function answerNow(): AnswerNowOutcome {
+  if (liveMeetingId() === null) return 'inactive'
+  return assistance.answerNow()
 }
 
 export const captureScreen = capture.captureScreen

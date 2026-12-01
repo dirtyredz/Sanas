@@ -747,3 +747,7 @@ The job reference doc's file reader (`services/jobs/reference-doc/import-file.ts
 ## Chunked main build: never use `__dirname` for sibling output dirs
 
 Rollup splits shared main code into `out/main/chunks/`, so `join(__dirname, '../renderer')` resolved to `out/main/renderer` in the packaged app (renderer failed with ERR_FILE_NOT_FOUND in v0.1.22) while working in dev. Resolve build outputs from the app root via `outPath()` (`src/main/paths/build-output.ts`, `app.getAppPath()` + `out/`).
+
+## Answer now must never silently no-op
+
+A press re-shows the question's existing card only while it streams or within 10 s of finishing (`ANSWER_NOW_REUSE_MS`); a later press starts a fresh answer on the current window, because re-selecting a card Me is already reading looked like a dead button (meeting 71, 2026-12-01). Every press logs one `[sanas] answer-now {"outcome":...}` line and returns the outcome to the overlay, which shows "Still answering, try again when it finishes" for `busy` (Detail and typed Ask share the `hotkey` lane). A new early return in `AnswerNow.run()` needs an outcome, not a bare `return`.

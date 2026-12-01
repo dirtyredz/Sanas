@@ -66,7 +66,7 @@ export function OverlaySuggestions({
             size="sm"
             className="answer-now"
             disabled={!live}
-            onClick={() => void window.sanas.assist.now()}
+            onClick={() => void manual.answerNow()}
           >
             Answer now
           </OverlayButton>

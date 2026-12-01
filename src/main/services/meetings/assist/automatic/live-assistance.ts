@@ -29,6 +29,7 @@ import { SpeculativeAnswer } from './speculative-answer'
 import { ClassifierBreaker } from './breaker/classifier-breaker'
 import { AnswerCoverage, type AnswerReservation } from '../suggestion/answers/answer-coverage'
 import { AnswerNow } from '../manual/answer-now'
+import type { AnswerNowOutcome } from '@shared/live-controls/types'
 import { CoachCoordinator } from '../coach/coach-coordinator'
 import {
   assistReady,
@@ -305,8 +306,10 @@ export class LiveAssistance {
 
   /** "Answer now" / the assist hotkey: bypasses the prefilter and the classifier, and
    *  takes priority over an unpublished next point. */
-  answerNow(): void {
-    this.answerNowRequests.request()
+  answerNow(): AnswerNowOutcome {
+    const outcome = this.answerNowRequests.request()
+    console.warn('[sanas] answer-now', JSON.stringify({ outcome }))
+    return outcome
   }
 
   // ── turns → candidates → classifier → answer ──────────────────────────────────────

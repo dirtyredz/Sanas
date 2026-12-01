@@ -37,6 +37,10 @@ export interface SuggestionMetadata {
   storedSuggestionId?: number
 }
 
+/** What one Answer now press did; only `started` and `reshown` show something. */
+export type AnswerNowOutcome =
+  'started' | 'reshown' | 'busy' | 'pending' | 'no-transcript' | 'reserved-elsewhere' | 'inactive'
+
 /** Main-originated reselection, including a snapshot for history restoration. */
 export interface AnswerSelection extends SuggestionMetadata {
   suggestionId: number
