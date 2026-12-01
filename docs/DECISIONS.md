@@ -831,3 +831,14 @@ prompt as an escaped, untrusted `<job_reference>` block ahead of the job notes, 
 affects the next meeting only. The owner's rule: refresh happens from a click, never on a timer,
 watcher, startup or meeting start. Supersedes the M365/OneDrive pull in
 docs/plans/m365-context-refresh.md (not built). Folder import, PDF/DOCX and meter changes are out.
+
+## 2026-12-01 — Reference doc and past meetings are gated background, not the system prompt (A2)
+
+Owner: the reference doc gives context on the side of the work "plus the context from previous
+meeting. its not meant to drive the conversaton to one area. if that area is mentioned the agent
+has the knowledge it needs". So the doc left the system prompt: it is split into sections at
+Start and each request attaches only the sections its own exchange (question/anchor plus the last
+3 finals) passes a deterministic lexical gate for; past-meeting hits pass the same gate. Every
+request records what it included (`sourcePull`) so validation reads inclusion, not wording. No
+owner toggle; the per-meeting switch stays a deferred escape hatch. Known gap at threshold 5:
+meeting 72 pulls nothing, but 5 of 11 doc-area meeting-71 requests also pull nothing (see plan).
