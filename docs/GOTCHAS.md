@@ -287,6 +287,15 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - **Channel is not speaker.** In stereo, ch0 = user, ch1 = others, anything else = unknown. In
   mono the user must pin their voice or coaching never starts. Unknown identity never coaches,
   and `pinSpeaker` throws for stereo meetings.
+- **The job reference doc is not in the system prompt (A2, 2026-12-01).** It is split into
+  sections at Start (`assistant/relevance/reference-sections.ts`); each request attaches only the
+  sections its own exchange passes the lexical gate for, in its user turn. Consequences: the
+  post-meeting summary no longer sees the doc at all; a request's `sourcePull` record is a fresh
+  object per build, so speculative equality compares it by JSON (`promptMismatchCategories`
+  reports `source-pull`), never by identity; More detail replays its source prompt and has no
+  `sourcePull` of its own. Past-meeting hits pass the same gate against the live query (capped
+  at 8 tokens), so at `GATE_THRESHOLD` 5 nearly every hit is dropped (on meetings 71/72 the best
+  hit scores 2): past-meeting retrieval is effectively off until the gate changes.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 

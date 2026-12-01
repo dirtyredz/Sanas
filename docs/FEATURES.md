@@ -246,6 +246,8 @@ diagnostic evidence, not endpointing or answer policy, and makes no physical-sou
 
 ## Job reference doc — implemented
 
+Since A2 (2026-12-01) the doc is background only: requests attach just the sections the current exchange names (relevance gate, `assistant/relevance/`), never the whole doc, and the post-meeting summary does not use it. Past-meeting evidence passes the same gate.
+
 Job page → Reference doc tab: Import / Replace / Remove a local .txt or .md (up to 60,000
 characters), showing its name, character count and import time. New meetings freeze the saved
 text into the system prompt at Start as untrusted background; the file is read only when the
