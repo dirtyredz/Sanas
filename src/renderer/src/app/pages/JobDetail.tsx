@@ -6,7 +6,7 @@ import { JobOverview } from '../jobs/JobOverview'
 import { JobReferenceDoc } from '../jobs/reference-doc/JobReferenceDoc'
 import { JobResume } from '../jobs/resume/JobResume'
 import { ResumeUnavailable } from '../jobs/resume/ResumeUnavailable'
-import { isUnsortedJob } from '@shared/jobs/unsorted'
+import { isUnsortedJob, UNSORTED_REFERENCE_DOC_MESSAGE } from '@shared/jobs/unsorted'
 import { JobEmail } from '../jobs/JobEmail'
 import { JobMeetings } from '../jobs/JobMeetings'
 import { JobTabs } from '../jobs/JobTabs'
@@ -213,7 +213,7 @@ export function JobDetail({
               name: 'Reference doc',
               render: () =>
                 isUnsortedJob(job) ? (
-                  <p className="muted">The Unsorted bucket takes no reference doc.</p>
+                  <p className="muted">{UNSORTED_REFERENCE_DOC_MESSAGE}</p>
                 ) : (
                   <JobReferenceDoc key={`${jobId}-${contentVersion}`} jobId={jobId} />
                 ),

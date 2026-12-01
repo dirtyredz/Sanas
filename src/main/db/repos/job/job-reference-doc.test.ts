@@ -5,7 +5,7 @@ import { sqliteTestDatabase } from '../../testing/sqlite-test-database'
 const mock = vi.hoisted(() => ({ db: null as unknown as Database }))
 vi.mock('../../index', () => ({ getDb: () => mock.db }))
 import { runMigrations } from '../../migrations'
-import { createJob } from './jobs'
+import { createJob, ensureDefaultJob } from './jobs'
 import { getJobReferenceDoc, removeJobReferenceDoc, setJobReferenceDoc } from './job-reference-doc'
 
 let sqlite: DatabaseSync
@@ -28,5 +28,15 @@ it('saves, replaces and removes a per-job reference doc, and cascades with the j
   expect(getJobReferenceDoc(a)).toBeNull()
   setJobReferenceDoc(b, 'x.md', 'y')
   sqlite.prepare('DELETE FROM jobs WHERE id = ?').run(b)
+  expect(sqlite.prepare('SELECT COUNT(*) AS n FROM job_reference_docs').get()).toEqual({ n: 0 })
+})
+
+it('refuses the Unsorted bucket and a missing job, leaving no row', () => {
+  const opened = sqliteTestDatabase()
+  sqlite = opened.sqlite
+  mock.db = opened.db
+  runMigrations(mock.db)
+  expect(() => setJobReferenceDoc(ensureDefaultJob(), 'a.md', 'x')).toThrow('reference doc')
+  expect(() => setJobReferenceDoc(999, 'a.md', 'x')).toThrow('Job not found.')
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM job_reference_docs').get()).toEqual({ n: 0 })
 })

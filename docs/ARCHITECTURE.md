@@ -330,7 +330,7 @@ objection` + `me | room | other`, or `none`. Parsing (`classifier-verdict.ts`) i
   after launch and every 6 h; Settings shows what is past its limit and can run it now.
   Live meetings are never touched. Deleting a meeting by hand goes through the same
   `removeMeeting` (file + row).
-- Schema (current v15: v1 base, v2 `speakers`, v3 `jobs.summary_email`, v4 `segments_fts`, v5 `suggestions.purpose`, v6 presentation, v7 live context/grounding, v8 practice/results, v9 `meetings.resume_name`/`resume_text` with an immutability trigger, v10 immutable meetings.interview_profile, v11 `job_resumes`, v12 snapshot-clear guard, v13 `job_applications` + `jobs_delete_guard`, v14 job memory/proposals, v15 summary FTS; later tables described below):
+- Schema (current v16: v1 base, v2 `speakers`, v3 `jobs.summary_email`, v4 `segments_fts`, v5 `suggestions.purpose`, v6 presentation, v7 live context/grounding, v8 practice/results, v9 `meetings.resume_name`/`resume_text` with an immutability trigger, v10 immutable meetings.interview_profile, v11 `job_resumes`, v12 snapshot-clear guard, v13 `job_applications` + `jobs_delete_guard`, v14 job memory/proposals, v15 summary FTS; later tables described below):
 
 ```
 jobs        (id, name, company_info, project_scope, notes,
@@ -338,6 +338,7 @@ jobs        (id, name, company_info, project_scope, notes,
              summary_email)                 -- per-job recipient (v3)
 glossary    (id, job_id, term, note)
 job_resumes (job_id PK, name, text)          -- saved job resume, copied at Start (v11)
+job_reference_docs (job_id PK, name, text, imported_at) -- local .txt/.md reference doc (v16)
 job_applications (job_id PK, application_id UNIQUE, source_root,
              content_hash, fingerprint, source_stage,
              source_updated_at, imported_at, baseline)  -- link to a resumes pack (v13)
@@ -500,6 +501,19 @@ match encoded bytes at acquisition and assistant receipt. The report contains ex
 and outcomes, not transcript or credentials. See [REHEARSAL.md](REHEARSAL.md).
 
 History filing goes through meetings/status/filing.ts, which rejects the current live or paused meeting without rebinding context.
+
+## Job reference doc (v16)
+
+The job owns one optional local reference document: `job_reference_docs` (cascades with the job)
+via `db/repos/job/job-reference-doc.ts` (the Unsorted bucket takes none). The only path from a
+file to the table is the click-only import seam: the Reference doc tab's button invokes
+`jobs.importReferenceDoc(jobId)`, whose handler (`ipc/jobs/reference-doc/`, library sender only)
+opens main's native .txt/.md picker, reads it through `services/jobs/reference-doc/import-file.ts`
+(UTF-8, BOM stripped, rejected over 60,000 characters, never truncated) and saves it; no timer,
+watcher, startup or meeting-start read exists (a structural test guards this). `MeetingPrompts.begin`
+reads the saved text once at Start and `buildSystemPrompt` places an escaped, untrusted
+`<job_reference>` block ahead of the job notes in the frozen system prompt, so a re-import affects
+the next meeting only.
 
 ## Resumes: saved on the job (v11), snapshotted on the meeting (v9)
 
