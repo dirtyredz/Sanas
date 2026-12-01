@@ -14,6 +14,7 @@ import { registerHotkeysIpc } from './platform/hotkeys'
 import { registerWindowsIpc } from './shell/windows'
 import { registerAudioIpc } from './audio/register-audio'
 import { IPC } from '@shared/ipc'
+import type { AnswerNowOutcome } from '@shared/live-controls/types'
 import { loadSettings, saveSettings, toView } from '../config/settings'
 import { applyOverlayOpacity } from '../windows/overlay-window'
 import {
@@ -97,7 +98,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.MeetingPinSpeaker, (_e, speaker: unknown, isUser: unknown) =>
     pinSpeaker(requireSpeaker(speaker, 'speaker'), requireBool(isUser, 'pin')),
   )
-  ipcMain.handle(IPC.AssistNow, () => answerNow())
+  ipcMain.handle(IPC.AssistNow, (): AnswerNowOutcome => answerNow())
 
   // fire-and-forget audio stream — .on, not .handle (no reply per chunk)
   registerAudioIpc()

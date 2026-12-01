@@ -55,6 +55,12 @@ export class AnswerCoverage {
     return entry.card.suggestionId
   }
 
+  /** True while the card is streaming or settled no longer than `withinMs` ago. */
+  reusable(reservation: AnswerReservation, withinMs: number): boolean {
+    const settledAt = inner(reservation).settledAt
+    return settledAt === undefined || this.now() - settledAt <= withinMs
+  }
+
   reserve(
     meeting: number,
     questions: readonly AnswerOccurrence[],

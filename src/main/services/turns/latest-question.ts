@@ -9,6 +9,9 @@ import type { CompletedTurn } from './types'
 /** Answer now anchors on a completed question this recent (receipt time). Long enough for
  *  Me to have started answering and then asked for help continuing. */
 export const ANSWER_NOW_QUESTION_MS = 90_000
+/** A repeat press re-shows the question's existing card only this soon after it finished
+ *  (or while it streams); a later press asks for a fresh answer on what was said since. */
+export const ANSWER_NOW_REUSE_MS = 10_000
 /** A next point anchors on the question Me is answering for this long. */
 export const COACH_QUESTION_MS = 300_000
 /** Shorter other-speaker turns are backchannel, not a question. */

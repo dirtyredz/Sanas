@@ -74,4 +74,46 @@ describe('Answer now', () => {
     expect(content.startsWith('Rolling transcript (most recent last):')).toBe(true)
     expect(content).not.toContain('The most recent question')
   })
+
+  describe('repeat presses', () => {
+    const answered = async () => {
+      const t = setup()
+      t.window.push({ speaker: 1, isUser: false, text: 'Is there any other gotchas here?' })
+      await otherTurn(t.assist, 'Is there any other gotchas here?', 0, 1_000)
+      await t.classify(0, t.question)
+      t.generations[0].d.resolve('**Biggest one: Boomi returns 200 with a type E.**')
+      await vi.advanceTimersByTimeAsync(0)
+      return t
+    }
+
+    it('starts a fresh answer when pressed 11 s after the automatic one finished', async () => {
+      const t = await answered()
+      t.assist.final(me('There is only one other that I can think of', 2_000, 20_000))
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(t.assist.answerNow()).toBe('started')
+      expect(t.generations).toHaveLength(2)
+    })
+
+    it('re-shows the existing card for a double press within 2 s', async () => {
+      const t = await answered()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(t.assist.answerNow()).toBe('reshown')
+      expect(t.generations).toHaveLength(1)
+    })
+
+    it('reports busy and logs one line when the hotkey lane is taken', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const t = setup()
+      t.window.push({ speaker: 1, isUser: false, text: 'Talk to me about the read lane' })
+      t.assist.final(them('Talk to me about the read lane', 0, 500))
+      expect(t.assist.answerNow()).toBe('started')
+      t.assist.final(them('Who is kind of leading the NextAxiom team?', 1_000, 3_000, 2))
+      warn.mockClear()
+      expect(t.assist.answerNow()).toBe('busy')
+      expect(t.generations).toHaveLength(1)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith('[sanas] answer-now', '{"outcome":"busy"}')
+      warn.mockRestore()
+    })
+  })
 })
