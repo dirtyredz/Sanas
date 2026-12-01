@@ -13,7 +13,7 @@ const KEPT_NOTES = [
   'Current work: AS9 writeback (the Constellation/ATLAS integration). Edits made in the app are queued as writeback changes and sent to AS9 by a writeback service, including Work Standards documents.',
   'Systems, write path, retrieval and troubleshooting detail are in the job reference document and past meetings; use those, and do not steer the conversation toward this topic unless it is raised.',
 ].join('\n')
-// A talking point is dropped when it steers toward the writeback/AS9 work regardless of topic.
+// Dropped: any slide-numbered deck item ("N: ...") or one that steers toward the writeback/AS9 work regardless of topic.
 const STEERING =
   /writeback|AS9|\bOLE\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|dispatch|\b202\b|boomi|\bsync|work standard/i
 
