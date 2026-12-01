@@ -13,7 +13,7 @@ const f = vi.hoisted(() => ({
   quit: vi.fn(),
 }))
 vi.mock('electron', () => ({
-  app: { quit: f.quit },
+  app: { quit: f.quit, getAppPath: () => '/app.asar' },
   BrowserWindow: class {
     constructor() {
       f.created++

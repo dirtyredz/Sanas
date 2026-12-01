@@ -743,3 +743,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 CI runs `npm ci --ignore-scripts`, so the `electron` package has no binary path and `require('electron')` throws. Importing `db/index` (or `config/settings`) pulls it in, so suites `vi.mock` the db singleton or `electron`. `vitest.config.ts` aliases `electron` to `src/main/test-support/electron-stub.ts`, which throws, so a missing mock fails locally too. Versioned DDL lives in `db/migrations/` and must not import from `db/repos/`.
 
 The job reference doc's file reader (`services/jobs/reference-doc/import-file.ts`) must stay reachable only from the IPC import handler (a structural test in `ipc/jobs/reference-doc/` enforces it): no timers, watchers, startup or meeting-start reads. Its block sits before the job notes in `buildSystemPrompt`, so it leads the prompt-cached prefix.
+
+## Chunked main build: never use `__dirname` for sibling output dirs
+
+Rollup splits shared main code into `out/main/chunks/`, so `join(__dirname, '../renderer')` resolved to `out/main/renderer` in the packaged app (renderer failed with ERR_FILE_NOT_FOUND in v0.1.22) while working in dev. Resolve build outputs from the app root via `outPath()` (`src/main/paths/build-output.ts`, `app.getAppPath()` + `out/`).
