@@ -57,3 +57,13 @@ describe('told stories', () => {
     expect(tellsStory('next-point')).toBe(false)
   })
 })
+
+it('work meetings list points as fallible proposals without resume-role selection', () => {
+  const block = toldStoriesBlock([{ headline: 'Use LangGraph', detail: '' }], true, 'work')
+  expect(block).toContain('Points already suggested to Me')
+  expect(block).toContain('- Use LangGraph')
+  expect(block).toContain('proposals that may have been wrong')
+  expect(block).not.toContain('resume roles')
+  expect(block).toContain('output exactly <none>')
+  expect(toldStoriesBlock([], false, 'work')).toContain('You must still answer')
+})
