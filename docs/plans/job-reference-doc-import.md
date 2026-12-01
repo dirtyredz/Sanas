@@ -36,3 +36,13 @@ Outcome is measurable only on the installed app with the owner's real doc, so th
 4. Ask a question only the doc answers (e.g. Apigee-only auth since PR 119999); the suggestion uses it. Cache reads (`cacheReadCount`) > 0 on request 2+ of a meeting.
 5. Over-cap (60,001 chars) and wrong-extension files are rejected with a clear error; Remove clears it.
    Pass = all five on the installed SHA. Owner-run steps are scripted/driven by the lead where possible (steps 1–3 and 5 verifiable from the DB and logs without the owner); step 4 is a live Q&A check.
+
+## REFDOC-OWNER-01 progress (2026-11-30, installed v0.1.23, SHA a023da5)
+
+Steps 1, 2, 3, 5 verified by the lead from DB + code; step 4 (live Q&A, cacheReadCount > 0) is OPEN and owner-run.
+
+- 1 baseline: the system prompt built without a doc has no `<job_reference>` block.
+- 2 import: doc imported to Constellation (job 3) through `importReferenceDocFile` + the `setJobReferenceDoc` SQL: 57,125 chars, under the cap. The UI Import click itself was not driven.
+- 3 ordering: prompt built from the real job 3 data with the doc: block at char 4,980, ahead of notes (62,398); length 17,118 -> 74,723. Snapshot-at-Start behaviour is covered by tests; a real Start's grounding row is still to be read after step 4.
+- 5 rejection: 60,001-char file rejected "Reference doc exceeds 60,000 characters."; `.pdf` rejected "Choose a .txt or .md file."; 60,000 accepted.
+- Also: v0.1.22 shipped a blank window (renderer path via `__dirname`, regression from 2026-11-09); fixed in 7625b24, installed 0.1.23 renders the Live page.
