@@ -77,6 +77,7 @@ sanas/
 │   │   │       ├── runner/                 # options, observers, steps, clock and reports
 │   │   │       ├── audio/                  # WAV replay and socket faults
 │   │   │       └── screens/                # fixture display and verification
+│   │   ├── paths/                          # packaged output locations (out/ resolved from app.getAppPath())
 │   │   ├── windows/                        # BrowserWindow builders and main → all-windows broadcast
 │   │   ├── ipc/                            # validated typed IPC handlers (delegate only); index.ts + validate.ts at the root
 │   │   │   ├── jobs/                       # jobs, glossary, deletion, application and memory IPC
@@ -246,6 +247,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/main/diagnostics/rehearsal/runner/` — options, observer evidence, step execution, clock/audio pump and final checks/report; `comparison.ts` is the matched Full/Smart trial driver (production request builder + runner + `RehearsalAssistant`), launched only by `scripts/rehearsal/trials/compare.*`.
 - `src/main/diagnostics/rehearsal/audio/` — PCM replay and socket fault injection.
 - `src/main/diagnostics/rehearsal/screens/` — fixture display, capture verification and coordinate geometry.
+- `src/main/paths/` — where the built `out/` tree lives at run time: `build-output.ts` (pure `buildOutputPath(root, ...segments)`) and `out-path.ts` (`outPath(...)` rooted at `app.getAppPath()`). Main code is split into `out/main/chunks/`, so never build sibling-output paths from `__dirname`.
 - `src/main/windows/` — BrowserWindow builders and the main → all-windows broadcast (`app-window.ts`: `createAppWindow`/`loadAppPage`, the only definition for app-page windows — their webPreferences and dev-URL vs file loading (rehearsal fixture display excepted); `interviewer-window.ts`: the separate mock output window, which restricts broadcasts to mock state; `overlay-bounds.ts`: pure on-screen fitting of saved overlay bounds; `main-window.ts`: create or reveal — restore/show/focus, never reload, reports close through `onMainWindowClosed`; `overlay-window.ts`: show/hide/toggle; `window-chrome.ts`: the hidden title bar + caption-button colours mirrored from tokens.css).
 - `src/main/ipc/` — typed IPC handlers; validate ingress and delegate, with no business logic. `index.ts` registers them; `validate.ts` is the shared validator (it also owns `requireMeetingStart`, the Start options check). Handlers are grouped by feature below.
 - `src/main/ipc/jobs/` — jobs, glossary, deletion and application IPC (`jobs.ts`, `deletion.ts`, `applications.ts`, `memory.ts`, `validate.ts`, and `resume/` for the job resume); the privileged channels answer only the library window (`requireLibrarySender`).
