@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": ".tmp/diag2/unprompted.mjs and .tmp/diag2/agree.mjs (relevance diagnosis 2026-12-01); frozen, do not edit: a new rubric is a new version",
+  "unprompted": {
+    "description": "An answer mentions AS9/writeback while neither the transcript in the time bound nor the request text does.",
+    "terms": [
+      "writeback",
+      "write-back",
+      "\\bAS ?9\\b",
+      "a s nine",
+      "as nine",
+      "\\bOLE\\b",
+      "attest",
+      "MaintainWorkStandards",
+      "oleLinkChar",
+      "Boomi",
+      "NxA",
+      "CreateOleDoc",
+      "_editable",
+      "editable (table|route)",
+      "Sync to AS9",
+      "versionNum",
+      "writeback_change"
+    ],
+    "flags": "i",
+    "contextFromMs": -180000,
+    "contextToMs": 5000,
+    "contextRule": "segments of the same meeting with t_start_ms between t_ms + contextFromMs and t_ms + contextToMs (inclusive), joined with spaces, plus the request text"
+  },
+  "agreeOpening": {
+    "description": "An answer opens by agreeing with whoever spoke last.",
+    "pattern": "^\\**\\s*(⟨)?(Agreed|Fair|Right|Yes|Exactly|Makes sense|I agree|Fine|Sounds good|Correct|Good point|That's fair|Aligned|Got it)",
+    "flags": "i"
+  },
+  "suppressed": {
+    "description": "A no-op answer: excluded from both rates and counted separately.",
+    "prefix": "<none>"
+  }
+}
