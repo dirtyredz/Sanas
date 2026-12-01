@@ -124,6 +124,8 @@ interface ReplayRow {
   promptMatchesStored: boolean
   promptMatchesStoredExceptEvidence: boolean
   unavailable: string[]
+  /** The meeting's frozen assistance mode in this tree (null: the tree predates modes). */
+  assistanceMode: string | null
   answer: string | null
   error: string | null
   score: RowScore | null
@@ -227,7 +229,32 @@ async function replayTree(
       rmSync(workPath, { force: true })
     }
   }
-  return { meetings, rows }
+  const assistanceModes = await checkAssistanceModes(t, rows)
+  return { meetings, rows, assistanceModes }
+}
+
+/** A1 (docs/plans/relevance-ask-chat-screenshots.md): the mode each request ran under, read from
+ *  THIS tree's production resolver and frozen meeting row, never hardcoded. Meeting 72 (no
+ *  resume, no profile, not Mock, no explicit toggle) must be work; a resume-carrying Start must
+ *  be interview. A tree without modes reports null and is not checked. */
+async function checkAssistanceModes(t: Tree, rows: ReplayRow[]): Promise<object | null> {
+  if (!existsSync(join(t.root, 'src/shared/meeting/assistance-mode.ts'))) return null
+  const { resolveAssistanceMode } = await t.load('src/shared/meeting/assistance-mode.ts')
+  const result = {
+    perRequest: rows.map((r) => `${r.meetingId}:${r.id} ${r.kind} => ${r.assistanceMode}`),
+    meeting72Inputs: resolveAssistanceMode(undefined, false, false),
+    resumeContrast: resolveAssistanceMode(undefined, true, false),
+  }
+  for (const line of result.perRequest) console.log(`[replay] mode ${line}`)
+  console.log(
+    `[replay] mode resolver: meeting-72 inputs => ${result.meeting72Inputs}; resume-carrying Start => ${result.resumeContrast}`,
+  )
+  const wrong72 = rows.filter((r) => r.meetingId === 72 && r.assistanceMode !== 'work')
+  if (wrong72.length || result.meeting72Inputs !== 'work' || result.resumeContrast !== 'interview')
+    throw new Error(
+      `assistance mode check failed: ${wrong72.length} meeting-72 rows not work; resolver gave ${result.meeting72Inputs} / ${result.resumeContrast}`,
+    )
+  return result
 }
 
 async function replayMeeting(
@@ -288,15 +315,13 @@ async function replayMeeting(
         text: s.text,
       })
     }
-    const window = meeting.segments
-      .slice(Math.max(0, fed - WINDOW_LINES), fed)
-      .map((s) => ({
-        speaker: s.speaker,
-        isUser: s.isUser,
-        text: s.text,
-        tStartMs: s.tStartMs,
-        tEndMs: s.tEndMs,
-      }))
+    const window = meeting.segments.slice(Math.max(0, fed - WINDOW_LINES), fed).map((s) => ({
+      speaker: s.speaker,
+      isUser: s.isUser,
+      text: s.text,
+      tStartMs: s.tStartMs,
+      tEndMs: s.tEndMs,
+    }))
     const snap = {
       ...frozen,
       coverage: coverage.snapshot(),
@@ -500,6 +525,7 @@ async function replayMeeting(
       promptMatchesStoredExceptEvidence:
         !!built && withoutEvidence(built.userContent) === withoutEvidence(req.storedPrompt),
       unavailable,
+      assistanceMode: frozen.assistanceMode ?? null,
       answer,
       error,
       score: answer !== null ? scoreAnswer(answer, req.rubricContext) : null,
@@ -514,6 +540,7 @@ async function replayMeeting(
     systemMatchesStored: storedSystems.includes(frozen.system),
     contextRevision: context.revision,
     evidenceOn,
+    assistanceMode: frozen.assistanceMode ?? null,
   }
 }
 
@@ -590,8 +617,8 @@ function writeSummary(data: Dataset): void {
     '',
     '## Per row (first run per SHA)',
     '',
-    '| SHA | id | CT | kind | ablation | unprompted | terms | agree opener | answer (first 140 chars) |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| SHA | id | CT | kind | mode | ablation | unprompted | terms | agree opener | answer (first 140 chars) |',
+    '|---|---|---|---|---|---|---|---|---|---|',
   )
   for (const [sha, rs] of bySha) {
     const first = rs.sort((a, b) => a.run - b.run)[0]
@@ -599,7 +626,7 @@ function writeSummary(data: Dataset): void {
       const ct = new Date(Date.parse(row.clock) - 6 * 3600e3).toISOString().slice(11, 19)
       const cell = (s: string): string => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
       lines.push(
-        `| ${sha.slice(0, 12)} | ${row.meetingId}:${row.id} | ${ct} | ${row.kind} | ${row.ablation ? 'text-only' : ''} | ${row.score?.unprompted ? 'YES' : ''} | ${row.score?.terms.join(', ') ?? ''} | ${row.score?.opener ?? ''} | ${cell((row.answer ?? `[${row.error}]`).slice(0, 140))} |`,
+        `| ${sha.slice(0, 12)} | ${row.meetingId}:${row.id} | ${ct} | ${row.kind} | ${row.assistanceMode ?? 'n/a'} | ${row.ablation ? 'text-only' : ''} | ${row.score?.unprompted ? 'YES' : ''} | ${row.score?.terms.join(', ') ?? ''} | ${row.score?.opener ?? ''} | ${cell((row.answer ?? `[${row.error}]`).slice(0, 140))} |`,
       )
     }
   }
