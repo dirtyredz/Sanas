@@ -9,6 +9,10 @@ export const UNSORTED_JOB_NAME = 'Unsorted'
 export const UNSORTED_RESUME_MESSAGE =
   'Unsorted holds calls that are not tied to one job, so it cannot have a saved resume. Create or pick a job for the call instead.'
 
+/** Why the bucket takes no reference doc (thrown by main). */
+export const UNSORTED_REFERENCE_DOC_MESSAGE =
+  'Unsorted holds calls that are not tied to one job, so it cannot have a reference doc. Create or pick a job for the call instead.'
+
 /** True for the Unsorted bucket job. */
 export function isUnsortedJob(job: { name: string }): boolean {
   return job.name === UNSORTED_JOB_NAME
