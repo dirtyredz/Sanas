@@ -1,5 +1,6 @@
 import { jobReferenceBlock } from '../../../assistant/prompts/reference-doc'
 import { selectSections } from '../../../assistant/relevance/section-ranking'
+import type { TranscriptLine } from '../../../assistant/prompts/prompts'
 import type { AssistSnapshot } from './suggestion-requests'
 
 // Background sources for one request (docs/plans/relevance-ask-chat-screenshots.md, A2): the
@@ -17,6 +18,12 @@ export interface SourcePull {
 
 /** The finals every lane adds to its own exchange text. */
 const EXCHANGE_FINALS = 3
+
+/** The full exchange both background gates read (reference sections here, past meetings in the
+ *  retrieval worker): the request's own text plus the last finals. */
+export function exchangeText(own: string, window: readonly TranscriptLine[]): string {
+  return [own, ...window.slice(-EXCHANGE_FINALS).map((l) => l.text)].join('\n')
+}
 const EVIDENCE_LABEL = /^\[(?:transcript|generated summary): .*\]$/gm
 
 /** The background block for a request whose own exchange text is `exchange` (the anchor turn
@@ -27,9 +34,8 @@ export function pullSources(
   exchange: string,
   evidence = '',
 ): { context: string; sourcePull: SourcePull } {
-  const recent = snap.window.slice(-EXCHANGE_FINALS).map((l) => l.text)
   const pulled = snap.reference
-    ? selectSections(snap.reference, [exchange, ...recent].join('\n'))
+    ? selectSections(snap.reference, exchangeText(exchange, snap.window))
     : []
   return {
     context: jobReferenceBlock(pulled.map((p) => p.section)) + evidence,

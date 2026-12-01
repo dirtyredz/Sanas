@@ -129,6 +129,8 @@ interface ReplayRow {
   assistanceMode: string | null
   /** A2: what the builder included from the reference doc and past meetings (detail: its source's). */
   sourcePull: A2Row['sourcePull']
+  /** A2: the text of the reference sections that record names (null: not recorded). */
+  pulledText: A2Row['pulledText']
   answer: string | null
   error: string | null
   score: RowScore | null
@@ -271,6 +273,9 @@ async function replayMeeting(
   const context = p.getMeetingContext(meeting.id)
   prompts.begin(meeting.jobId, context)
   const frozen = prompts.snapshot()
+  // trees before gate (c) froze `referenceSections` and had no identifiers
+  const referenceSections: { text: string }[] =
+    frozen.reference?.sections ?? frozen.referenceSections ?? []
   const job = p.getJob(meeting.jobId)
   const evidenceOn = !(job && p.isUnsortedJob(job)) && !p.getMeeting(meeting.id)?.practice
   const terms: string[] = p
@@ -349,7 +354,9 @@ async function replayMeeting(
     const evidence = (text: string, automatic: boolean): string => {
       if (!evidenceOn) return ''
       const q = p.liveQuery(text, automatic, terms)
-      return q ? p.renderLiveHits(p.liveHits(db, meeting.jobId, meeting.id, q)) : ''
+      // the gate reads the full exchange, as live-session.ts sends it (source-pull exchangeText)
+      const exchange = [text, ...window.slice(-3).map((l) => l.text)].join('\n')
+      return q ? p.renderLiveHits(p.liveHits(db, meeting.jobId, meeting.id, q, exchange)) : ''
     }
     const turnOf = (a: { speaker: string; text: string }, startMs: number, i: number): object => ({
       id: req.id * 10 + i,
@@ -538,6 +545,9 @@ async function replayMeeting(
       unavailable,
       assistanceMode: frozen.assistanceMode ?? null,
       sourcePull: pull,
+      pulledText: pull
+        ? pull.reference.map((r) => referenceSections[r.index]?.text ?? '').join('\n\n')
+        : null,
       answer,
       error,
       score: answer !== null ? scoreAnswer(answer, req.rubricContext) : null,
@@ -553,6 +563,8 @@ async function replayMeeting(
     contextRevision: context.revision,
     evidenceOn,
     assistanceMode: frozen.assistanceMode ?? null,
+    referenceIdentifiers:
+      frozen.reference?.identifiers.map((i: { term: string }) => i.term) ?? null,
   }
 }
 

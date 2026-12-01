@@ -3,6 +3,9 @@ export interface RetrievalQuery {
   jobId: number
   meetingId: number
   query: string
+  /** The exchange the relevance gate reads (the request text plus the last finals); defaults
+   *  to `query`, which is the search text built from it. */
+  exchange?: string
 }
 export interface RetrievalReply {
   id: number

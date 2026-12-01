@@ -27,6 +27,7 @@ import { isLiveMeeting, liveMeetingId } from '../status/live-meeting'
 import { clearPostProcessing, markPostProcessing } from '../status/post-processing'
 import { LiveAssistance } from './automatic/live-assistance'
 import { SuggestionRunner } from './suggestion/suggestion-runner'
+import { exchangeText } from './suggestion/source-pull'
 import { MeetingPrompts } from './meeting-prompts'
 import { observeLatency } from './latency/latency'
 
@@ -87,7 +88,13 @@ export class LiveSession {
         const query = liveQuery(text, automatic, scope.terms)
         if (!query) return null
         return freezeEvidence(
-          () => historyWorker(getDb().name).query({ meetingId, jobId: scope.jobId, query }),
+          () =>
+            historyWorker(getDb().name).query({
+              meetingId,
+              jobId: scope.jobId,
+              query,
+              exchange: exchangeText(text, this.window),
+            }),
           automatic ? 10 : 25,
           signal,
           (e) =>

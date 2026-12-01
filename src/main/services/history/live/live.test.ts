@@ -43,6 +43,11 @@ it('drops past-meeting hits that fail the relevance gate for the query', () => {
     expect(liveHits(db, 2, 2, 'Atlas ledger rollout forecast pipeline')).toHaveLength(1)
     // negated terms do not count toward the gate
     expect(liveHits(db, 2, 2, 'not Atlas ledger rollout forecast pipeline')).toEqual([])
+    // the gate reads the full exchange (request text plus the last finals), not the search text
+    expect(liveHits(db, 2, 2, 'Atlas', 'Atlas budget')).toEqual([])
+    expect(
+      liveHits(db, 2, 2, 'Atlas', 'Atlas question\nthe ledger rollout forecast pipeline'),
+    ).toHaveLength(1)
   } finally {
     sqlite.close()
   }
