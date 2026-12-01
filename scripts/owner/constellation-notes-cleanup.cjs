@@ -15,7 +15,7 @@ const KEPT_NOTES = [
 ].join('\n')
 // Dropped: any slide-numbered deck item ("N: ...") or one that steers toward the writeback/AS9 work regardless of topic.
 const STEERING =
-  /^d+:|writeback|AS9|\bOLE\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|dispatch|\b202\b|boomi|\bsync|work standard/i
+  /^[0-9]+:|writeback|AS9|\bOLE\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|dispatch|\b202\b|boomi|\bsync|work standard/i
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
 const fence = (s) => '```text\n' + s + '\n```'
