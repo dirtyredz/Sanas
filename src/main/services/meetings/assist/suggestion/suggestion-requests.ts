@@ -20,6 +20,8 @@ import {
 } from '../../../assistant/coach/coach-prompts'
 import { suggestionTimeoutMs, type SuggestionTrigger } from './suggestion-in-flight'
 import type { SuggestionRequest } from './suggestion-runner'
+import type { ReferenceSection } from '../../../assistant/relevance/reference-sections'
+import { pullSources } from './source-pull'
 
 // Turns "what the meeting looks like right now" plus the saved settings into a complete,
 // self-contained SuggestionRequest. Pure; the snapshot is taken synchronously by the
@@ -42,6 +44,9 @@ export interface AssistSnapshot {
   assistanceMode?: AssistanceMode
   /** The meeting's cached system prompt: persona + job context pack + glossary. */
   system: string
+  /** The job reference document split at Start; a request attaches only the sections its own
+   *  exchange concerns (source-pull.ts). */
+  referenceSections?: readonly ReferenceSection[]
   window: TranscriptLine[]
   names?: SpeakerNames
   /** Headlines of suggestions already shown this meeting, oldest first (next points). */
@@ -122,6 +127,11 @@ export function answerRequest(
   focus?: AnswerFocus,
   evidence = '',
 ): SuggestionRequest {
+  const exchange =
+    focus?.kind === 'turn'
+      ? [...(focus.turn.earlier ?? []), focus.turn].map((t) => t.text).join('\n')
+      : (focus?.question.text ?? '')
+  const sources = pullSources(snap, exchange, evidence)
   return {
     ...answerBase(snap, s, trigger),
     userContent:
@@ -132,7 +142,8 @@ export function answerRequest(
         mode: snap.assistanceMode,
       }) +
       meetingContext(snap) +
-      evidence,
+      sources.context,
+    sourcePull: sources.sourcePull,
   }
 }
 
@@ -214,7 +225,13 @@ export function answerNowRequest(
 const NOT_PROMPT = new Set<keyof SuggestionRequest>(['atMs', 'accept'])
 
 export type PromptMismatchCategory =
-  'image' | 'carried-turns' | 'user-content' | 'grounding-context' | 'model-profile' | 'other'
+  | 'image'
+  | 'carried-turns'
+  | 'user-content'
+  | 'grounding-context'
+  | 'model-profile'
+  | 'source-pull'
+  | 'other'
 
 /** What differs between `a` and `b` as prompts; empty means they would send the same prompt
  *  with the same provenance, so a speculation started for `a` may be published as the answer
@@ -233,8 +250,11 @@ export function promptMismatchCategories(
   if (turnsA.length !== turnsB.length || !turnsA.every((t, i) => t === turnsB[i]))
     changed.add('carried-turns')
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof SuggestionRequest)[])
+  // a fresh record object per build: equal when it lists the same inclusions
+  if (JSON.stringify(a.sourcePull) !== JSON.stringify(b.sourcePull)) changed.add('source-pull')
   for (const k of keys) {
-    if (k === 'diagnosticTurns' || k === 'image' || NOT_PROMPT.has(k)) continue
+    if (k === 'diagnosticTurns' || k === 'image' || k === 'sourcePull' || NOT_PROMPT.has(k))
+      continue
     if (a[k] !== b[k])
       changed.add(
         k === 'userContent'
@@ -259,6 +279,7 @@ export function coachRequest(
   },
   accept: (text: string) => boolean,
 ): SuggestionRequest {
+  const sources = pullSources(snap, [input.excerpt, input.question?.text ?? ''].join('\n'))
   return {
     meetingId: snap.meetingId,
     trigger: 'ambient',
@@ -279,7 +300,9 @@ export function coachRequest(
         recent: snap.recent,
         question: input.question ? promptQuestion(snap, input.question) : undefined,
         mode: snap.assistanceMode,
-      }),
+      }) +
+      sources.context,
+    sourcePull: sources.sourcePull,
     maxTokens: COACH_PROFILE.maxTokens,
     effort: COACH_PROFILE.effort,
     timeoutMs: suggestionTimeoutMs('ambient', false, 'next-point'),

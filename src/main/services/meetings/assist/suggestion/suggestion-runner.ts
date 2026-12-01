@@ -4,6 +4,7 @@ import type { SuggestionEvent, SuggestionPurpose, SuggestionTrigger } from '@sha
 import type { AssistantProvider, AssistImage } from '../../../assistant/types'
 import { hasReadableText, isNoSuggestion } from '@shared/live-controls/readable-suggestion'
 import { RunPublication } from './run-publication'
+import type { SourcePull } from './source-pull'
 import { canStartSuggestion, type SuggestionInFlight } from './suggestion-in-flight'
 
 // Runs one suggestion end to end: lane ownership, deadline, provider call, events,
@@ -56,6 +57,9 @@ export interface SuggestionRequest extends SuggestionMetadata {
   allowNoop?: boolean
   /** Buffered only: last-moment check that the result is still useful and current. */
   accept?: (text: string) => boolean
+  /** Which reference sections and past-meeting snippets the builder included (source-pull.ts).
+   *  Absent on More detail, which replays its source's prompt unchanged. */
+  sourcePull?: SourcePull
 }
 
 /** 'discarded': a speculative answer that ended unpublished (rejected, failed, timed out or

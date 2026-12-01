@@ -1,0 +1,46 @@
+import { jobReferenceBlock } from '../../../assistant/prompts/reference-doc'
+import { gateTerms } from '../../../assistant/relevance/lexical-gate'
+import { selectSections } from '../../../assistant/relevance/reference-sections'
+import type { AssistSnapshot } from './suggestion-requests'
+
+// Background sources for one request (docs/plans/relevance-ask-chat-screenshots.md, A2): the
+// reference document sections the current exchange concerns, plus the (already gated)
+// past-meeting evidence, and a record of exactly what was included, so validation reads the
+// inclusion itself rather than guessing it from the answer's wording.
+
+/** What one request included from background sources; empty lists mean nothing was. */
+export interface SourcePull {
+  reference: { index: number; heading: string; matched: string[] }[]
+  /** The labels of the past-meeting snippets, as rendered (history/live/excerpts.ts). */
+  pastMeetings: string[]
+}
+
+/** The finals every lane adds to its own exchange text. */
+const EXCHANGE_FINALS = 3
+const EVIDENCE_LABEL = /^\[(?:transcript|generated summary): .*\]$/gm
+
+/** The background block for a request whose own exchange text is `exchange` (the anchor turn
+ *  and the questions it carries, the question, or the typed request), appended to its user
+ *  content, and the record of what it holds. */
+export function pullSources(
+  snap: Pick<AssistSnapshot, 'referenceSections' | 'window'>,
+  exchange: string,
+  evidence = '',
+): { context: string; sourcePull: SourcePull } {
+  const recent = snap.window.slice(-EXCHANGE_FINALS).map((l) => l.text)
+  const pulled = selectSections(
+    snap.referenceSections ?? [],
+    gateTerms([exchange, ...recent].join('\n')),
+  )
+  return {
+    context: jobReferenceBlock(pulled.map((p) => p.section)) + evidence,
+    sourcePull: {
+      reference: pulled.map((p) => ({
+        index: p.section.index,
+        heading: p.section.heading,
+        matched: p.matched,
+      })),
+      pastMeetings: evidence.match(EVIDENCE_LABEL) ?? [],
+    },
+  }
+}

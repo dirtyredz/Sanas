@@ -99,7 +99,6 @@ export async function summarizeStoredMeeting(meetingId: number): Promise<Meeting
       presentation && job ? { ...job, talkingPoints: '' } : job,
       listGlossary(meeting.jobId),
       '',
-      '',
       grounding.mode,
     ) + meetingCandidateFacts(grounding)
   // marked while it runs: merge must not fold a meeting whose summary is still coming

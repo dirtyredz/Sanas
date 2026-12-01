@@ -79,11 +79,14 @@ export function roleInstructions(mode: AssistanceMode): string {
 }
 
 const INTERVIEW_BACKGROUND = `The job context below is background too: draw on it only when it is relevant to the current
-question — never a default topic to steer back to, and never a reason to repeat an earlier point.`
+question — never a default topic to steer back to, and never a reason to repeat an earlier point.
+Its Notes and Talking points are background the user prepared, never an agenda to work through.`
 
 const WORK_BACKGROUND = `The job context below is background knowledge, not the agenda: draw on it only when the current
 discussion touches its subject — never a default topic to steer back to, never a reason to raise a
-point nobody asked about, and never a reason to repeat an earlier point.`
+point nobody asked about, and never a reason to repeat an earlier point. Its Notes and Talking
+points are background the user prepared, never an agenda to work through: a topic they cover is
+raised only when someone in the meeting raises it.`
 
 /** The closing line that frames the job context that follows. */
 export function jobBackgroundRule(mode: AssistanceMode): string {
