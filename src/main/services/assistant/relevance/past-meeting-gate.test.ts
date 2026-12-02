@@ -32,6 +32,25 @@ describe('pastMeetingVocabulary', () => {
   })
 })
 
+describe('glossary person names', () => {
+  const v = pastMeetingVocabulary(
+    indexReferenceDoc(DOC, ['Acme']),
+    ['Sam', 'Gregory', 'Priya Natarajan', 'Apigee', 'NxA', 'AS9'],
+    ['Acme'],
+  )
+  const terms = v.identifiers.map((i) => i.term)
+  it('drops a bare capitalised glossary word the reference doc never writes', () => {
+    expect(terms).not.toContain('Sam')
+    expect(terms).not.toContain('Gregory')
+    expect(
+      sharesIdentifier(exchangeIdentifiers(v, 'Sam, can you share your screen?'), 'Sam said hi'),
+    ).toBe(false)
+  })
+  it('keeps a doc-written word, a shaped term and a multi-word term', () => {
+    expect(terms).toEqual(expect.arrayContaining(['Apigee', 'NxA', 'AS9', 'PriyaNatarajan']))
+  })
+})
+
 describe('sharesIdentifier', () => {
   it('passes a candidate that shares a spoken or written identifier with the exchange', () => {
     expect(passes('how does AS9 retry?', 'so the a s nine service retries twice')).toBe(true)
