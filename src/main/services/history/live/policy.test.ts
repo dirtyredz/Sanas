@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pastMeetingVocabulary } from '../../assistant/relevance/past-meeting-gate'
 import { indexReferenceDoc } from '../../assistant/relevance/reference-gate'
-import { liveRetrieval } from './policy'
+import { liveRetrieval, warmSubject } from './policy'
 
 const DOC = [
   'The AS9 writeback service sends a bearer token; authentication uses Basic Auth credentials.',
@@ -67,6 +67,33 @@ describe('liveRetrieval', () => {
       liveRetrieval(vocab, 'what is ticket ABC-1234', 'what is ticket ABC-1234'),
     ).not.toBeNull()
     expect(liveRetrieval(vocab, 'not about AS9 today', 'not about AS9 today')).toBeNull()
+  })
+  it('opens on an identifier named only in the finals when said near the request subject', () => {
+    const own = 'explain to me how the authentication works'
+    const exchange = `${own}\nyeah\nall the authentication still goes through Apigee`
+    expect(liveRetrieval(vocab, own, exchange)!.identifiers.map((i) => i.term)).toEqual(['Apigee'])
+  })
+  it.each([
+    ['shares no subject word', 'we keep the values and at the end they are written back to AS9'],
+    [
+      'shares one only far from the identifier',
+      'the token is fresh, and after we store everything and the planner accepts it all at the very end it goes to AS9',
+    ],
+  ])('stays closed when the final naming the identifier %s', (_, final) => {
+    const own = 'what happens if the token drift becomes difficult?'
+    expect(liveRetrieval(vocab, own, `${own}\n${final}`)).toBeNull()
+  })
+  it('weighs nothing else when the request itself names the identifier', () => {
+    const own = 'what happens to AS9 then?'
+    expect(liveRetrieval(vocab, own, `${own}\nunrelated chatter`)).not.toBeNull()
+  })
+  it('warms the job’s most used doc words with their families', () => {
+    const w = warmSubject(vocab)
+    expect(w.length).toBeLessThanOrEqual(8)
+    expect(w[0]).toEqual(expect.objectContaining({ said: 1 }))
+    expect(w.find((t) => t.forms[0] === 'auth')?.forms).toEqual(
+      expect.arrayContaining(['authentication']),
+    )
   })
   it('uses every gate word as a subject word for a job with no reference doc and no glossary', () => {
     const bare = pastMeetingVocabulary(indexReferenceDoc(''), [], [])
