@@ -306,6 +306,18 @@ export class LiveAssistance {
     })
   }
 
+  /** The own texts the next requests would search past meetings with: each open turn (a
+   *  candidate or Answer now's question), the last question, and a next point's. */
+  retrievalTexts(): string[] {
+    if (!this.active || this.identityNeedsConfirmation) return []
+    const texts = [
+      ...this.assembler.openTurns().map((t) => t.text),
+      this.lastQuestion?.text,
+      this.coach.retrievalText(this.deps.now()),
+    ]
+    return [...new Set(texts.filter((t): t is string => !!t))]
+  }
+
   // ── requested answers ──────────────────────────────────────────────────────────────
 
   /** "Answer now" / the assist hotkey: bypasses the prefilter and the classifier, and

@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { openReadOnlyConnection } from '../../../db/read-only'
 import type { DocIdentifier } from '../../assistant/relevance/doc-identifiers'
+import { historyVersion } from '../../../db/repos/history/live'
 import { historyStats } from './history-stats'
 import { liveHits } from './hits'
 import { renderLiveHits } from './excerpts'
@@ -73,14 +74,19 @@ parentPort!.on('message', (q: RetrievalQuery | WarmUp) => {
   }
   const start = performance.now()
   try {
-    const hits = db.transaction(() =>
-      liveHits(db, q.jobId, q.meetingId, q.search, compiled(q.identifiers), q.subject),
+    const [hits, version] = db.transaction(
+      () =>
+        [
+          liveHits(db, q.jobId, q.meetingId, q.search, compiled(q.identifiers), q.subject),
+          historyVersion(db, q.jobId, q.meetingId),
+        ] as const,
     )()
     parentPort!.postMessage({
       id: q.id,
       text: renderLiveHits(hits),
       snippets: hits.length,
       queryMs: performance.now() - start,
+      version,
     } satisfies RetrievalReply)
   } catch {
     parentPort!.postMessage({

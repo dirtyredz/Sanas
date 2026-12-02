@@ -190,6 +190,14 @@ describe('next point: pending past-meeting retrieval', () => {
     t.assist.halt()
   })
 
+  it('predicts the text a next point searches past meetings with', () => {
+    const { t, retrieve } = rig()
+    explain(t)
+    expect(retrieve).toHaveBeenCalledOnce()
+    expect(t.assist.retrievalTexts()).toContain((retrieve.mock.calls[0] as unknown[])[1])
+    t.assist.halt()
+  })
+
   it('starts at once when nothing is searched', () => {
     const t = setup({ coachWhileTalking: true }, { retrieve: () => null })
     explain(t)

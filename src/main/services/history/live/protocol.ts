@@ -28,6 +28,10 @@ export interface RetrievalReply {
   text: string
   snippets: number
   queryMs: number
+  /** The job's eligible history when the query ran (db/repos/history/live.ts `historyVersion`):
+   *  a change empties the meeting's evidence cache (live-evidence.ts). Absent when the query
+   *  failed, so the empty reply is never cached. */
+  version?: string
 }
 export interface FrozenEvidence {
   status: 'hit' | 'miss' | 'timeout' | 'failed' | 'cancelled' | 'skipped'

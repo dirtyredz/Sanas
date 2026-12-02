@@ -12,7 +12,7 @@ import {
   warmIdentifierPatterns,
   type PastMeetingVocabulary,
 } from '../../assistant/relevance/past-meeting-gate'
-import { freezeEvidence } from '../../history/live/session'
+import { LiveEvidence } from '../../history/live/live-evidence'
 import type { Admission, MeetingContext } from '@shared/live-controls/types'
 import type { AssistSnapshot, EvidenceHandle } from './suggestion/suggestion-requests'
 import { admitManual, type AssistInput } from './manual/manual-requests'
@@ -59,8 +59,12 @@ export class LiveSession {
   private readonly runner: SuggestionRunner
   private snapshot: () => AssistSnapshot | null = () => null
   private readonly prompts = new MeetingPrompts()
-  private historyScope: { meetingId: number; jobId: number; vocab: PastMeetingVocabulary } | null =
-    null
+  private historyScope: {
+    meetingId: number
+    jobId: number
+    vocab: PastMeetingVocabulary
+    evidence: LiveEvidence
+  } | null = null
   /** A typed request waiting on past-meeting evidence: the hotkey lane reads busy meanwhile. */
   private typedPending: EvidenceHandle | null = null
 
@@ -121,6 +125,7 @@ export class LiveSession {
   /** A new meeting (not a resume): empty window and headlines, the job's prompt, and
    *  assistance started. A resume keeps all of it and only restarts assistance. */
   begin(jobId: number): void {
+    this.historyScope?.evidence.clear()
     this.historyScope = null
     this.cancelTyped()
     this.answers.reset()
@@ -137,9 +142,16 @@ export class LiveSession {
       const glossary = listGlossary(jobId)
         .slice(0, 100)
         .map((t) => t.term.slice(0, 100))
+      const meetingId = liveMeetingId()!
       const scope = (this.historyScope = {
-        meetingId: liveMeetingId()!,
+        meetingId,
         jobId,
+        evidence: new LiveEvidence(
+          { jobId, meetingId },
+          {
+            query: (q) => historyWorker(getDb().name).query(q),
+          },
+        ),
         vocab: pastMeetingVocabulary(this.prompts.snapshot().reference, glossary, [
           job?.name ?? '',
           job?.companyInfo ?? '',
@@ -218,7 +230,9 @@ export class LiveSession {
   }
 
   /** Past-meeting evidence for one request, frozen at 10 ms (automatic, next point) or 25 ms
-   *  (requested); null when the exchange names no identifier or the meeting has no history. */
+   *  (requested), from the meeting's evidence cache when the same query already ran
+   *  (live-evidence.ts); null when the exchange names no identifier or the meeting has no
+   *  history. */
   private retrieve(
     meetingId: number,
     text: string,
@@ -230,15 +244,11 @@ export class LiveSession {
     if (!scope || scope.meetingId !== meetingId) return null
     const retrieval = liveRetrieval(scope.vocab, text, exchangeText(text, this.window))
     if (!retrieval) return null
-    return freezeEvidence(
-      () => historyWorker(getDb().name).query({ meetingId, jobId: scope.jobId, ...retrieval }),
-      automatic ? 10 : 25,
-      signal,
-      (e) =>
-        console.warn(
-          '[sanas] retrieval',
-          JSON.stringify({ meetingId, candidateId, automatic, ...e }),
-        ),
+    return scope.evidence.request(retrieval, automatic ? 10 : 25, signal, (e, path) =>
+      console.warn(
+        '[sanas] retrieval',
+        JSON.stringify({ meetingId, candidateId, automatic, path, ...e }),
+      ),
     )
   }
 
@@ -250,6 +260,13 @@ export class LiveSession {
     this.window.push(line)
     if (this.window.length > WINDOW_LINES) this.window.shift()
     this.assistance.final(turn)
+    const scope = this.historyScope
+    // The queries the next requests would make, run ahead in the worker (live-evidence.ts).
+    scope?.evidence.speculate(() =>
+      this.assistance
+        .retrievalTexts()
+        .flatMap((text) => liveRetrieval(scope.vocab, text, exchangeText(text, this.window)) ?? []),
+    )
   }
 
   /** A voice was (un)pinned as the user: relabel the window so the next prompt agrees, and
@@ -263,6 +280,7 @@ export class LiveSession {
         if (isUser) this.coverage?.final(final)
       }
     this.cancelTyped()
+    this.historyScope?.evidence.clear()
     this.assistance.identityChanged()
   }
 
