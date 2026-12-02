@@ -25,10 +25,14 @@ export function hasReadableText(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(stripControlTags(text))
 }
 
-/** Remove model control markup (paired blocks, then stray open/close tags) that is never
- *  suggestion prose. Only known tag names, so ordinary angle brackets stay readable. */
+/** Remove model control markup that is never suggestion prose: any well-formed
+ *  lowercase/underscore tag (`<reasoning>`, `<thinking_mode>`...). Paired blocks lose their
+ *  content; an unclosed open tag (not glued to a word, so `List<string>` is untouched)
+ *  drops everything after it, since a dangling reasoning block must not leak as a
+ *  suggestion; leftover close tags and `<none>` are removed. Other angle brackets stay. */
 function stripControlTags(text: string): string {
   return text
-    .replace(/<(thinking_mode|thinking)>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/?(thinking_mode|thinking|none)>/gi, '')
+    .replace(/<([a-z_]+)>[\s\S]*?<\/\1>/g, '')
+    .replace(/(?<![\p{L}\p{N}])<[a-z_]+>[\s\S]*$/u, '')
+    .replace(/<\/[a-z_]+>|<none>/gi, '')
 }
