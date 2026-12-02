@@ -22,5 +22,13 @@ export function couldBeNoSuggestion(prefix: string): boolean {
  *  Markdown delimiters, filler markers or whitespace. */
 export function hasReadableText(text: string): boolean {
   if (isNoSuggestion(text)) return false
-  return /[\p{L}\p{N}]/u.test(text.replace(/<none>/gi, ''))
+  return /[\p{L}\p{N}]/u.test(stripControlTags(text))
+}
+
+/** Remove model control markup (paired blocks, then stray open/close tags) that is never
+ *  suggestion prose. Only known tag names, so ordinary angle brackets stay readable. */
+function stripControlTags(text: string): string {
+  return text
+    .replace(/<(thinking_mode|thinking)>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<\/?(thinking_mode|thinking|none)>/gi, '')
 }
