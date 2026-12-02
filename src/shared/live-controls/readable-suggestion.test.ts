@@ -27,6 +27,11 @@ describe('readable text', () => {
     ['**', false],
     ['  __ ** ` ', false],
     ['⟨⟩', false],
+    ['<thinking_mode>off</thinking_mode>\n<none>', false],
+    ['<thinking>hmm</thinking><none>', false],
+    ['<thinking_mode>off</thinking_mode>', false],
+    ['<thinking_mode>off</thinking_mode>Ask about scope.', true],
+    ['Prefer a < b when x > 3', true],
     ['**Use', true],
     ['42', true],
   ])('readable %j → %s', (text, readable) => {
