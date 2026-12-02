@@ -913,3 +913,30 @@ identifiers compiled and every doc word counted two at a time, yielding between 
 took ~320 ms and tripped the 250 ms stall recycle). A query made while the worker starts waits for
 it. The remaining cost of a broad request (853: ~3 ms FTS + bm25 over its 43 matches, ~1.3 ms
 summary snippets) has no missing index; on a loaded machine it can still exceed 10 ms.
+
+## 2026-12-02 — A2: past-meeting evidence runs ahead of requests; a live meeting runs above normal priority
+
+Speculative evidence (`history/live/live-evidence.ts`, one `LiveEvidence` per meeting scope): on
+each final, the queries the next requests would make (each open turn, the last question, a next
+point's text: `LiveAssistance.retrievalTexts`) run in the worker one at a time, behind any real
+request, and their replies are kept by query signature (job, meeting, search groups, subject
+forms and counts, identifier patterns). A request whose signature is cached freezes that reply
+with no round trip; one in flight is joined; any other runs its own query. A reply depends only
+on the full query and the job's history, so it never reaches a different query. Bounds: 16
+entries (LRU), 30 s age; emptied on a new meeting or a relabel, and when the worker reports a
+changed `historyVersion`. It cannot predict a typed request (the user's text is unknown until
+sent) or an own text that changes after the last final; those take the miss path.
+
+The miss path was slow for a non-SQL reason: on Valhalla's hybrid CPU (i5-13420H, Balanced
+plan) Windows runs a normal-priority thread that wakes after ~50 ms idle on a slow core, so the
+same work takes 3-4x as long (a pure compute loop: 9 ms busy, 32 ms after 200 ms idle; 853's
+query 2.5 ms to ~10 ms). The worker idles between requests, so every miss paid it. While a
+meeting is live (`status === 'live'`) the main process now runs at above-normal priority
+(`platform/live-priority.ts`, restored on pause/stop/error), which keeps woken threads on fast
+cores. Production worker driver (deadline.db, positives' first query after a warm start): round
+trip p95 41.6 ms to 6.7 ms, timeouts at 10 ms 5/5 to 0/5; new queries on a warm worker p95 20.2
+to 4.7 ms. Rejected: a keep-warm tick (even a 2 ms tick with 0.3 ms of work left queries 3-4x slow:
+it is utilisation, not wake latency, and the no-op round trip was already 0.3-0.5 ms); a
+vocabulary id instead of per-request patterns (compiling and cloning cost 0.02 ms); moving SQL
+to main; raising deadlines. Accepted cost: the whole main process (not the renderer, GPU or
+audio processes) outranks normal-priority apps while listening; it is idle most of the time.
