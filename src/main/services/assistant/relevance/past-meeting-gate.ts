@@ -76,3 +76,23 @@ export function exchangeIdentifiers(
 export function sharesIdentifier(named: readonly DocIdentifier[], candidateText: string): boolean {
   return named.some((id) => id.pattern.test(candidateText))
 }
+
+const WARM_SLICE_MS = 8
+
+/** Compiles every identifier pattern (V8 compiles a regexp on its first two runs, ~1 ms each, ~330
+ *  ms for a big reference doc) in short slices that yield to the event loop, so the first request
+ *  after Start does not pay for it on the main thread. `stale` ends it early (a new meeting). */
+export async function warmIdentifierPatterns(
+  vocab: PastMeetingVocabulary,
+  stale: () => boolean,
+): Promise<void> {
+  let sliceStart = performance.now()
+  for (const id of vocab.identifiers) {
+    id.pattern.test('')
+    id.pattern.test('')
+    if (performance.now() - sliceStart < WARM_SLICE_MS) continue
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    if (stale()) return
+    sliceStart = performance.now()
+  }
+}
