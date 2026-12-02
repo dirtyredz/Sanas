@@ -1,5 +1,5 @@
 import type { Database } from 'better-sqlite3'
-import { ftsAnyOf } from '../../fts-query'
+import type { FtsMatch } from '../../fts-query'
 import { ELIGIBLE_MEETING_SQL } from '../job/eligible-meeting'
 
 /** Bounded, lightweight projections of past same-job history. Ranking and shaping live in
@@ -19,10 +19,8 @@ export function transcriptHits(
   db: Database,
   jobId: number,
   currentId: number,
-  query: string,
+  match: FtsMatch,
 ): HistoryHit[] {
-  const match = ftsAnyOf(query)
-  if (!match) return []
   return db
     .prepare(
       `SELECT m.id AS meetingId,substr(m.title,1,120) AS title,m.started_at AS date,s.t_start_ms AS time,
@@ -36,10 +34,8 @@ export function summaryHits(
   db: Database,
   jobId: number,
   currentId: number,
-  query: string,
+  match: FtsMatch,
 ): HistoryHit[] {
-  const match = ftsAnyOf(query)
-  if (!match) return []
   return db
     .prepare(
       `SELECT m.id AS meetingId,substr(m.title,1,120) AS title,m.started_at AS date,NULL AS time,

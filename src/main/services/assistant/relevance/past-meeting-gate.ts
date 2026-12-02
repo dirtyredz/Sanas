@@ -1,0 +1,73 @@
+import { COMMON_WORDS } from './common-words'
+import {
+  namedIdentifiers,
+  shapedIdentifiers,
+  termIdentifier,
+  type DocIdentifier,
+} from './doc-identifiers'
+import { tokens } from './lexical-gate'
+import type { ReferenceIndex } from './reference-gate'
+
+// The past-meeting evidence gate (docs/plans/past-meeting-gate-fix.md): an earlier meeting's
+// passage reaches a prompt only when it shares an identifier the exchange names (AS9, 7200,
+// Basic Auth), never on shared vocabulary. The vocabulary is built once at Start from the job's
+// reference document and glossary; the exchange may add identifiers by shape alone (a code
+// token or a 4+ digit number it says). Topic words (the doc's own vocabulary, with counts) only
+// rank the search; they never open the gate.
+
+export interface PastMeetingVocabulary {
+  /** The reference document's identifiers plus the name-like glossary terms. */
+  identifiers: readonly DocIdentifier[]
+  /** Reference-doc and glossary words (`topicKey`) with how often they occur; empty for a job
+   *  with neither. */
+  topics: ReadonlyMap<string, number>
+  /** The job's own platform words (name, company): never an identifier. */
+  platform: readonly string[]
+}
+
+/** A topic word's key: lowercase with one plural "s" dropped ("requests" = "request"). */
+export function topicKey(word: string): string {
+  const w = word.toLowerCase()
+  return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w
+}
+
+/** A plain word (letters only, 3+, not common English) that can be a topic term. */
+export const topicWord = (w: string): boolean =>
+  w.length >= 3 && /^\p{L}+$/u.test(w) && !COMMON_WORDS.has(w.toLowerCase())
+
+export function pastMeetingVocabulary(
+  reference: ReferenceIndex,
+  glossary: readonly string[],
+  platform: readonly string[],
+): PastMeetingVocabulary {
+  const identifiers = new Map(reference.identifiers.map((id) => [id.term.toLowerCase(), id]))
+  for (const term of glossary) {
+    const id = termIdentifier(term, platform)
+    if (id && !identifiers.has(id.term.toLowerCase())) identifiers.set(id.term.toLowerCase(), id)
+  }
+  const topics = new Map<string, number>()
+  for (const raw of tokens([reference.text, ...glossary].join('\n'))) {
+    if (!topicWord(raw)) continue
+    const key = topicKey(raw)
+    topics.set(key, (topics.get(key) ?? 0) + 1)
+  }
+  return { identifiers: [...identifiers.values()], topics, platform }
+}
+
+/** The identifiers the exchange names outside a negation: the vocabulary's, plus any it names
+ *  by shape alone. Empty means no past meeting can be relevant. */
+export function exchangeIdentifiers(
+  vocab: PastMeetingVocabulary,
+  exchange: string,
+): DocIdentifier[] {
+  const known = new Set(vocab.identifiers.map((id) => id.term.toLowerCase()))
+  const shaped = shapedIdentifiers(exchange, vocab.platform).filter(
+    (id) => !known.has(id.term.toLowerCase()),
+  )
+  return namedIdentifiers([...vocab.identifiers, ...shaped], exchange)
+}
+
+/** The gate: a candidate passes only when its text names one of the exchange's identifiers. */
+export function sharesIdentifier(named: readonly DocIdentifier[], candidateText: string): boolean {
+  return named.some((id) => id.pattern.test(candidateText))
+}

@@ -1,53 +1,125 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sqliteTestDatabase } from '../../../db/testing/sqlite-test-database'
 import { runMigrations } from '../../../db/migrations'
+import { shapedIdentifiers } from '../../assistant/relevance/doc-identifiers'
+import { pastMeetingVocabulary } from '../../assistant/relevance/past-meeting-gate'
+import { indexReferenceDoc } from '../../assistant/relevance/reference-gate'
 import { liveHits } from './hits'
 import { renderLiveHits } from './excerpts'
-import { liveQuery } from './policy'
+import { liveRetrieval } from './policy'
 import { freezeEvidence } from './session'
 
 afterEach(() => vi.useRealTimers())
+
+const DOC = [
+  'The AS9 writeback service sends a bearer token; authentication uses Basic Auth credentials.',
+  'Each request carries a timestamp; timestamp drift over 7200 seconds rejects the request.',
+  'Authentication failures return 401. The caller retries with fresh credentials.',
+].join('\n')
+const vocab = pastMeetingVocabulary(indexReferenceDoc(DOC), ['Apigee', 'timestamp'], ['Acme'])
+const terms = (own: string, exchange = own): string[] | undefined =>
+  liveRetrieval(vocab, own, exchange)?.search.map((g) => g[0])
+
+describe('liveRetrieval', () => {
+  it.each([
+    'hello',
+    'how are you doing today',
+    'can you tell me more about the timestamp drift',
+    'I agree, let us dive into the caches',
+  ])('asks nothing when the exchange names no identifier: %s', (text) =>
+    expect(liveRetrieval(vocab, text, text)).toBeNull(),
+  )
+  it('searches the identifiers first, then doc topic words; filler never displaces them', () => {
+    const own = 'I agree, so dive into how AS9 handles the bearer token auth and the caches'
+    const t = terms(own)!
+    expect(t[0]).toBe('as9')
+    expect(t).toEqual(expect.arrayContaining(['bearer', 'token', 'auth']))
+    for (const filler of ['agree', 'dive', 'caches', 'cache']) expect(t).not.toContain(filler)
+  })
+  it('carries spoken forms and prefix families as alternatives of one term', () => {
+    const r = liveRetrieval(vocab, 'the a s nine auth part', 'the a s nine auth part')!
+    expect(r.search[0]).toEqual(expect.arrayContaining(['as9', 'as nine', 'a s nine']))
+    expect(r.search.find((g) => g[0] === 'auth')).toEqual(
+      expect.arrayContaining(['auth', 'authentication']),
+    )
+  })
+  it('joins split compounds and ranks topic words by doc frequency', () => {
+    const t = terms('what about AS9 credentials and the time stamps')!
+    expect(t.slice(1)).toEqual(['timestamp', 'credential'])
+    const r = liveRetrieval(vocab, 'AS9 time stamps', 'AS9 time stamps')!
+    expect(r.search[1]).toContain('time stamp')
+  })
+  it('puts the identifiers the request names ahead of those only in the last finals', () => {
+    expect(
+      terms('what about Apigee', 'what about Apigee\nearlier we said 7200')!.slice(0, 2),
+    ).toEqual(['apigee', '7200'])
+  })
+  it('opens on an identifier the exchange names by shape alone, never on a negated one', () => {
+    expect(
+      liveRetrieval(vocab, 'what is ticket ABC-1234', 'what is ticket ABC-1234'),
+    ).not.toBeNull()
+    expect(liveRetrieval(vocab, 'not about AS9 today', 'not about AS9 today')).toBeNull()
+  })
+  it('searches every gate word for a job with no reference doc and no glossary', () => {
+    const bare = pastMeetingVocabulary(indexReferenceDoc(''), [], [])
+    expect(liveRetrieval(bare, 'Atlas budget', 'Atlas budget')).toBeNull()
+    expect(liveRetrieval(bare, 'Ledger_v2 budget', 'Ledger_v2 budget')?.search).toEqual([
+      ['ledger v2', 'ledger underscore v2'],
+      ['budget'],
+    ])
+  })
+})
+
+/** The retrieval a test exchange would send, for a job with no doc beyond its glossary. */
+const query = (text: string): [string[][], ReturnType<typeof shapedIdentifiers>] => {
+  const r = liveRetrieval(pastMeetingVocabulary(indexReferenceDoc(''), [], []), text, text)
+  return r ? [r.search, r.identifiers] : [[], []]
+}
+
 it('searches summary-only facts, scopes current ownership and maintains triggers', () => {
   const { db, sqlite } = sqliteTestDatabase()
   try {
     runMigrations(db)
-    // five specific terms: enough to pass the relevance gate (lexical-gate.ts)
-    const atlas = 'Atlas ledger rollout forecast pipeline'
-    const borealis = 'Borealis ledger rollout forecast pipeline'
+    const orion = 'Orion_v2 ledger rollout'
+    const borealis = 'Borealis_v3 ledger rollout'
     db.exec(`INSERT INTO jobs(id,name) VALUES(1,'Unsorted'),(2,'Acme'),(3,'Other');
     INSERT INTO meetings(id,job_id,title,ended_at,summary,practice) VALUES
-    (1,2,'Past','now','${atlas} 42',0),(2,2,'Current','now','${atlas} current',0),(3,3,'Other','now','${atlas} wrong',0),
-    (4,2,'Live',NULL,'${atlas} live',0),(5,2,'Practice','now','${atlas} practice',1),(6,1,'Bucket','now','${atlas} bucket',0);`)
-    expect(liveHits(db, 2, 2, atlas).map((h) => h.meetingId)).toEqual([1])
+    (1,2,'Past','now','${orion} 42',0),(2,2,'Current','now','${orion} current',0),(3,3,'Other','now','${orion} wrong',0),
+    (4,2,'Live',NULL,'${orion} live',0),(5,2,'Practice','now','${orion} practice',1),(6,1,'Bucket','now','${orion} bucket',0);`)
+    expect(liveHits(db, 2, 2, ...query(orion)).map((h) => h.meetingId)).toEqual([1])
     db.exec(`UPDATE meetings SET summary='${borealis}' WHERE id=1`)
-    expect(liveHits(db, 2, 2, 'Atlas')).toEqual([])
-    expect(liveHits(db, 2, 2, borealis)).toHaveLength(1)
+    expect(liveHits(db, 2, 2, ...query(orion))).toEqual([])
+    expect(liveHits(db, 2, 2, ...query(borealis))).toHaveLength(1)
     db.exec('UPDATE meetings SET job_id=3 WHERE id=1')
-    expect(liveHits(db, 2, 2, borealis)).toEqual([])
-    expect(() => liveHits(db, 2, 2, '" OR * ( :')).not.toThrow()
+    expect(liveHits(db, 2, 2, ...query(borealis))).toEqual([])
+    expect(() => liveHits(db, 2, 2, [['" OR * ( :']], shapedIdentifiers('x_1'))).not.toThrow()
     db.exec('DELETE FROM meetings WHERE id=1')
-    expect(liveHits(db, 3, 2, borealis)).toEqual([])
+    expect(liveHits(db, 3, 2, ...query(borealis))).toEqual([])
   } finally {
     sqlite.close()
   }
 })
-it('drops past-meeting hits that fail the relevance gate for the query', () => {
+it('finds spoken forms and keeps only hits that share an identifier with the exchange', () => {
   const { db, sqlite } = sqliteTestDatabase()
   try {
     runMigrations(db)
     db.exec(`INSERT INTO jobs(id,name) VALUES(2,'Acme');
-    INSERT INTO meetings(id,job_id,title,ended_at,summary,practice) VALUES
-    (1,2,'Past','now','Atlas ledger rollout forecast pipeline',0),(2,2,'Current','now','',0);`)
-    // the index matches one shared term; the gate needs the hit to concern the exchange
-    expect(liveHits(db, 2, 2, 'Atlas budget')).toEqual([])
-    expect(liveHits(db, 2, 2, 'Atlas ledger rollout forecast pipeline')).toHaveLength(1)
-    // negated terms do not count toward the gate
-    expect(liveHits(db, 2, 2, 'not Atlas ledger rollout forecast pipeline')).toEqual([])
-    // the gate reads the full exchange (request text plus the last finals), not the search text
-    expect(liveHits(db, 2, 2, 'Atlas', 'Atlas budget')).toEqual([])
-    expect(
-      liveHits(db, 2, 2, 'Atlas', 'Atlas question\nthe ledger rollout forecast pipeline'),
-    ).toHaveLength(1)
+    INSERT INTO meetings(id,job_id,title,started_at,ended_at,practice) VALUES
+    (1,2,'Auth','2026-10-01','now',0),(3,2,'Drift','2026-10-02','now',0),(2,2,'Current','2026-11-01','now',0);
+    INSERT INTO segments(meeting_id,t_start_ms,t_end_ms,speaker,text) VALUES
+    (1,0,1000,1,'so the a s nine service sends the bearer token'),
+    (1,60000,61000,1,'the bearer token expires hourly anyway'),
+    (3,0,1000,1,'drift past seventy two hundred seconds is rejected');`)
+    const r = liveRetrieval(
+      vocab,
+      'how does AS9 send the bearer token',
+      'how does AS9 send the bearer token',
+    )!
+    const hits = liveHits(db, 2, 2, r.search, r.identifiers)
+    // the token-only segment shares words, not the identifier: it stays out
+    expect(hits.map((h) => [h.meetingId, h.time])).toEqual([[1, 0]])
+    const drift = liveRetrieval(vocab, 'what about the 7,200 limit', 'what about the 7,200 limit')!
+    expect(liveHits(db, 2, 2, drift.search, drift.identifiers).map((h) => h.meetingId)).toEqual([3])
   } finally {
     sqlite.close()
   }
@@ -65,18 +137,6 @@ it('strictly caps labels and oversized evidence including framing', () => {
   )
   expect(text.length).toBeLessThanOrEqual(2400)
   expect(text).toContain('generated summary')
-})
-it.each([
-  'hello',
-  'how are you doing today',
-  'what do you think',
-  'can you tell me more',
-  'thanks',
-])('skips generic automatic turns: %s', (text) => expect(liveQuery(text, true)).toBe(''))
-it('allows specific subjects with bounded terms', () => {
-  expect(liveQuery('What is the Atlas budget?', true)).toContain('Atlas')
-  expect(liveQuery('SLA?', true)).toBe('SLA')
-  expect(liveQuery('Atlas', true, ['Atlas'])).toBe('Atlas')
 })
 it.each([10, 25])('freezes at %i ms and ignores late results', async (budget) => {
   vi.useFakeTimers()

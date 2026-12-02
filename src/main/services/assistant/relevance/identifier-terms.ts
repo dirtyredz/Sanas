@@ -34,7 +34,7 @@ export const PLATFORM_TERMS: readonly string[] = [
 export const SUBJECT_TERMS: readonly string[] = [
   'write back',
   'AS9',
-  'emergent|emergant',
+  'emergent',
   'Apigee',
   'Boomi',
   'NxA',

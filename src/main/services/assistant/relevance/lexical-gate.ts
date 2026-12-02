@@ -1,12 +1,9 @@
 import { COMMON_WORDS } from './common-words'
 
-// Lexical relevance terms (docs/plans/relevance-ask-chat-screenshots.md, A2): the past-meeting
-// evidence gate (a hit reaches a prompt only when the exchange names enough of its specific
-// terms), plus the tokenizer and negation masking the reference-doc identifier gate
-// (doc-identifiers.ts) shares. Deterministic, instant at request time, auditable by matched terms.
-
-/** Minimum gate score for a past-meeting hit to be included (see `gateScore`). */
-export const GATE_THRESHOLD = 5
+// Lexical relevance helpers (docs/plans/relevance-ask-chat-screenshots.md, A2): the tokenizer
+// and negation masking the identifier gates share (doc-identifiers.ts, past-meeting-gate.ts),
+// and the exchange's gate words, which search past meetings when a job has no reference
+// document or glossary (history/live/policy.ts). Deterministic and instant at request time.
 
 const NEGATIONS = new Set(['not', 'no', 'without', 'except', 'besides', 'never'])
 /** Terms this many words after a negation are dropped ("not about writeback"). */
@@ -31,44 +28,14 @@ export function maskNegated(text: string): string {
   })
 }
 
-/** An identifier-shaped term counts double: a letter plus a digit, an underscore or an inner
- *  capital (AS9, writeback_change, oleLinkChar, X-NxA-Service). Plain capitals (API) do not. */
-function weightOf(raw: string): number {
-  return /\p{L}/u.test(raw) && (/[\d_]/.test(raw) || /\p{Ll}\p{Lu}/u.test(raw)) ? 2 : 1
-}
-
-/** The exchange's gate terms (lowercase) with their weights: no stopwords, common English or
+/** The exchange's gate words (lowercase, first-seen order): no stopwords, common English or
  *  words under 3 characters, and nothing within reach of a negation. */
-export function gateTerms(text: string): Map<string, number> {
-  const terms = new Map<string, number>()
-  let negatedUntil = -1
-  tokens(text).forEach((raw, i) => {
-    const term = raw.toLowerCase()
-    if (NEGATIONS.has(term)) {
-      negatedUntil = i + NEGATION_REACH
-      return
-    }
-    if (i <= negatedUntil || term.length < 3 || COMMON_WORDS.has(term)) return
-    terms.set(term, Math.max(terms.get(term) ?? 0, weightOf(raw)))
-  })
-  return terms
-}
-
-/** Every lowercase term a candidate text contains (a past-meeting hit). */
-export function candidateTerms(text: string): Set<string> {
-  return new Set(tokens(text).map((t) => t.toLowerCase()))
-}
-
-/** Sum of the weights of the exchange terms the candidate contains, and which they were. */
-export function gateScore(
-  exchange: ReadonlyMap<string, number>,
-  candidate: ReadonlySet<string>,
-): { score: number; matched: string[] } {
-  const matched = [...exchange.keys()].filter((t) => candidate.has(t))
-  return { score: matched.reduce((sum, t) => sum + exchange.get(t)!, 0), matched }
-}
-
-/** Whether the candidate passes the gate for this exchange. */
-export function passesGate(exchange: ReadonlyMap<string, number>, candidateText: string): boolean {
-  return gateScore(exchange, candidateTerms(candidateText)).score >= GATE_THRESHOLD
+export function gateTerms(text: string): string[] {
+  return [
+    ...new Set(
+      tokens(maskNegated(text))
+        .map((t) => t.toLowerCase())
+        .filter((t) => t.length >= 3 && !COMMON_WORDS.has(t)),
+    ),
+  ]
 }

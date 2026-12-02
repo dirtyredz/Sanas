@@ -11,6 +11,15 @@ import { RehearsalAssistant } from '../outcomes/providers'
 import { SuggestionRunner } from '../../../services/meetings/assist/suggestion/suggestion-runner'
 import { automaticAnswerRequest } from '../../../services/meetings/assist/suggestion/suggestion-requests'
 import type { CompletedTurn } from '../../../services/turns/types'
+import { shapedIdentifiers } from '../../../services/assistant/relevance/doc-identifiers'
+
+/** A fixture query: every word searched, the shaped ones ("fixture9321") gating the hits. */
+const fixtureQuery = (text: string) => ({
+  jobId: 1,
+  meetingId: 2,
+  search: text.split(' ').map((w) => [w]),
+  identifiers: shapedIdentifiers(text),
+})
 
 async function canned(evidence: string): Promise<void> {
   const provider = new RehearsalAssistant(() => performance.now())
@@ -103,10 +112,7 @@ async function run(): Promise<void> {
       for (let i = 0; i < 5; i++) {
         await worker.close()
         const t = performance.now()
-        await freezeEvidence(
-          () => worker.query({ jobId: 1, meetingId: 2, query: 'fixture9321' }),
-          10,
-        ).ready
+        await freezeEvidence(() => worker.query(fixtureQuery('fixture9321')), 10).ready
         cold.push(performance.now() - t)
         // Let cold startup complete before a useful warm-query trial.
         for (let j = 0; j < 200 && !worker.isReady(); j++)
@@ -114,7 +120,7 @@ async function run(): Promise<void> {
       }
       // Explicit readiness and one uncapped fixture warm-up; cold trials above remain separate.
       for (let i = 0; i < 200 && !worker.isReady(); i++) await new Promise((r) => setTimeout(r, 10))
-      await worker.query({ jobId: 1, meetingId: 2, query: 'fixture9321' })
+      await worker.query(fixtureQuery('fixture9321'))
       for (let i = 0; i < 60; i++) {
         // Matched canned provider: same 2ms first-readable schedule, no API/cache claim.
         let start = performance.now()
@@ -124,7 +130,7 @@ async function run(): Promise<void> {
         let queryMs = 0
         const b = performance.now()
         const h = freezeEvidence(
-          () => worker.query({ jobId: 1, meetingId: 2, query: `fixture${9321 + i}` }),
+          () => worker.query(fixtureQuery(`fixture${9321 + i}`)),
           10,
           undefined,
           (e) => {
@@ -143,7 +149,7 @@ async function run(): Promise<void> {
       for (let i = 0; i < 5; i++) {
         const start = performance.now()
         await freezeEvidence(
-          () => worker.query({ jobId: 1, meetingId: 2, query: 'common budget' }),
+          () => worker.query(fixtureQuery('common budget')),
           25,
           undefined,
           (e) => {

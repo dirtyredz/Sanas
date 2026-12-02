@@ -42,6 +42,10 @@ export interface ManualAdmissionDeps {
   existingDetail(meetingId: number, sourceSuggestionId: number): number | undefined
   admitted(): void
   start(request: SuggestionRequest): SuggestionHandle | null
+  /** A typed request's past-meeting evidence: the caller searches, holds the lane and calls
+   *  `dispatch` once the evidence is frozen (or never, when the request went stale). False when
+   *  nothing is searched, so the request starts at once. */
+  typedEvidence?(text: string, dispatch: (evidence: string) => void): boolean
 }
 
 /** A detail request may expand a screenshot answer, so it gets at least the capture budget
@@ -53,6 +57,7 @@ export function manualRequest(
   settings: AssistSettings,
   input: AssistInput,
   source?: SuggestionGroundingRow,
+  evidence = '',
 ): SuggestionRequest {
   const base = answerBase(snap, settings, 'hotkey', input.kind)
   const context = renderTranscriptWindow(snap.window, 12000, snap.names) + meetingContext(snap)
@@ -115,7 +120,7 @@ export function manualRequest(
       sourcePull: sources.sourcePull,
     }
   }
-  const sources = pullSources(snap, input.text)
+  const sources = pullSources(snap, input.text, evidence)
   return {
     ...base,
     requestText: input.text,
@@ -163,6 +168,13 @@ export function admitManual(
       message: 'No Anthropic API key set — add it in Settings.',
     }
   deps.admitted()
+  if (
+    input.kind === 'typed' &&
+    deps.typedEvidence?.(input.text, (evidence) => {
+      deps.start(manualRequest(snap, deps.settings(), input, undefined, evidence))
+    })
+  )
+    return { accepted: true }
   return deps.start(request)
     ? { accepted: true }
     : { accepted: false, reason: 'busy', message: 'A requested answer is already running.' }

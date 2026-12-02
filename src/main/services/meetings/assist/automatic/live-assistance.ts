@@ -187,6 +187,10 @@ export class LiveAssistance {
       schedule: (ms, fn) => this.setTimer('coach', ms, fn),
       unschedule: () => this.clearTimer('coach'),
       runEnded: () => this.tryGenerate(),
+      retrieve: (text) => {
+        const snap = deps.snapshot()
+        return snap ? (deps.retrieve?.(snap.meetingId, text, true) ?? null) : null
+      },
     })
     this.answerNowRequests = new AnswerNow({
       coverage: this.coverage,

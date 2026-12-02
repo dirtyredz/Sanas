@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gateTerms, passesGate } from './lexical-gate'
+import { gateTerms } from './lexical-gate'
 import { indexReferenceDoc, referenceGate } from './reference-gate'
 
 const DOC = [
@@ -36,18 +36,13 @@ describe('reference gate', () => {
   })
 })
 
-describe('past-meeting lexical gate', () => {
-  it('weights identifier-shaped terms double', () => {
-    const terms = gateTerms('versionNum AS9 writeback_change X-NxA-Service API Apigee')
-    expect(terms.get('versionnum')).toBe(2)
-    expect(terms.get('as9')).toBe(2)
-    expect(terms.get('writeback_change')).toBe(2)
-    expect(terms.get('x-nxa-service')).toBe(2)
-    expect(terms.get('api')).toBe(1)
-    expect(terms.get('apigee')).toBe(1)
-    expect(passesGate(gateTerms('versionNum AS9 drift'), 'versionNum AS9 drift')).toBe(true)
-  })
-  it('drops negated terms', () => {
-    expect(passesGate(gateTerms('not about writeback AS9'), 'writeback AS9')).toBe(false)
+describe('gate words', () => {
+  it('keeps specific words in order, without common English, short or negated words', () => {
+    expect(gateTerms('Can we review the versionNum AS9 drift, not about writeback today')).toEqual([
+      'review',
+      'versionnum',
+      'as9',
+      'drift',
+    ])
   })
 })

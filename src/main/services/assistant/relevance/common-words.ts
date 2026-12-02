@@ -1,5 +1,5 @@
 // Words that say nothing about WHICH material an exchange concerns: function words, common
-// English and meeting chatter. The relevance gate (lexical-gate.ts) ignores them.
+// English and meeting chatter. The relevance gates (lexical-gate.ts, past-meeting-gate.ts) ignore them.
 export const COMMON_WORDS: ReadonlySet<string> = new Set(
   `
 a about above across actually after again against ago ahead all almost along already also although always am among an and
