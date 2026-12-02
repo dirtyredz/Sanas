@@ -47,7 +47,7 @@ vi.mock('../status/post-processing', () => ({
 }))
 vi.mock('../../history/live/worker-client', () => ({
   historyWorker: () => ({
-    start: vi.fn(),
+    warm: vi.fn(),
     query: () => new Promise((resolve) => f.queries.push({ resolve })),
   }),
 }))

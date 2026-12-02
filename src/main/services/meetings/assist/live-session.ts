@@ -6,7 +6,7 @@ import { getMeeting } from '../../../db/repos/meeting/meetings'
 import { listGlossary } from '../../../db/repos/job/glossary'
 import { getJob } from '../../../db/repos/job/jobs'
 import { historyWorker } from '../../history/live/worker-client'
-import { liveRetrieval } from '../../history/live/policy'
+import { liveRetrieval, warmSubject } from '../../history/live/policy'
 import {
   pastMeetingVocabulary,
   type PastMeetingVocabulary,
@@ -136,15 +136,20 @@ export class LiveSession {
       const glossary = listGlossary(jobId)
         .slice(0, 100)
         .map((t) => t.term.slice(0, 100))
-      this.historyScope = {
+      const scope = (this.historyScope = {
         meetingId: liveMeetingId()!,
         jobId,
         vocab: pastMeetingVocabulary(this.prompts.snapshot().reference, glossary, [
           job?.name ?? '',
           job?.companyInfo ?? '',
         ]),
-      }
-      historyWorker(getDb().name).start()
+      })
+      historyWorker(getDb().name).warm({
+        jobId,
+        meetingId: scope.meetingId,
+        identifiers: [...scope.vocab.identifiers],
+        subject: warmSubject(scope.vocab),
+      })
     }
     this.coverage = new CoverageLedger(this.prompts.coverageCatalog)
     this.assistance.setAnswerEveryQuestion(loadSettings().answerEveryQuestion)
