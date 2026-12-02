@@ -870,3 +870,24 @@ names a doc identifier the whole document goes into that request's user turn, ot
 it, so a doc-area request sees exactly what the baseline did. Cost: about 57k characters on the
 requests that open (none on meeting 72), uncached in the user turn. `sourcePull.reference` lists
 the named identifiers. Section splitting, BM25 ranking and the 20k cap are deleted.
+
+## 2026-12-02 — A2: past-meeting evidence gates on shared identifiers, not a lexical score
+
+The threshold-5 term score let platform vocabulary open the gate (meeting 72 pulled evidence on
+words every meeting says) while missing real doc-area requests. Past meetings now follow the
+reference doc: a request's exchange must name an identifier (the doc's own, plus name-like
+glossary terms, plus any code-shaped token or 4+ digit number it says), and a pulled passage must
+name one of the identifiers the exchange named. `past-meeting-gate.ts` owns the vocabulary; the
+worker is never asked when no identifier is named. Subject words (the doc's and glossary's own
+vocabulary) only rank: each is weighed by how often the exchange says it times how rare it is in
+the job's past transcripts (`history/live/subject.ts`), so a word the job says in every meeting
+carries no weight. Typed requests and Next point wait for the retrieval (25 ms / 10 ms) and
+continue without evidence on timeout. Result on the sweep: the five frozen meeting-71 rows hit,
+meeting 72 stays at 0 of 47 on both database copies.
+
+Glossary person-name rule: a capitalised single-word glossary term ("Sam", "Boomi") is an
+identifier only when the reference doc writes it, or it is shaped (a digit, separator or internal
+capital: "AS9", "NxA"); multi-word and shaped terms are unchanged. Without it a speaker's name in
+the glossary opened the gate on "Sam, can you share your screen?" (pulling two passages). Accepted
+cost: a job with no reference doc loses bare capitalised glossary product names as identifiers.
+A cheap exclusion of stored speaker names was not taken (no existing glossary-side path to them).

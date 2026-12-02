@@ -306,11 +306,22 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   terms join on a space. Identifiers match whole tokens only: meeting 72's STT token "NxApigee"
   does not name Apigee, which keeps that meeting closed; a transcription that splits it would
   open the doc. Negation masks 3 words ("not about writeback" names nothing).
-- **Past-meeting hits gate on the full exchange, not the search query.** The worker's FTS query
-  is capped at 8 tokens; the lexical gate (`GATE_THRESHOLD` 5) reads `RetrievalQuery.exchange`
-  (request text plus the last 3 finals, `exchangeText` in `source-pull.ts`). Even so, on
-  meetings 71/72 no hit passes, so past-meeting evidence is rare by design; do not gate it on
-  `query` again.
+- **Past-meeting evidence opens on a shared identifier, never on shared vocabulary.** A past
+  passage reaches a prompt only when the request's exchange (its own text plus the last 3 finals,
+  `exchangeText` in `source-pull.ts`) names an identifier (AS9, 7200, Basic Auth) AND the passage
+  names the same one (`past-meeting-gate.ts`). The old lexical score (`GATE_THRESHOLD`) is gone:
+  platform words every meeting says opened it. The worker's FTS query is capped, so the gate reads
+  `RetrievalQuery.identifiers`, not the query; do not gate on the query again. Traps: (1) a bare
+  capitalised glossary word is an identifier only when the reference doc writes it (or it is
+  shaped: a digit, separator or internal capital), because a speaker's name ("Sam, can you share
+  your screen?") would otherwise open the gate; a job with no reference doc therefore loses bare
+  capitalised glossary product names as identifiers (shaped terms and phrases still count). (2)
+  Subject words rank passages but never open the gate; they are weighed by rarity in the job's own
+  past transcripts (`history/live/subject.ts`), so a word every meeting says carries no weight.
+  (3) Typed requests and Next point wait for the retrieval (25 ms / 10 ms freeze, then continue
+  without evidence); the typed lane holds the hotkey lane busy meanwhile (`canRequest`), and a new
+  Start, a relabel, a context change or a preemption cancels the wait. (4) Meeting 72 (the
+  off-topic control) must stay at 0 past-meeting pulls: re-run the sweep after touching the gate.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 
