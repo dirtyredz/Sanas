@@ -1,15 +1,16 @@
 import { Worker } from 'node:worker_threads'
 import { outPath } from '../../../paths/out-path'
-import type { RetrievalQuery, RetrievalReply } from './protocol'
+import type { RetrievalQuery, RetrievalReply, WarmUp } from './protocol'
 
 /** One in-flight query, no unbounded message queue. Timeouts recycle a stalled worker. */
 export class HistoryWorker {
   private worker: Worker | null = null
   private pending: {
-    id: number
+    message: RetrievalQuery
     resolve: (r: RetrievalReply | null) => void
-    timer: ReturnType<typeof setTimeout>
+    timer: ReturnType<typeof setTimeout> | undefined
   } | null = null
+  private warmUp: WarmUp | null = null
   private seq = 0
   private ready = false
   private retiring: Promise<void> | null = null
@@ -31,9 +32,12 @@ export class HistoryWorker {
           this.ready = true
           clearTimeout(this.startup)
           this.startup = undefined
+          // The worker handles messages in order: the warm-up runs before a waiting query.
+          if (this.warmUp) this.post(this.warmUp)
+          if (this.pending) this.send()
           return
         }
-        if (this.pending?.id === r.id) {
+        if (this.pending?.message.id === r.id) {
           clearTimeout(this.pending.timer)
           this.pending.resolve(r)
           this.pending = null
@@ -49,19 +53,33 @@ export class HistoryWorker {
       this.dispose()
     }
   }
+  /** Starts the worker and readies it for one meeting's job (protocol.ts `WarmUp`); repeated
+   *  on every restart of the worker. */
+  warm(w: Omit<WarmUp, 'warm'>): void {
+    this.warmUp = { ...w, warm: true }
+    this.start()
+    if (this.ready) this.post(this.warmUp)
+  }
+  /** A query made while the worker is still starting waits for it; the caller's deadline
+   *  decides whether the answer still counts. */
   query(q: Omit<RetrievalQuery, 'id'>): Promise<RetrievalReply | null> {
     this.start()
-    if (!this.worker || !this.ready || this.pending) return Promise.resolve(null)
+    if (!this.worker || this.pending) return Promise.resolve(null)
     return new Promise((resolve) => {
-      const id = ++this.seq
-      const timer = setTimeout(() => this.dispose(), 250)
-      this.pending = { id, resolve, timer }
-      try {
-        this.worker!.postMessage({ ...q, id })
-      } catch {
-        this.dispose()
-      }
+      this.pending = { message: { ...q, id: ++this.seq }, resolve, timer: undefined }
+      if (this.ready) this.send()
     })
+  }
+  private send(): void {
+    this.pending!.timer = setTimeout(() => this.dispose(), 250)
+    this.post(this.pending!.message)
+  }
+  private post(message: RetrievalQuery | WarmUp): void {
+    try {
+      this.worker!.postMessage(message)
+    } catch {
+      this.dispose()
+    }
   }
   dispose(): void {
     const worker = this.worker

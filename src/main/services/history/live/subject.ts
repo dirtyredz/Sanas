@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3'
-import { segmentCount } from '../../../db/repos/history/live'
-import { liveMatch } from '../../../db/repos/history/live-match'
+import { historyStats } from './history-stats'
 import type { SubjectTerm } from './policy'
+import { textWords, usesForm } from './subject-match'
 
 // The request's subject words weighed against the job's own history (docs/plans/
 // past-meeting-gate-fix.md): how often the exchange says a word times how rare it is in the
@@ -11,13 +11,12 @@ import type { SubjectTerm } from './policy'
 export interface WeighedTerm {
   forms: string[]
   weight: number
-  pattern: RegExp
+  /** Each form as its lowercase words (subject-match.ts). */
+  words: string[][]
 }
 
 const MAX_SUBJECT = 4
 const MAX_SAID = 3
-
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The heaviest subject terms; a term no past segment uses is dropped (it cannot match). */
 export function weighSubject(
@@ -27,19 +26,15 @@ export function weighSubject(
   terms: readonly SubjectTerm[],
 ): WeighedTerm[] {
   if (!terms.length) return []
-  const total = segmentCount(db, jobId, currentId, null)
+  const stats = historyStats(db, jobId, currentId)
   const weighed: WeighedTerm[] = []
   for (const t of terms) {
-    const match = liveMatch([t.forms])
-    const used = match ? segmentCount(db, jobId, currentId, match) : 0
+    const used = stats.used(t.forms)
     if (!used) continue
     weighed.push({
       forms: t.forms,
-      weight: Math.min(t.said, MAX_SAID) * Math.log(total / used),
-      pattern: new RegExp(
-        `(?<![\\p{L}\\p{N}])(?:${t.forms.map(escape).join('|')})(?:s|es|ed|ing)?(?![\\p{L}\\p{N}])`,
-        'iu',
-      ),
+      weight: Math.min(t.said, MAX_SAID) * Math.log(stats.total / used),
+      words: t.forms.map(textWords),
     })
   }
   return weighed.sort((a, b) => b.weight - a.weight).slice(0, MAX_SUBJECT)
@@ -54,7 +49,8 @@ export function bySubject<T extends { text: string }>(
 ): T[] {
   return rows
     .map((row, i) => {
-      const used = subject.filter((t) => t.pattern.test(row.text)).map((t) => t.weight)
+      const words = textWords(row.text)
+      const used = subject.filter((t) => usesForm(words, t.words)).map((t) => t.weight)
       return { row, i, max: Math.max(0, ...used), sum: used.reduce((x, y) => x + y, 0) }
     })
     .sort((x, y) => y.max - x.max || y.sum - x.sum || x.i - y.i)
