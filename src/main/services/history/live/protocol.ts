@@ -12,6 +12,16 @@ export interface RetrievalQuery {
   /** The identifiers the exchange names: a hit must share one (structured clone keeps RegExp). */
   identifiers: DocIdentifier[]
 }
+/** Sent once per meeting before any query: the worker compiles the job's identifier patterns
+ *  and runs one search so the first real request does not pay for cold code and pages. */
+export interface WarmUp {
+  warm: true
+  jobId: number
+  meetingId: number
+  identifiers: DocIdentifier[]
+  /** The job's most used subject words, counted ahead of time. */
+  subject: SubjectTerm[]
+}
 export interface RetrievalReply {
   id: number
   text: string
