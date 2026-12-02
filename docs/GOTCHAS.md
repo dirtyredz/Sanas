@@ -333,7 +333,12 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   to an ended meeting's text keeps old weights until then). (3) Worker work done in one message
   blocks every query behind it and the 250 ms stall timer recycles the worker: long warm-up work
   goes in small `setImmediate` steps (`worker.ts`). (4) Timing on Valhalla is noisy; compare
-  runs only on an idle machine and report the spread.
+  runs only on an idle machine and report the spread. (5) A thread that wakes after ~50 ms idle
+  runs 3-4x slower at normal priority (hybrid CPU, slow core): a windowless driver measures
+  that, not the query. The app raises itself only while `live` (`platform/live-priority.ts`);
+  set the same priority in a timing driver (`os.setPriority`) or say which you measured.
+  (6) The evidence cache (`live-evidence.ts`) keys on the full query: change what
+  `liveRetrieval` returns and the signature follows; never key on the text alone.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 
