@@ -54,16 +54,6 @@ export function gateTerms(text: string): Map<string, number> {
   return terms
 }
 
-/** How often each lowercase term occurs in a text (a reference section). */
-export function termCounts(text: string): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const t of tokens(text)) {
-    const term = t.toLowerCase()
-    counts.set(term, (counts.get(term) ?? 0) + 1)
-  }
-  return counts
-}
-
 /** Every lowercase term a candidate text contains (a past-meeting hit). */
 export function candidateTerms(text: string): Set<string> {
   return new Set(tokens(text).map((t) => t.toLowerCase()))

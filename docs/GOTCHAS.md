@@ -287,9 +287,10 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - **Channel is not speaker.** In stereo, ch0 = user, ch1 = others, anything else = unknown. In
   mono the user must pin their voice or coaching never starts. Unknown identity never coaches,
   and `pinSpeaker` throws for stereo meetings.
-- **The job reference doc is not in the system prompt (A2, 2026-12-01).** It is split into
-  sections at Start (`assistant/relevance/reference-sections.ts`); each request attaches only the
-  sections its own exchange passes the lexical gate for, in its user turn. Consequences: the
+- **The job reference doc is not in the system prompt (A2, 2026-12-01).** Its identifiers are
+  derived at Start (`assistant/relevance/reference-gate.ts`); a request whose own exchange names
+  one gets the WHOLE document in its user turn, any other request gets none of it (no section
+  ranking: a ranked subset dropped mapped facts, e.g. 71:853's drift-7200). Consequences: the
   post-meeting summary no longer sees the doc at all; a request's `sourcePull` record is a fresh
   object per build, so speculative equality compares it by JSON (`promptMismatchCategories`
   reports `source-pull`), never by identity; More detail replays its source prompt and has no
