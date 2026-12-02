@@ -24,3 +24,12 @@ export function liveMatch(groups: readonly (readonly string[])[]): FtsMatch | nu
   const unique = [...new Set(phrases.filter(Boolean))]
   return unique.length ? (unique.map((p) => `"${p}"`).join(' OR ') as FtsMatch) : null
 }
+
+/** Rows matching one of `required` and one of `subject` (both as `liveMatch`). */
+export function liveMatchBoth(
+  required: readonly (readonly string[])[],
+  subject: readonly (readonly string[])[],
+): FtsMatch | null {
+  const [a, b] = [liveMatch(required), liveMatch(subject)]
+  return a && b ? (`(${a}) AND (${b})` as FtsMatch) : null
+}

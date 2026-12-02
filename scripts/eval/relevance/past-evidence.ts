@@ -75,7 +75,7 @@ export function pastEvidence(
       const r = m.policy.liveRetrieval(vocab, own, exchange)
       if (r) {
         search = r.search
-        hits = m.hits.liveHits(ctx.db, ctx.jobId, ctx.meetingId, r.search, r.identifiers)
+        hits = m.hits.liveHits(ctx.db, ctx.jobId, ctx.meetingId, r.search, r.identifiers, r.subject)
       }
     } else {
       const q = m.policy.liveQuery(own, automatic, ctx.glossary)

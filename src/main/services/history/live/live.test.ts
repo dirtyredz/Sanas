@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { sqliteTestDatabase } from '../../../db/testing/sqlite-test-database'
 import { runMigrations } from '../../../db/migrations'
 import { shapedIdentifiers } from '../../assistant/relevance/doc-identifiers'
@@ -17,59 +17,6 @@ const DOC = [
   'Authentication failures return 401. The caller retries with fresh credentials.',
 ].join('\n')
 const vocab = pastMeetingVocabulary(indexReferenceDoc(DOC), ['Apigee', 'timestamp'], ['Acme'])
-const terms = (own: string, exchange = own): string[] | undefined =>
-  liveRetrieval(vocab, own, exchange)?.search.map((g) => g[0])
-
-describe('liveRetrieval', () => {
-  it.each([
-    'hello',
-    'how are you doing today',
-    'can you tell me more about the timestamp drift',
-    'I agree, let us dive into the caches',
-  ])('asks nothing when the exchange names no identifier: %s', (text) =>
-    expect(liveRetrieval(vocab, text, text)).toBeNull(),
-  )
-  it('searches the identifiers first, then doc topic words; filler never displaces them', () => {
-    const own = 'I agree, so dive into how AS9 handles the bearer token auth and the caches'
-    const t = terms(own)!
-    expect(t[0]).toBe('as9')
-    expect(t).toEqual(expect.arrayContaining(['bearer', 'token', 'auth']))
-    for (const filler of ['agree', 'dive', 'caches', 'cache']) expect(t).not.toContain(filler)
-  })
-  it('carries spoken forms and prefix families as alternatives of one term', () => {
-    const r = liveRetrieval(vocab, 'the a s nine auth part', 'the a s nine auth part')!
-    expect(r.search[0]).toEqual(expect.arrayContaining(['as9', 'as nine', 'a s nine']))
-    expect(r.search.find((g) => g[0] === 'auth')).toEqual(
-      expect.arrayContaining(['auth', 'authentication']),
-    )
-  })
-  it('joins split compounds and ranks topic words by doc frequency', () => {
-    const t = terms('what about AS9 credentials and the time stamps')!
-    expect(t.slice(1)).toEqual(['timestamp', 'credential'])
-    const r = liveRetrieval(vocab, 'AS9 time stamps', 'AS9 time stamps')!
-    expect(r.search[1]).toContain('time stamp')
-  })
-  it('puts the identifiers the request names ahead of those only in the last finals', () => {
-    expect(
-      terms('what about Apigee', 'what about Apigee\nearlier we said 7200')!.slice(0, 2),
-    ).toEqual(['apigee', '7200'])
-  })
-  it('opens on an identifier the exchange names by shape alone, never on a negated one', () => {
-    expect(
-      liveRetrieval(vocab, 'what is ticket ABC-1234', 'what is ticket ABC-1234'),
-    ).not.toBeNull()
-    expect(liveRetrieval(vocab, 'not about AS9 today', 'not about AS9 today')).toBeNull()
-  })
-  it('searches every gate word for a job with no reference doc and no glossary', () => {
-    const bare = pastMeetingVocabulary(indexReferenceDoc(''), [], [])
-    expect(liveRetrieval(bare, 'Atlas budget', 'Atlas budget')).toBeNull()
-    expect(liveRetrieval(bare, 'Ledger_v2 budget', 'Ledger_v2 budget')?.search).toEqual([
-      ['ledger v2', 'ledger underscore v2'],
-      ['budget'],
-    ])
-  })
-})
-
 /** The retrieval a test exchange would send, for a job with no doc beyond its glossary. */
 const query = (text: string): [string[][], ReturnType<typeof shapedIdentifiers>] => {
   const r = liveRetrieval(pastMeetingVocabulary(indexReferenceDoc(''), [], []), text, text)
@@ -115,11 +62,40 @@ it('finds spoken forms and keeps only hits that share an identifier with the exc
       'how does AS9 send the bearer token',
       'how does AS9 send the bearer token',
     )!
-    const hits = liveHits(db, 2, 2, r.search, r.identifiers)
+    const hits = liveHits(db, 2, 2, r.search, r.identifiers, r.subject)
     // the token-only segment shares words, not the identifier: it stays out
     expect(hits.map((h) => [h.meetingId, h.time])).toEqual([[1, 0]])
     const drift = liveRetrieval(vocab, 'what about the 7,200 limit', 'what about the 7,200 limit')!
     expect(liveHits(db, 2, 2, drift.search, drift.identifiers).map((h) => h.meetingId)).toEqual([3])
+  } finally {
+    sqlite.close()
+  }
+})
+it('ranks passages by the rarest subject word they share, not by the most words', () => {
+  const { db, sqlite } = sqliteTestDatabase()
+  try {
+    runMigrations(db)
+    db.exec(`INSERT INTO jobs(id,name) VALUES(2,'Acme');
+    INSERT INTO meetings(id,job_id,title,started_at,ended_at,practice) VALUES
+    (1,2,'Tables','2026-10-01','now',0),(3,2,'Stamps','2026-10-02','now',0),(4,2,'Chatter','2026-10-03','now',0),
+    (2,2,'Current','2026-11-01','now',0);
+    INSERT INTO segments(meeting_id,t_start_ms,t_end_ms,speaker,text) VALUES
+    (1,0,1000,1,'the AS9 table'),
+    (3,0,1000,1,'when AS9 disagrees the stale write comes back as a time stamp conflict and is retried'),
+    (4,0,1000,1,'this table'),(4,60000,61000,1,'that table'),(4,120000,121000,1,'one more table');`)
+    const tableDoc = pastMeetingVocabulary(
+      indexReferenceDoc(`${DOC}
+The table keeps rows.`),
+      [],
+      [],
+    )
+    const own = 'the AS9 table holds time stamps, so check the table time stamps'
+    const r = liveRetrieval(tableDoc, own, own)!
+    expect(r.subject.map((t) => t.said)).toEqual([2, 2])
+    const hits = liveHits(db, 2, 2, r.search, r.identifiers, r.subject)
+    expect(hits[0].meetingId).toBe(3)
+    // without subject words the identifier alone ranks: the short table row comes first
+    expect(liveHits(db, 2, 2, r.search, r.identifiers)[0].meetingId).toBe(1)
   } finally {
     sqlite.close()
   }

@@ -8,18 +8,28 @@ import {
 } from '../../assistant/relevance/past-meeting-gate'
 
 // What one request searches past meetings for (docs/plans/past-meeting-gate-fix.md): nothing
-// unless the exchange names an identifier; then the identifiers (with their spoken forms) and
-// the exchange's topic words the job's own reference doc and glossary use, ranked by how often
-// the doc uses them, so filler ("dive", "agree") never displaces the subject.
+// unless the exchange names an identifier; then at most two identifiers (those the request
+// itself names first: a job names its platform identifiers in every meeting, so more would
+// crowd out the subject) and the exchange's subject words, which the worker weighs against the
+// job's history (subject.ts).
 
-/** Search groups (alternatives of one term) and the identifiers the gate requires. */
+/** One subject word with its spoken and prefix-family alternatives, and how often the exchange
+ *  says it. */
+export interface SubjectTerm {
+  forms: string[]
+  said: number
+}
+
+/** Identifier search groups (alternatives of one term), the subject words, and the identifiers
+ *  the gate requires. */
 export interface LiveRetrieval {
   search: string[][]
+  subject: SubjectTerm[]
   identifiers: DocIdentifier[]
 }
 
-const MAX_GROUPS = 8
-const MAX_IDENTIFIER_GROUPS = 5
+const MAX_IDENTIFIER_GROUPS = 2
+const MAX_SUBJECT_TERMS = 8
 const MAX_FAMILY = 3
 
 /** Doc words sharing a 4+ letter prefix with the term ("auth" | "authentication"), most
@@ -35,32 +45,35 @@ function family(topics: ReadonlyMap<string, number>, key: string): string[] {
     .slice(0, MAX_FAMILY)
 }
 
-/** The exchange's topic terms as search groups: words the doc/glossary uses (a split compound
- *  joined: "time stamps" = timestamp), ranked by doc frequency. With no doc and no glossary,
- *  every gate word of the exchange in order. */
-function topicGroups(topics: ReadonlyMap<string, number>, exchange: string): string[][] {
-  if (!topics.size) return gateTerms(exchange).map((t) => [t])
-  const words = tokens(maskNegated(exchange)).map((w) => w.toLowerCase())
-  const found = new Map<string, string[]>()
-  const add = (key: string, spoken: string[]): void => {
-    if (!found.has(key)) found.set(key, [...new Set([key, ...spoken, ...family(topics, key)])])
+/** The exchange's subject words: words the doc/glossary uses (a split compound joined: "time
+ *  stamps" = timestamp), most often said first. With no doc and no glossary, every gate word of
+ *  the exchange. */
+function subjectTerms(topics: ReadonlyMap<string, number>, exchange: string): SubjectTerm[] {
+  const found = new Map<string, SubjectTerm>()
+  const add = (key: string, forms: () => string[]): void => {
+    const seen = found.get(key)
+    if (seen) seen.said++
+    else found.set(key, { forms: forms(), said: 1 })
   }
+  if (!topics.size) for (const t of gateTerms(exchange)) add(t, () => [t])
+  const words = topics.size ? tokens(maskNegated(exchange)).map((w) => w.toLowerCase()) : []
   for (let i = 0; i < words.length; i++) {
     const [w, next] = [words[i], words[i + 1]]
     const joined = next ? topicKey(w + next) : ''
     if (joined && /^\p{L}+$/u.test(w + next) && topics.has(joined)) {
-      add(joined, [`${w} ${topicKey(next)}`])
+      add(joined, () => [...new Set([joined, `${w} ${topicKey(next)}`, ...family(topics, joined)])])
       i++
-    } else if (topicWord(w) && topics.has(topicKey(w))) add(topicKey(w), [])
+    } else if (topicWord(w) && topics.has(topicKey(w))) {
+      const key = topicKey(w)
+      add(key, () => [key, ...family(topics, key)])
+    }
   }
-  return [...found.entries()]
-    .sort((a, b) => topics.get(b[0])! - topics.get(a[0])!)
-    .map(([, group]) => group)
+  return [...found.values()].sort((a, b) => b.said - a.said)
 }
 
 /** The retrieval for a request whose own text is `own` and whose full exchange (own text plus
  *  the last finals) is `exchange`; null when the exchange names no identifier, so the worker is
- *  never asked. Identifiers the request itself names come first. */
+ *  never asked. */
 export function liveRetrieval(
   vocab: PastMeetingVocabulary,
   own: string,
@@ -75,11 +88,10 @@ export function liveRetrieval(
     .slice(0, MAX_IDENTIFIER_GROUPS)
     .map((id) => (id.forms.length ? id.forms : [id.term.toLowerCase()]))
   const covered = new Set(search.flat().flatMap((f) => f.split(' ').map(topicKey)))
-  for (const group of topicGroups(vocab.topics, exchange)) {
-    if (search.length >= MAX_GROUPS) break
-    const term = group[0]
-    if (!covered.has(topicKey(term)) && !named.some((id) => id.pattern.test(term)))
-      search.push(group)
-  }
-  return { search, identifiers: named }
+  const subject = subjectTerms(vocab.topics, exchange)
+    .filter(
+      (t) => !covered.has(topicKey(t.forms[0])) && !named.some((id) => id.pattern.test(t.forms[0])),
+    )
+    .slice(0, MAX_SUBJECT_TERMS)
+  return { search, subject, identifiers: named }
 }
