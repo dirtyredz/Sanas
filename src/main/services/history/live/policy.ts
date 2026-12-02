@@ -6,10 +6,12 @@ import {
   topicWord,
   type PastMeetingVocabulary,
 } from '../../assistant/relevance/past-meeting-gate'
+import { textWords, usesForm } from './subject-match'
 
 // What one request searches past meetings for (docs/plans/past-meeting-gate-fix.md): nothing
-// unless the exchange names an identifier; then at most two identifiers (those the request
-// itself names first: a job names its platform identifiers in every meeting, so more would
+// unless the exchange names an identifier (one named only in the trailing finals counts when said
+// near a subject word of the request, `sameSubject`); then at most two identifiers (those the
+// request itself names first: a job names its platform identifiers in every meeting, so more would
 // crowd out the subject) and the exchange's subject words, which the worker weighs against the
 // job's history (subject.ts).
 
@@ -31,6 +33,7 @@ export interface LiveRetrieval {
 const MAX_IDENTIFIER_GROUPS = 2
 const MAX_SUBJECT_TERMS = 8
 const MAX_FAMILY = 3
+const NEAR_WORDS = 10
 
 /** Doc words sharing a 4+ letter prefix with the term ("auth" | "authentication"), most
  *  frequent first. */
@@ -71,6 +74,34 @@ function subjectTerms(topics: ReadonlyMap<string, number>, exchange: string): Su
   return [...found.values()].sort((a, b) => b.said - a.said)
 }
 
+/** For a request whose own text names no identifier: the identifiers a trailing final names
+ *  within NEAR_WORDS of a subject word of the own text. A line in passing ("...that will be
+ *  written back to AS nine") does not make an unrelated question about AS9; a bare "say more
+ *  about that" after such a line does not pull either (the accepted cost). */
+function sameSubject(
+  vocab: PastMeetingVocabulary,
+  own: string,
+  exchange: string,
+  named: DocIdentifier[],
+): DocIdentifier[] {
+  if (!named.length) return named
+  const ownForms = subjectTerms(vocab.topics, own).map((t) => t.forms.map(textWords))
+  if (!ownForms.length) return []
+  const finals = (exchange.startsWith(own) ? exchange.slice(own.length) : exchange)
+    .split('\n')
+    .map(maskNegated)
+  const nearSubject = (id: DocIdentifier, final: string): boolean => {
+    const m = id.pattern.exec(final)
+    if (!m) return false
+    const sides = [
+      textWords(final.slice(0, m.index)).slice(-NEAR_WORDS),
+      textWords(final.slice(m.index + m[0].length)).slice(0, NEAR_WORDS),
+    ]
+    return sides.some((words) => ownForms.some((forms) => usesForm(words, forms)))
+  }
+  return named.filter((id) => finals.some((f) => nearSubject(id, f)))
+}
+
 /** The retrieval for a request whose own text is `own` and whose full exchange (own text plus
  *  the last finals) is `exchange`; null when the exchange names no identifier, so the worker is
  *  never asked. */
@@ -79,10 +110,11 @@ export function liveRetrieval(
   own: string,
   exchange: string,
 ): LiveRetrieval | null {
-  const named = exchangeIdentifiers(vocab, exchange)
-  if (!named.length) return null
   const ownText = maskNegated(own)
+  let named = exchangeIdentifiers(vocab, exchange)
   const inOwn = named.filter((id) => id.pattern.test(ownText))
+  if (!inOwn.length) named = sameSubject(vocab, own, exchange, named)
+  if (!named.length) return null
   const ordered = [...inOwn, ...named.filter((id) => !inOwn.includes(id))]
   const search = ordered
     .slice(0, MAX_IDENTIFIER_GROUPS)
