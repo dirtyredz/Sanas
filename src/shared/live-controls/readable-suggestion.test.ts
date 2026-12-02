@@ -31,7 +31,13 @@ describe('readable text', () => {
     ['<thinking>hmm</thinking><none>', false],
     ['<thinking_mode>off</thinking_mode>', false],
     ['<thinking_mode>off</thinking_mode>Ask about scope.', true],
+    ['<reasoning>x</reasoning><none>', false],
+    ['<analysis>hmm</analysis>', false],
+    ['<reasoning>blah', false],
+    ['<reasoning>x</reasoning>Ask about scope.', true],
+    ['Ask about scope.</reasoning>', true],
     ['Prefer a < b when x > 3', true],
+    ['Use List<string> here', true],
     ['**Use', true],
     ['42', true],
   ])('readable %j → %s', (text, readable) => {
