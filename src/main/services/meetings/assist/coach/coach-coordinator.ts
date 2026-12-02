@@ -107,6 +107,17 @@ export class CoachCoordinator {
     pending?.cancel()
   }
 
+  /** The own text a next point started now would search past meetings with; null when
+   *  coaching is off or the user has said nothing yet. */
+  retrievalText(now: number): string | null {
+    const excerpt = this.policy.excerpt()
+    if (!excerpt || !this.host.settings().coachWhileTalking) return null
+    return coachExchange({
+      excerpt,
+      question: latestQuestion(this.host.lastQuestion(), [], now, COACH_QUESTION_MS),
+    })
+  }
+
   evaluate(now: number): void {
     const s = this.host.settings()
     if (!this.host.active() || !s.coachWhileTalking) {
