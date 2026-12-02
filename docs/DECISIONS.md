@@ -891,3 +891,25 @@ capital: "AS9", "NxA"); multi-word and shaped terms are unchanged. Without it a 
 the glossary opened the gate on "Sam, can you share your screen?" (pulling two passages). Accepted
 cost: a job with no reference doc loses bare capitalised glossary product names as identifiers.
 A cheap exclusion of stored speaker names was not taken (no existing glossary-side path to them).
+
+## 2026-12-02 — A2: an identifier said only in passing does not open past meetings; retrieval cost
+
+Meeting 72 request 878 ("what happens if that mapping becomes difficult?") pulled AS9 history
+because a trailing final ended "...that will be written back to AS nine". When a request's own
+text names no identifier, an identifier named only in the trailing finals now opens the gate only
+when that final says it within 10 words of one of the request's own subject words
+(`history/live/policy.ts` `sameSubject`). "Shares a subject word anywhere in the final" was not
+enough: 878's own text keeps "attribute" (outside the 3-word negation reach) and the AS-nine final
+says "attribute" ~40 words earlier. 855/856 stay open ("authentication ... Apigee's OAuth", 7
+words). Requiring the own text to name the identifier was rejected (loses 855/856). Accepted
+cost: a bare follow-up ("say more about that") after a line naming AS9 no longer pulls.
+
+Cost inside the 10/25 ms budget: per-request Unicode RegExp compilation was half of it, so
+subject words match by tokens (`subject-match.ts`), statements are prepared once per connection,
+segment counts are cached per job scope until the eligible history changes (`history-stats.ts`),
+and the worker keeps one compiled copy of each identifier pattern. At Start, LiveSession sends a
+warm-up (`HistoryWorker.warm`, resent on every worker restart): one search, then the job's
+identifiers compiled and every doc word counted two at a time, yielding between steps (all at once
+took ~320 ms and tripped the 250 ms stall recycle). A query made while the worker starts waits for
+it. The remaining cost of a broad request (853: ~3 ms FTS + bm25 over its 43 matches, ~1.3 ms
+summary snippets) has no missing index; on a loaded machine it can still exceed 10 ms.
