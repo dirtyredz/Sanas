@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { me, otherTurn, setup, them, words } from '../automatic/live-assistance-harness'
+import {
+  deferred,
+  me,
+  otherTurn,
+  setup,
+  them,
+  words,
+  type Deferred,
+} from '../automatic/live-assistance-harness'
 
 const diagnostics = vi.hoisted(() => vi.fn())
 vi.mock('../../observation/diagnostics', () => ({ observeAssistance: diagnostics }))
@@ -141,5 +149,84 @@ describe('live assistance: next point while the user talks', () => {
     explain(t)
     expect(t.generations).toHaveLength(1)
     expect(t.generations[0].req.maxTokens).toBe(1200)
+  })
+})
+
+describe('next point: pending past-meeting retrieval', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000_000)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const EVIDENCE = '\n\nHistorical same-job evidence\n[transcript: Kickoff · 2026-11-01 · 0:30]\nx'
+  const rig = () => {
+    const handles: { ready: Deferred<string>; cancel: ReturnType<typeof vi.fn> }[] = []
+    const retrieve = vi.fn(() => {
+      const ready = deferred<string>()
+      const cancel = vi.fn(() => ready.resolve(''))
+      handles.push({ ready, cancel })
+      return { ready: ready.promise, cancel }
+    })
+    const t = setup({ coachWhileTalking: true }, { retrieve })
+    return { t, retrieve, handles }
+  }
+  const explain = (t: ReturnType<typeof setup>): void => {
+    t.assist.final(me(words(25), 0, 10_000))
+    t.assist.final(me(words(25), 10_000, 21_000))
+  }
+
+  it('searches once, waits for the evidence, then starts with it', async () => {
+    const { t, retrieve, handles } = rig()
+    explain(t)
+    t.assist.final(me(words(6), 21_000, 22_000)) // another evaluation while pending
+    expect(retrieve).toHaveBeenCalledOnce()
+    expect(retrieve).toHaveBeenCalledWith(7, expect.stringContaining('w0'), true)
+    expect(t.generations).toHaveLength(0)
+    handles[0].ready.resolve(EVIDENCE)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.generations).toHaveLength(1)
+    expect(t.generations[0].req.userContent).toContain(EVIDENCE)
+    t.assist.halt()
+  })
+
+  it('starts at once when nothing is searched', () => {
+    const t = setup({ coachWhileTalking: true }, { retrieve: () => null })
+    explain(t)
+    expect(t.generations).toHaveLength(1)
+    t.assist.halt()
+  })
+
+  it('is cancelled by preemption and by a context change, and never dispatches late', async () => {
+    const cases: ((t: ReturnType<typeof setup>) => void)[] = [
+      (t) => {
+        t.window.push({ speaker: 1, isUser: false, text: 'x' })
+        t.assist.answerNow()
+      },
+      (t) => t.assist.contextChanged(30_000),
+      (t) => t.assist.final(them('Mm, okay.', 21_500, 22_000)),
+    ]
+    for (const act of cases) {
+      const { t, handles } = rig()
+      explain(t)
+      const before = t.generations.length
+      act(t)
+      expect(handles[0].cancel).toHaveBeenCalled()
+      handles[0].ready.resolve(EVIDENCE)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(t.generations.filter((g) => g.req.maxTokens === 220)).toEqual([])
+      expect(t.generations.length - before).toBeLessThanOrEqual(1) // only the answer-now run
+      t.assist.halt()
+    }
+  })
+
+  it('drops evidence that arrives after coaching was switched off', async () => {
+    const { t, handles } = rig()
+    explain(t)
+    t.settings.coachWhileTalking = false // no settingsChanged: the staleness check must catch it
+    handles[0].ready.resolve(EVIDENCE)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.generations).toHaveLength(0)
+    t.assist.halt()
   })
 })

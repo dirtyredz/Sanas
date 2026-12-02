@@ -123,6 +123,40 @@ describe('source pull per lane', () => {
     expect(req.sourcePull!.pastMeetings).toEqual(['[generated summary: Kickoff · 2026-11-01]'])
     expect(req.userContent).toContain('Kickoff')
   })
+  it('records the past-meeting labels typed and next-point requests carry', () => {
+    const evidence =
+      '\n\nHistorical same-job evidence\n' +
+      renderLiveHits([
+        {
+          meetingId: 3,
+          title: 'Kickoff',
+          date: '2026-11-01',
+          text: 'x',
+          time: null,
+          kind: 'generated summary',
+        },
+      ])
+    const typed = manualRequest(
+      snapshot(),
+      settings,
+      { meetingId: 1, kind: 'typed', text: OFF_TOPIC },
+      undefined,
+      evidence,
+    )
+    const coach = coachRequest(
+      snapshot(),
+      settings,
+      { excerpt: OFF_TOPIC, reason: 'pause' },
+      () => true,
+      evidence,
+    )
+    for (const req of [typed, coach]) {
+      expect(req.sourcePull!.pastMeetings).toEqual(['[generated summary: Kickoff · 2026-11-01]'])
+      expect(req.userContent).toContain(evidence)
+    }
+    const none = manualRequest(snapshot(), settings, { meetingId: 1, kind: 'typed', text: 'x' })
+    expect(none.sourcePull!.pastMeetings).toEqual([])
+  })
   it('More detail replays its source and pulls nothing new', () => {
     const source: SuggestionGroundingRow = {
       id: 9,
