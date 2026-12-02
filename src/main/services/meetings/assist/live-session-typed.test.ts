@@ -78,6 +78,7 @@ afterEach(() => {
 })
 
 it('holds the lane while it waits, then starts the request with the evidence', async () => {
+  vi.useFakeTimers() // the 25 ms budget must not run out on a loaded machine
   const session = new LiveSession(() => 100)
   session.begin(1)
   expect(session.request(typed)).toEqual({ accepted: true })
@@ -89,7 +90,7 @@ it('holds the lane while it waits, then starts the request with the evidence', a
     reason: 'busy',
   })
   f.queries[0].resolve(reply)
-  await flush()
+  await vi.advanceTimersByTimeAsync(0)
   expect(f.requests).toHaveLength(1)
   expect(f.requests[0].userContent).toContain(EVIDENCE)
   session.assistance.halt()
