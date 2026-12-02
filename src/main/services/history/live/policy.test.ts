@@ -87,10 +87,10 @@ describe('liveRetrieval', () => {
     const own = 'what happens to AS9 then?'
     expect(liveRetrieval(vocab, own, `${own}\nunrelated chatter`)).not.toBeNull()
   })
-  it('warms the job’s most used doc words with their families', () => {
+  it('warms every doc word, most used first, with its family', () => {
     const w = warmSubject(vocab)
-    expect(w.length).toBeLessThanOrEqual(8)
-    expect(w[0]).toEqual(expect.objectContaining({ said: 1 }))
+    expect(w).toHaveLength(vocab.topics.size)
+    expect(vocab.topics.get(w[0].forms[0])).toBe(Math.max(...vocab.topics.values()))
     expect(w.find((t) => t.forms[0] === 'auth')?.forms).toEqual(
       expect.arrayContaining(['authentication']),
     )

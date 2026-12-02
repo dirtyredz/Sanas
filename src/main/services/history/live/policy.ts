@@ -128,11 +128,11 @@ export function liveRetrieval(
   return { search, subject, identifiers: named }
 }
 
-/** The job's most used doc/glossary words, sent with the worker's warm-up at Start (protocol.ts
- *  `WarmUp`) so the first real request finds their counts cached. */
+/** Every doc/glossary word as the subject term a request would send, most used first: the
+ *  worker's warm-up at Start (protocol.ts `WarmUp`) counts them so new requests find their
+ *  weights cached. */
 export function warmSubject(vocab: PastMeetingVocabulary): SubjectTerm[] {
   return [...vocab.topics]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, MAX_SUBJECT_TERMS)
     .map(([key]) => ({ forms: [key, ...family(vocab.topics, key)], said: 1 }))
 }
