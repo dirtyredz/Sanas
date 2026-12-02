@@ -66,8 +66,8 @@ ${currentQuestionRule(mode)}
 ${jobBackgroundRule(mode)}`,
   ]
 
-  // The job reference document is never here: only the sections the current exchange concerns
-  // reach a request, in its user turn (assistant/relevance/reference-sections.ts).
+  // The job reference document is never here: it reaches only a request whose exchange names one
+  // of its identifiers, in that request's user turn (assistant/relevance/reference-gate.ts).
   if (job) {
     const sections: [string, string][] = [
       ['Company info', job.companyInfo],

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveIdentifiers, namedIdentifiers } from './doc-identifiers'
-import { indexReferenceDoc } from './reference-sections'
-import { selectSections } from './section-ranking'
+import { indexReferenceDoc, referenceGate } from './reference-gate'
 
 // A2 gate (c), docs/plans/relevance-ask-chat-screenshots.md: the reference document opens only
 // when the exchange names one of its own identifiers, never on the platform the job runs on or
@@ -102,11 +101,11 @@ describe('namedIdentifiers', () => {
 
 describe('the document gate', () => {
   it('never opens for a job with no reference document', () => {
-    expect(selectSections(indexReferenceDoc(''), 'AS9 writeback Boomi Apigee 7200')).toEqual([])
+    expect(referenceGate(indexReferenceDoc(''), 'AS9 writeback Boomi Apigee 7200')).toEqual([])
   })
   it('never opens for a document whose only shared words are generic', () => {
     const index = indexReferenceDoc(DOC)
-    expect(selectSections(index, 'ATLAS WPC API JSON Postgres LangChain Graph MCP RAI')).toEqual([])
-    expect(selectSections(index, 'the AS9 service').length).toBe(1)
+    expect(referenceGate(index, 'ATLAS WPC API JSON Postgres LangChain Graph MCP RAI')).toEqual([])
+    expect(referenceGate(index, 'the AS9 service')).toEqual(['AS9'])
   })
 })

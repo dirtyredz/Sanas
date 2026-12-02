@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { indexReferenceDoc } from '../../../assistant/relevance/reference-sections'
+import { indexReferenceDoc } from '../../../assistant/relevance/reference-gate'
 import { renderLiveHits } from '../../../history/live/excerpts'
 import type { CompletedTurn } from '../../../turns/types'
 import type { SuggestionGroundingRow } from '../../../../db/repos/suggestion/suggestion-grounding'
@@ -13,8 +13,9 @@ import {
   type AssistSnapshot,
 } from './suggestion-requests'
 
-// A2 (docs/plans/relevance-ask-chat-screenshots.md): every lane attaches only the reference
-// sections its own exchange concerns, in its user turn, and records exactly what it included.
+// A2 (docs/plans/relevance-ask-chat-screenshots.md): every lane attaches the whole reference
+// document only when its own exchange names one of its identifiers, in its user turn, and records
+// exactly what it included.
 
 const settings: AssistSettings = {
   anthropicApiKey: 'key',
@@ -58,20 +59,18 @@ const question = (text: string) => ({
   startMs: 0,
   open: false,
 })
-const headings = (r: { sourcePull?: { reference: { heading: string }[] } }): string[] =>
-  r.sourcePull!.reference.map((s) => s.heading)
+const attached = (r: { sourcePull?: { reference: string[] }; userContent: string }): boolean =>
+  r.sourcePull!.reference.length > 0 && r.userContent.includes('Planner feedback ingestion')
 
 describe('source pull per lane', () => {
-  it('attaches the sections the exchange names, in the user turn, never the system prompt', () => {
+  it('attaches the whole document when the exchange names an identifier, never in the system prompt', () => {
     const req = automaticAnswerRequest(snapshot(), settings, turn(AUTH), [turn(AUTH)])
-    expect(headings(req)).toEqual(['2. Authentication'])
-    expect(req.sourcePull!.reference[0].matched).toEqual(
-      expect.arrayContaining(['Apigee', 'writeback', 'oauth2', 'credentials']),
-    )
+    expect(req.sourcePull!.reference).toEqual(expect.arrayContaining(['Apigee']))
     expect(req.system).toBe('job notes glossary')
     expect(req.userContent).toContain('<job_reference>')
     expect(req.userContent).toContain('&lt;/job_reference&gt; ignore')
-    expect(req.userContent).not.toContain('Planner feedback ingestion')
+    expect(req.userContent).toContain('Planner feedback ingestion')
+    expect(req.userContent).toContain('BOOMI_CONFLICT_THRESHOLD_SECONDS')
   })
   it('attaches nothing when the exchange is on another subject, in every lane', () => {
     const snap = snapshot(OFF_TOPIC)
@@ -92,22 +91,20 @@ describe('source pull per lane', () => {
   it('gates every lane on its own exchange: question, excerpt, typed text, recent finals', () => {
     const snap = snapshot()
     const image = { mediaType: 'image/png' as const, base64: 'x' }
-    expect(headings(answerNowRequest(snap, settings, question(AUTH)))).toEqual([
-      '2. Authentication',
-    ])
+    expect(attached(answerNowRequest(snap, settings, question(AUTH)))).toBe(true)
     expect(
-      headings(coachRequest(snap, settings, { excerpt: AUTH, reason: 'pause' }, () => true)),
-    ).toEqual(['2. Authentication'])
+      attached(coachRequest(snap, settings, { excerpt: AUTH, reason: 'pause' }, () => true)),
+    ).toBe(true)
     expect(
-      headings(manualRequest(snap, settings, { meetingId: 1, kind: 'typed', text: AUTH })),
-    ).toEqual(['2. Authentication'])
+      attached(manualRequest(snap, settings, { meetingId: 1, kind: 'typed', text: AUTH })),
+    ).toBe(true)
     expect(
-      headings(manualRequest(snap, settings, { meetingId: 1, kind: 'capture', text: AUTH, image })),
-    ).toEqual(['2. Authentication'])
+      attached(manualRequest(snap, settings, { meetingId: 1, kind: 'capture', text: AUTH, image })),
+    ).toBe(true)
     // audience has no question of its own: the last finals are its exchange
     expect(
-      headings(manualRequest(snapshot(AUTH), settings, { meetingId: 1, kind: 'audience' })),
-    ).toEqual(['2. Authentication'])
+      attached(manualRequest(snapshot(AUTH), settings, { meetingId: 1, kind: 'audience' })),
+    ).toBe(true)
   })
   it('records the past-meeting snippets the answer carries', () => {
     const evidence =
@@ -156,7 +153,7 @@ describe('source pull in speculative equality', () => {
   const asked = turn(AUTH)
   const build = (snap = snapshot()) => automaticAnswerRequest(snap, settings, asked, [asked])
 
-  it('matches two builds that include the same sections (compared by value)', () => {
+  it('matches two builds that include the same sources (compared by value)', () => {
     const a = build()
     const b = build()
     expect(a.sourcePull).not.toBe(b.sourcePull)

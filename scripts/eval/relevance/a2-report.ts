@@ -15,7 +15,8 @@ const MANIFEST_PATH = 'scripts/eval/rubrics/a2-manifest.json'
 const IDENTIFIERS_PATH = 'scripts/eval/relevance/a2-identifiers.json'
 
 interface SourcePull {
-  reference: { index: number; heading: string; matched: string[] }[]
+  /** Named identifiers (the whole document went in); 47632f5-era trees recorded sections. */
+  reference: (string | { index: number; heading: string; matched: string[] })[]
   pastMeetings: string[]
 }
 
@@ -54,7 +55,11 @@ const describe = (p: SourcePull | null): string =>
   !p
     ? 'not recorded'
     : [
-        ...p.reference.map((r) => `doc#${r.index} "${r.heading}" [${r.matched.join(' ')}]`),
+        ...p.reference.map((r) =>
+          typeof r === 'string'
+            ? `doc identifier ${r}`
+            : `doc#${r.index} "${r.heading}" [${r.matched.join(' ')}]`,
+        ),
         ...p.pastMeetings,
       ].join('; ') || 'none'
 

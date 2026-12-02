@@ -10,14 +10,11 @@ import { listGlossary } from '../../../db/repos/job/glossary'
 import { saveMeetingGrounding } from '../../../db/repos/suggestion/suggestion-grounding'
 import { buildSystemPrompt } from '../../assistant/prompts/prompts'
 import { noBiographyNote } from '../../assistant/prompts/meeting-role'
-import {
-  indexReferenceDoc,
-  type ReferenceIndex,
-} from '../../assistant/relevance/reference-sections'
+import { indexReferenceDoc, type ReferenceIndex } from '../../assistant/relevance/reference-gate'
 
 /** The meeting's prompt state: one system prompt (persona, job context and talking points,
  *  glossary, candidate facts, the work/interview role) frozen at Start with its immutable
- *  grounding row, the job reference document split into sections with its identifiers derived at Start (never in
+ *  grounding row, the job reference document with its identifiers derived at Start (never in
  *  the system prompt), plus the current meeting-context revision that requests carry in their
  *  user content. The assistance mode is read from the meeting row, never re-resolved. */
 export class MeetingPrompts {
@@ -26,7 +23,7 @@ export class MeetingPrompts {
   private mode: AssistanceMode = 'work'
   private groundingContextId: number | undefined
   private context: MeetingContext | null = null
-  private reference: ReferenceIndex = { sections: [], identifiers: [] }
+  private reference: ReferenceIndex = { text: '', identifiers: [] }
 
   begin(jobId: number, context: MeetingContext): void {
     const job = getJob(jobId)

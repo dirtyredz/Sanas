@@ -1,17 +1,18 @@
 import { jobReferenceBlock } from '../../../assistant/prompts/reference-doc'
-import { selectSections } from '../../../assistant/relevance/section-ranking'
+import { referenceGate } from '../../../assistant/relevance/reference-gate'
 import type { TranscriptLine } from '../../../assistant/prompts/prompts'
 import type { AssistSnapshot } from './suggestion-requests'
 
 // Background sources for one request (docs/plans/relevance-ask-chat-screenshots.md, A2): the
-// reference document sections, only when the current exchange names one of the document's
-// identifiers (section-ranking.ts), plus the past-meeting evidence the retrieval worker already
-// gated on the same exchange, and a record of exactly what was included, so validation reads the
-// inclusion itself rather than guessing it from the answer's wording.
+// whole reference document, only when the current exchange names one of its identifiers
+// (reference-gate.ts), plus the past-meeting evidence the retrieval worker already gated on the
+// same exchange, and a record of exactly what was included, so validation reads the inclusion
+// itself rather than guessing it from the answer's wording.
 
 /** What one request included from background sources; empty lists mean nothing was. */
 export interface SourcePull {
-  reference: { index: number; heading: string; matched: string[] }[]
+  /** The document identifiers the exchange named; non-empty means the whole document went in. */
+  reference: string[]
   /** The labels of the past-meeting snippets, as rendered (history/live/excerpts.ts). */
   pastMeetings: string[]
 }
@@ -19,7 +20,7 @@ export interface SourcePull {
 /** The finals every lane adds to its own exchange text. */
 const EXCHANGE_FINALS = 3
 
-/** The full exchange both background gates read (reference sections here, past meetings in the
+/** The full exchange both background gates read (the reference doc here, past meetings in the
  *  retrieval worker): the request's own text plus the last finals. */
 export function exchangeText(own: string, window: readonly TranscriptLine[]): string {
   return [own, ...window.slice(-EXCHANGE_FINALS).map((l) => l.text)].join('\n')
@@ -34,18 +35,11 @@ export function pullSources(
   exchange: string,
   evidence = '',
 ): { context: string; sourcePull: SourcePull } {
-  const pulled = snap.reference
-    ? selectSections(snap.reference, exchangeText(exchange, snap.window))
+  const named = snap.reference
+    ? referenceGate(snap.reference, exchangeText(exchange, snap.window))
     : []
   return {
-    context: jobReferenceBlock(pulled.map((p) => p.section)) + evidence,
-    sourcePull: {
-      reference: pulled.map((p) => ({
-        index: p.section.index,
-        heading: p.section.heading,
-        matched: p.matched,
-      })),
-      pastMeetings: evidence.match(EVIDENCE_LABEL) ?? [],
-    },
+    context: (named.length ? jobReferenceBlock(snap.reference!.text) : '') + evidence,
+    sourcePull: { reference: named, pastMeetings: evidence.match(EVIDENCE_LABEL) ?? [] },
   }
 }

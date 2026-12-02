@@ -12,7 +12,6 @@ import { pathToFileURL } from 'url'
 import { DatabaseSync } from 'node:sqlite'
 import { it } from 'vitest'
 import { appendFileSync } from 'fs'
-import { ftsAnyOf as ftsAnyOfDiag } from '../../../src/main/db/fts-query'
 import {
   freezeDatabase,
   loadDataset,
@@ -275,7 +274,8 @@ async function replayMeeting(
   const context = p.getMeetingContext(meeting.id)
   prompts.begin(meeting.jobId, context)
   const frozen = prompts.snapshot()
-  // trees before gate (c) froze `referenceSections` and had no identifiers
+  // whole-doc trees freeze reference.text and record named identifiers; 47632f5-era trees
+  // froze ranked sections; trees before gate (c) froze `referenceSections`
   const referenceSections: { text: string }[] =
     frozen.reference?.sections ?? frozen.referenceSections ?? []
   const job = p.getJob(meeting.jobId)
@@ -358,43 +358,11 @@ async function replayMeeting(
       const q = p.liveQuery(text, automatic, terms)
       // the gate reads the full exchange, as live-session.ts sends it (source-pull exchangeText)
       const exchange = [text, ...window.slice(-3).map((l) => l.text)].join('\n')
-      if (process.env.EVAL_PM_DIAG) {
-        const dq = (sql: string, ...a: unknown[]) => db.prepare(sql).all(...a)
-        const fts = ftsAnyOfDiag
-        const m = q ? fts(q) : ''
-        const scope = `m.job_id=? AND m.id<>?`
-        const tr = m
-          ? dq(
-              `SELECT m.id AS mid, s.t_start_ms AS t, substr(s.text,1,90) AS x FROM segments_fts f JOIN segments s ON s.id=f.rowid JOIN meetings m ON m.id=s.meeting_id WHERE segments_fts MATCH ? AND ${scope} ORDER BY bm25(segments_fts) LIMIT 6`,
-              m,
-              meeting.jobId,
-              meeting.id,
-            )
-          : []
-        const su = m
-          ? dq(
-              `SELECT m.id AS mid FROM summaries_fts f JOIN meetings m ON m.id=f.rowid WHERE summaries_fts MATCH ? AND ${scope} ORDER BY bm25(summaries_fts) LIMIT 6`,
-              m,
-              meeting.jobId,
-              meeting.id,
-            )
-          : []
-        const hits = q ? p.liveHits(db, meeting.jobId, meeting.id, q, exchange) : []
+      if (env.EVAL_PM_DIAG)
         appendFileSync(
-          process.env.EVAL_PM_DIAG,
-          JSON.stringify({
-            id: req.id,
-            m: meeting.id,
-            automatic,
-            text: text.slice(0, 300),
-            exchange: exchange.slice(0, 600),
-            q,
-            tr,
-            su: su.map((r: any) => r.mid),
-            pulled: hits.map((h: any) => h.meetingId),
-          }) + '\n',
+          env.EVAL_PM_DIAG,
+          JSON.stringify({ id: req.id, m: meeting.id, automatic, text, exchange, q }) + '\n',
         )
-      }
       return q ? p.renderLiveHits(p.liveHits(db, meeting.jobId, meeting.id, q, exchange)) : ''
     }
     const turnOf = (a: { speaker: string; text: string }, startMs: number, i: number): object => ({
@@ -585,7 +553,11 @@ async function replayMeeting(
       assistanceMode: frozen.assistanceMode ?? null,
       sourcePull: pull,
       pulledText: pull
-        ? pull.reference.map((r) => referenceSections[r.index]?.text ?? '').join('\n\n')
+        ? pull.reference
+            .map((r: string | { index: number }) =>
+              typeof r === 'string' ? '' : (referenceSections[r.index]?.text ?? ''),
+            )
+            .join('\n\n') || (pull.reference.length ? (frozen.reference?.text ?? '') : '')
         : null,
       answer,
       error,
