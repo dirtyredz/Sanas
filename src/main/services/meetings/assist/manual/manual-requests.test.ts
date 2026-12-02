@@ -236,3 +236,61 @@ it('preserves manual admission ordering and outcomes', () => {
   expect(admitted).toHaveBeenCalledOnce()
   expect(start).toHaveBeenCalledOnce()
 })
+
+const manualDeps = (over: Partial<ManualAdmissionDeps> = {}): ManualAdmissionDeps => ({
+  canStart: () => true,
+  settings: () => settings,
+  detailSource: vi.fn(),
+  existingDetail: vi.fn(),
+  admitted: vi.fn(),
+  start: vi.fn(() => ({ id: 1, done: Promise.resolve('done' as const), cancel: vi.fn() })),
+  ...over,
+})
+const EVIDENCE = '\n\nHistorical same-job evidence\n[transcript: Kickoff · 2026-11-01 · 0:30]\nx'
+
+it('a typed request waits for its past-meeting evidence, then starts with it and records it', () => {
+  let dispatch: (evidence: string) => void = () => undefined
+  const typedEvidence = vi.fn((_text: string, d: (evidence: string) => void) => {
+    dispatch = d
+    return true
+  })
+  const deps = manualDeps({ typedEvidence })
+  expect(admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'about AS9' })).toEqual({
+    accepted: true,
+  })
+  expect(typedEvidence).toHaveBeenCalledWith('about AS9', expect.any(Function))
+  expect(deps.start).not.toHaveBeenCalled()
+  dispatch(EVIDENCE)
+  const req = vi.mocked(deps.start).mock.calls[0][0]
+  expect(req.userContent).toContain(EVIDENCE)
+  expect(req.sourcePull!.pastMeetings).toEqual(['[transcript: Kickoff · 2026-11-01 · 0:30]'])
+})
+it('a typed request starts at once when nothing is searched, and other kinds never search', () => {
+  const deps = manualDeps({ typedEvidence: vi.fn(() => false) })
+  admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'go' })
+  expect(deps.start).toHaveBeenCalledOnce()
+  expect(vi.mocked(deps.start).mock.calls[0][0].sourcePull!.pastMeetings).toEqual([])
+  const other = manualDeps({ typedEvidence: vi.fn(() => true) })
+  admitManual(other, snap, { meetingId: 1, kind: 'audience' })
+  expect(other.typedEvidence).not.toHaveBeenCalled()
+})
+it('More detail never retrieves again', () => {
+  const source: SuggestionGroundingRow = {
+    id: 9,
+    meetingId: 1,
+    tMs: 0,
+    trigger: 'hotkey',
+    purpose: 'answer',
+    manualKind: 'typed',
+    text: 'old answer',
+    system: 'job',
+    cacheableContext: '',
+    promptWindow: 'old prompt',
+    groundingContextId: 4,
+    contextRevision: 1,
+  }
+  const deps = manualDeps({ typedEvidence: vi.fn(() => true), detailSource: () => source })
+  admitManual(deps, snap, { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 })
+  expect(deps.typedEvidence).not.toHaveBeenCalled()
+  expect(deps.start).toHaveBeenCalledOnce()
+})
