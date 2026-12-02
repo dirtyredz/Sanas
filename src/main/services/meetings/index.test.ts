@@ -24,6 +24,7 @@ const fakes = vi.hoisted(() => ({
   liveFinal: vi.fn(),
   begin: vi.fn(),
   broadcast: vi.fn(),
+  priority: vi.fn(),
   jobResumes: new Map<number, { name: string; text: string }>(),
 }))
 
@@ -121,6 +122,7 @@ vi.mock('../../db/repos/transcript/segments', () => ({
   setSpeakerIsUser: vi.fn(),
 }))
 vi.mock('../../windows/broadcast', () => ({ broadcast: fakes.broadcast }))
+vi.mock('../platform/live-priority', () => ({ setLivePriority: fakes.priority }))
 vi.mock('../screen-capture', () => ({
   createScreenCapture: () => ({ target: vi.fn(), acquire: vi.fn() }),
 }))
@@ -176,12 +178,16 @@ describe('meeting capture health', () => {
     await startMeeting(5, 1)
     expect(bindAudioCapture(7, 'tiny', () => {})).toBe(true)
     sendCapturedAudio(pcmFrame('tiny', 0, 0, 1))
+    expect(fakes.priority).toHaveBeenLastCalledWith(true)
     await pauseMeeting()
+    expect(fakes.priority).toHaveBeenLastCalledWith(false)
     await resumeMeeting(1)
+    expect(fakes.priority).toHaveBeenLastCalledWith(true)
     expect(sttProvider.start).toHaveBeenLastCalledWith(
       expect.objectContaining({ startOffsetMs: 0.0625 }),
     )
     await stopMeeting()
+    expect(fakes.priority).toHaveBeenLastCalledWith(false)
   })
   it('pin → reset → buffered audio → re-pin preserves history and records once', async () => {
     vi.useFakeTimers()
