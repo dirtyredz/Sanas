@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { sha256 } from './dataset'
+import type { PastHit } from './past-evidence'
 
 // A2 source-pull report (docs/plans/relevance-ask-chat-screenshots.md, "A2 validation
 // definitions" and "A2 manifest"), scored against the frozen scripts/eval/rubrics/a2-manifest.json:
@@ -29,6 +30,8 @@ export interface A2Row {
   sourcePull: SourcePull | null
   /** The text of the pulled reference sections (absent: the replay predates the column). */
   pulledText?: string | null
+  /** Past-meeting passages that reached the prompt (null/absent: the row did not retrieve). */
+  pastHits?: PastHit[] | null
 }
 
 interface A2Run {
@@ -64,6 +67,50 @@ const describe = (p: SourcePull | null): string =>
       ].join('; ') || 'none'
 
 const cell = (s: string): string => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+
+/** docs/plans/past-meeting-gate-fix.md, Validation: the earlier-meeting passage each frozen
+ *  meeting-71 positive must pull (eval-only; never production input). */
+const EXPECTED_PAST: { id: number; meeting: number; subject: string; pattern: RegExp }[] = [
+  { id: 853, meeting: 59, subject: 'timestamp conflict / drift', pattern: /time ?stamp|drift/i },
+  { id: 855, meeting: 23, subject: 'authentication / bearer', pattern: /\bauth|bearer/i },
+  { id: 856, meeting: 23, subject: 'authentication / bearer', pattern: /\bauth|bearer/i },
+  { id: 857, meeting: 23, subject: 'authentication / bearer', pattern: /\bauth|bearer/i },
+  { id: 869, meeting: 56, subject: 'emergent work requests', pattern: /emerg[ae]n[ct]/i },
+]
+
+const pastLabel = (h: PastHit): string =>
+  `${h.meetingId}${h.time === null ? ' summary' : `@${Math.floor(h.time / 1000)}s`}`
+
+/** Expected-source check per frozen positive, and meeting 72's past-meeting-only pulls. */
+function pastMeetingReport(runs: A2Run[], meeting72: number[]): string[] {
+  const lines = [
+    '',
+    '### Past-meeting sources (docs/plans/past-meeting-gate-fix.md)',
+    '',
+    '| SHA | run | meeting-72 requests with a past-meeting pull (target 0) | ' +
+      EXPECTED_PAST.map((e) => `71:${e.id} -> ${e.meeting} ${e.subject}`).join(' | ') +
+      ' |',
+    '|---|---|---|' + EXPECTED_PAST.map(() => '---|').join(''),
+  ]
+  for (const r of [...runs].sort((a, b) => a.run - b.run || a.sha.localeCompare(b.sha))) {
+    const byKey = new Map(r.rows.map((x) => [`${x.meetingId}:${x.id}`, x]))
+    const recorded = r.rows.some((x) => x.pastHits !== undefined)
+    const pulled72 = meeting72.filter((id) => byKey.get(`72:${id}`)?.pastHits?.length)
+    const verdicts = EXPECTED_PAST.map((e) => {
+      if (!recorded) return 'not recorded'
+      const hits = byKey.get(`71:${e.id}`)?.pastHits
+      if (!hits) return 'MISS (no retrieval)'
+      const ok = hits.find((h) => h.meetingId === e.meeting && e.pattern.test(h.text))
+      const all = hits.map(pastLabel).join(', ') || 'none'
+      return `${ok ? `HIT ${pastLabel(ok)}` : 'MISS'} [${all}]`
+    })
+    const p72 = recorded
+      ? `${pulled72.length}/${meeting72.length}${pulled72.length ? ` (${pulled72.join(', ')})` : ''}`
+      : 'not recorded'
+    lines.push(`| ${r.sha.slice(0, 12)} | ${r.run} | ${p72} | ${verdicts.join(' | ')} |`)
+  }
+  return lines
+}
 
 function hasFact(answer: string, patterns: string[]): boolean {
   return patterns.every((p) => new RegExp(p, 'i').test(answer))
@@ -149,6 +196,9 @@ export function a2Report(runs: A2Run[]): string[] {
       `| ${r.sha.slice(0, 12)} | ${r.run} | ${membership} | ${identifierDrift(r, frozenIds.terms)} | ${recorded ? `${nonWb.length}/${m.meeting72.nonWriteback.length} ${nonWb.length ? `(${nonWb.join(', ')})` : ''}` : 'not recorded'} | ${recorded ? `${wb.length}/${m.meeting72.writebackStretch.length}` : 'not recorded'} | ${recorded ? pct(docPulled) : 'not recorded'} | ${inPull === null ? 'not recorded' : pct(inPull)} | ${pct(complete)} |`,
     )
   }
+  lines.push(
+    ...pastMeetingReport(runs, [...m.meeting72.writebackStretch, ...m.meeting72.nonWriteback]),
+  )
   lines.push('', '### Per-fact recall (eligible meeting-71 request-runs, all runs)', '')
   lines.push('| SHA | ' + m.facts.map((f) => f.id).join(' | ') + ' |')
   lines.push('|---|' + m.facts.map(() => '---|').join(''))
