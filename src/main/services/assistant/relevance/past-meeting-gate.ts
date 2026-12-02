@@ -1,10 +1,12 @@
 import { COMMON_WORDS } from './common-words'
 import {
   namedIdentifiers,
+  namesPlatform,
   shapedIdentifiers,
   termIdentifier,
   type DocIdentifier,
 } from './doc-identifiers'
+import { GENERIC_TERMS } from './identifier-terms'
 import { tokens } from './lexical-gate'
 import type { ReferenceIndex } from './reference-gate'
 
@@ -18,12 +20,14 @@ import type { ReferenceIndex } from './reference-gate'
 export interface PastMeetingVocabulary {
   /** The reference document's identifiers plus the name-like glossary terms. */
   identifiers: readonly DocIdentifier[]
-  /** Reference-doc and glossary words (`topicKey`) with how often they occur; empty for a job
-   *  with neither. */
+  /** Reference-doc and glossary words (`topicKey`) with how often they occur, minus generic
+   *  technology words and the platform's own names; empty for a job with neither. */
   topics: ReadonlyMap<string, number>
   /** The job's own platform words (name, company): never an identifier. */
   platform: readonly string[]
 }
+
+const GENERIC_WORDS = new Set(GENERIC_TERMS)
 
 /** A topic word's key: lowercase with one plural "s" dropped ("requests" = "request"). */
 export function topicKey(word: string): string {
@@ -46,8 +50,9 @@ export function pastMeetingVocabulary(
     if (id && !identifiers.has(id.term.toLowerCase())) identifiers.set(id.term.toLowerCase(), id)
   }
   const topics = new Map<string, number>()
+  const isPlatform = namesPlatform(platform)
   for (const raw of tokens([reference.text, ...glossary].join('\n'))) {
-    if (!topicWord(raw)) continue
+    if (!topicWord(raw) || GENERIC_WORDS.has(raw.toLowerCase()) || isPlatform(raw)) continue
     const key = topicKey(raw)
     topics.set(key, (topics.get(key) ?? 0) + 1)
   }

@@ -20,30 +20,45 @@ export function transcriptHits(
   jobId: number,
   currentId: number,
   match: FtsMatch,
+  limit = LIMIT,
 ): HistoryHit[] {
   return db
     .prepare(
       `SELECT m.id AS meetingId,substr(m.title,1,120) AS title,m.started_at AS date,s.t_start_ms AS time,
     substr(s.text,1,1800) AS text FROM segments_fts f
     JOIN segments s ON s.id=f.rowid JOIN meetings m ON m.id=s.meeting_id JOIN jobs j ON j.id=m.job_id
-    WHERE segments_fts MATCH ? AND ${SCOPE} ORDER BY bm25(segments_fts),m.id,s.t_start_ms,s.id LIMIT ${LIMIT}`,
+    WHERE segments_fts MATCH ? AND ${SCOPE} ORDER BY bm25(segments_fts),m.id,s.t_start_ms,s.id LIMIT ?`,
     )
-    .all(match, jobId, currentId) as HistoryHit[]
+    .all(match, jobId, currentId, limit) as HistoryHit[]
 }
 export function summaryHits(
   db: Database,
   jobId: number,
   currentId: number,
   match: FtsMatch,
+  limit = LIMIT,
 ): HistoryHit[] {
   return db
     .prepare(
       `SELECT m.id AS meetingId,substr(m.title,1,120) AS title,m.started_at AS date,NULL AS time,
     snippet(summaries_fts,-1,'','','…',64) AS text FROM summaries_fts f
     JOIN meetings m ON m.id=f.rowid JOIN jobs j ON j.id=m.job_id
-    WHERE summaries_fts MATCH ? AND ${SCOPE} ORDER BY bm25(summaries_fts),m.id LIMIT ${LIMIT}`,
+    WHERE summaries_fts MATCH ? AND ${SCOPE} ORDER BY bm25(summaries_fts),m.id LIMIT ?`,
     )
-    .all(match, jobId, currentId) as HistoryHit[]
+    .all(match, jobId, currentId, limit) as HistoryHit[]
+}
+/** How many past same-job segments match (`null`: all of them), for weighing search terms. */
+export function segmentCount(
+  db: Database,
+  jobId: number,
+  currentId: number,
+  match: FtsMatch | null,
+): number {
+  const sql = match
+    ? `SELECT count(*) AS n FROM segments_fts f JOIN segments s ON s.id=f.rowid JOIN meetings m ON m.id=s.meeting_id JOIN jobs j ON j.id=m.job_id WHERE segments_fts MATCH ? AND ${SCOPE}`
+    : `SELECT count(*) AS n FROM segments s JOIN meetings m ON m.id=s.meeting_id JOIN jobs j ON j.id=m.job_id WHERE ${SCOPE}`
+  const args = match ? [match, jobId, currentId] : [jobId, currentId]
+  return (db.prepare(sql).get(...args) as { n: number }).n
 }
 /** Temporal adjacency survives merges, unlike segment ID adjacency. Nearest first. */
 export function neighbourSegments(db: Database, meetingId: number, time: number): string[] {

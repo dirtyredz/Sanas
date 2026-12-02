@@ -158,7 +158,7 @@ const GENERIC = new Set([...COMMON_WORDS, ...GENERIC_TERMS])
 
 /** Whether a candidate term names a platform term (`platform` adds the job's own name and
  *  company). */
-function namesPlatform(platform: readonly string[]): (raw: string) => boolean {
+export function namesPlatform(platform: readonly string[]): (raw: string) => boolean {
   const platformWords = [...PLATFORM_TERMS, ...platform]
     .filter((p) => p.trim())
     .map((p) => ` ${normalized(p)} `)

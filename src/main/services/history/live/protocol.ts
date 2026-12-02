@@ -1,11 +1,14 @@
 import type { DocIdentifier } from '../../assistant/relevance/doc-identifiers'
+import type { SubjectTerm } from './policy'
 
 export interface RetrievalQuery {
   id: number
   jobId: number
   meetingId: number
-  /** Search groups: alternatives of one term each (policy.ts `liveRetrieval`). */
+  /** Identifier search groups: alternatives of one term each (policy.ts `liveRetrieval`). */
   search: string[][]
+  /** The exchange's subject words, weighed against the job's history in the worker. */
+  subject: SubjectTerm[]
   /** The identifiers the exchange names: a hit must share one (structured clone keeps RegExp). */
   identifiers: DocIdentifier[]
 }

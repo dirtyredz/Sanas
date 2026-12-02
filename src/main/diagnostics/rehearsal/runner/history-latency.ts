@@ -18,6 +18,7 @@ const fixtureQuery = (text: string) => ({
   jobId: 1,
   meetingId: 2,
   search: text.split(' ').map((w) => [w]),
+  subject: [],
   identifiers: shapedIdentifiers(text),
 })
 
