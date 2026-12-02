@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { exchangeIdentifiers, pastMeetingVocabulary, sharesIdentifier } from './past-meeting-gate'
+import {
+  exchangeIdentifiers,
+  pastMeetingVocabulary,
+  sharesIdentifier,
+  warmIdentifierPatterns,
+} from './past-meeting-gate'
 import { indexReferenceDoc } from './reference-gate'
 
 // The past-meeting gate (docs/plans/past-meeting-gate-fix.md): a past passage reaches a prompt
@@ -69,5 +74,20 @@ describe('sharesIdentifier', () => {
   })
   it('admits identifiers the exchange names by shape alone', () => {
     expect(passes('what happened to ticket ABC-1234', 'ABC-1234 was closed')).toBe(true)
+  })
+})
+
+describe('warmIdentifierPatterns', () => {
+  it('runs every identifier pattern without changing what they match', async () => {
+    await warmIdentifierPatterns(vocab, () => false)
+    expect(passes('so does it go to AS9?', 'AS9 writeback')).toBe(true)
+  })
+
+  it('stops once the meeting is stale', async () => {
+    const big = { ...vocab, identifiers: Array(20000).fill(vocab.identifiers[0]) }
+    let stale = false
+    const done = warmIdentifierPatterns(big, () => stale)
+    stale = true
+    await expect(done).resolves.toBeUndefined()
   })
 })

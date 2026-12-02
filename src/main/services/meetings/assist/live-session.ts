@@ -9,6 +9,7 @@ import { historyWorker } from '../../history/live/worker-client'
 import { liveRetrieval, warmSubject } from '../../history/live/policy'
 import {
   pastMeetingVocabulary,
+  warmIdentifierPatterns,
   type PastMeetingVocabulary,
 } from '../../assistant/relevance/past-meeting-gate'
 import { freezeEvidence } from '../../history/live/session'
@@ -144,6 +145,7 @@ export class LiveSession {
           job?.companyInfo ?? '',
         ]),
       })
+      void warmIdentifierPatterns(scope.vocab, () => this.historyScope !== scope)
       historyWorker(getDb().name).warm({
         jobId,
         meetingId: scope.meetingId,
