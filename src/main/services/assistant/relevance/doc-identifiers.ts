@@ -221,17 +221,22 @@ export function shapedIdentifiers(text: string, platform: readonly string[] = []
 
 /** A glossary term as an identifier, matched with its spoken forms like a curated subject term.
  *  Only a name-like term qualifies (a capital, a digit or a separator: "Basic Auth", "AS9");
- *  plain lowercase vocabulary, all-generic words and platform terms do not. */
+ *  plain lowercase vocabulary, all-generic words and platform terms do not. A bare capitalised
+ *  single word ("Sam", "Boomi") may be a person's name, so it counts only when the reference
+ *  document writes it (`doc`); a shaped term ("AS9", "NxA", "X-Service") or a phrase always does. */
 export function termIdentifier(
   term: string,
   platform: readonly string[] = [],
+  doc = '',
 ): DocIdentifier | null {
   const t = term.trim().replace(/\s+/g, ' ')
   const generic = normalized(t)
     .split(' ')
     .every((w) => GENERIC.has(w))
   if (t.length < 2 || !/[\p{Lu}\d_-]/u.test(t) || generic || namesPlatform(platform)(t)) return null
-  return identifier(t.replace(/ /g, ''), [t], true)
+  const id = identifier(t.replace(/ /g, ''), [t], true)
+  const bareName = !t.includes(' ') && !/[\d_-]|.\p{Lu}/u.test(t)
+  return bareName && !id.pattern.test(doc) ? null : id
 }
 
 /** The identifiers the exchange names outside a negation ("not about writeback" names none). */

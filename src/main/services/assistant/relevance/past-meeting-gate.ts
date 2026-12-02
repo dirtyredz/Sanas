@@ -46,7 +46,7 @@ export function pastMeetingVocabulary(
 ): PastMeetingVocabulary {
   const identifiers = new Map(reference.identifiers.map((id) => [id.term.toLowerCase(), id]))
   for (const term of glossary) {
-    const id = termIdentifier(term, platform)
+    const id = termIdentifier(term, platform, reference.text)
     if (id && !identifiers.has(id.term.toLowerCase())) identifiers.set(id.term.toLowerCase(), id)
   }
   const topics = new Map<string, number>()
