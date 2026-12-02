@@ -553,11 +553,11 @@ async function replayMeeting(
       assistanceMode: frozen.assistanceMode ?? null,
       sourcePull: pull,
       pulledText: pull
-        ? pull.reference
-            .map((r: string | { index: number }) =>
-              typeof r === 'string' ? '' : (referenceSections[r.index]?.text ?? ''),
-            )
-            .join('\n\n') || (pull.reference.length ? (frozen.reference?.text ?? '') : '')
+        ? typeof pull.reference[0] === 'string'
+          ? (frozen.reference?.text ?? '')
+          : pull.reference
+              .map((r: { index: number }) => referenceSections[r.index]?.text ?? '')
+              .join('\n\n')
         : null,
       answer,
       error,

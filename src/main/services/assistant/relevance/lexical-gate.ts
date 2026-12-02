@@ -2,8 +2,8 @@ import { COMMON_WORDS } from './common-words'
 
 // Lexical relevance terms (docs/plans/relevance-ask-chat-screenshots.md, A2): the past-meeting
 // evidence gate (a hit reaches a prompt only when the exchange names enough of its specific
-// terms) and the ranking of reference-doc sections once the identifier gate (doc-identifiers.ts)
-// has opened. Deterministic, instant at request time, and auditable through the matched terms.
+// terms), plus the tokenizer and negation masking the reference-doc identifier gate
+// (doc-identifiers.ts) shares. Deterministic, instant at request time, auditable by matched terms.
 
 /** Minimum gate score for a past-meeting hit to be included (see `gateScore`). */
 export const GATE_THRESHOLD = 5

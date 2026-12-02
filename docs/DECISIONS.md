@@ -860,3 +860,13 @@ identifier weights 1 to 3. The one miss (71:853, drift-7200) asks about the writ
 table while the fact lives in "Retries"/"Configuration"; accepted. Meeting 72: 0 of 46 exchanges
 name an identifier. Past-meeting hits keep the threshold-5 term gate but read the full exchange
 (question/anchor plus the last 3 finals); 0 of 411 candidate hits pass it on 71/72, accepted.
+
+## 2026-12-02 — A2: the identifier gate attaches the WHOLE reference doc (ranking dropped)
+
+Supersedes the WHICH-sections half of gate (c). The A1+A2 validator (`.tmp/rv/a1a2-validator.md`)
+found ranking lost a mapped fact the ungated prompt carried: 71:853 got 15 sections and none held
+drift-7200, so recall fell 3/3 to 0/3. Now the identifier gate alone decides: when the exchange
+names a doc identifier the whole document goes into that request's user turn, otherwise none of
+it, so a doc-area request sees exactly what the baseline did. Cost: about 57k characters on the
+requests that open (none on meeting 72), uncached in the user turn. `sourcePull.reference` lists
+the named identifiers. Section splitting, BM25 ranking and the 20k cap are deleted.
