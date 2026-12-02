@@ -322,6 +322,18 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   without evidence); the typed lane holds the hotkey lane busy meanwhile (`canRequest`), and a new
   Start, a relabel, a context change or a preemption cancels the wait. (4) Meeting 72 (the
   off-topic control) must stay at 0 past-meeting pulls: re-run the sweep after touching the gate.
+  (5) An identifier named only in the trailing finals (not in the request's own text) counts
+  only when that final says it within 10 words of one of the request's own subject words
+  (`policy.ts` `sameSubject`); a passing mention otherwise drags in unrelated history (72:878).
+- **Past-meeting retrieval budget traps.** (1) Never compile a RegExp per request in the live path:
+  a fresh Unicode pattern costs ~1 ms, and a RegExp structured-cloned to the worker arrives
+  uncompiled every time; match subject words by tokens (`subject-match.ts`) and use the
+  worker's pattern cache. (2) Statements go through `prepared()` in `db/repos/history/live.ts`;
+  segment counts through `history-stats.ts` (cached until `historyVersion` changes, so an edit
+  to an ended meeting's text keeps old weights until then). (3) Worker work done in one message
+  blocks every query behind it and the 250 ms stall timer recycles the worker: long warm-up work
+  goes in small `setImmediate` steps (`worker.ts`). (4) Timing on Valhalla is noisy; compare
+  runs only on an idle machine and report the spread.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 
