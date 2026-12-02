@@ -28,7 +28,7 @@ afterEach(() => {
 it('bounds the queue, matches replies, recycles stalls and disposes pending work', async () => {
   vi.useFakeTimers()
   const c = new HistoryWorker('fixture.db'),
-    q = { meetingId: 2, jobId: 1, query: 'Atlas' }
+    q = { meetingId: 2, jobId: 1, search: [['atlas']], identifiers: [] }
   c.start()
   f.workers[0].handlers.message({ ready: true })
   const first = c.query(q)
@@ -49,7 +49,7 @@ it('bounds the queue, matches replies, recycles stalls and disposes pending work
 })
 it('worker errors degrade to empty evidence', async () => {
   const c = new HistoryWorker('missing.db')
-  const p = c.query({ meetingId: 2, jobId: 1, query: 'Atlas' })
+  const p = c.query({ meetingId: 2, jobId: 1, search: [['atlas']], identifiers: [] })
   f.workers[0].handlers.error()
   expect(await p).toBeNull()
   c.dispose()

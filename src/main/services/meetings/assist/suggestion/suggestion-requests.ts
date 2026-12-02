@@ -269,6 +269,14 @@ export function promptMismatchCategories(
   return [...changed].sort()
 }
 
+/** A next point's own exchange text: its excerpt and the question it anchors on. */
+export function coachExchange(input: {
+  excerpt: string
+  question?: { text: string } | null
+}): string {
+  return [input.excerpt, input.question?.text ?? ''].join('\n')
+}
+
 /** A next point while the user talks: ambient lane, nudge model, its own short profile,
  *  buffered so nothing is shown unless the complete result is accepted. */
 export function coachRequest(
@@ -278,8 +286,9 @@ export function coachRequest(
     question?: QuestionTurn | null
   },
   accept: (text: string) => boolean,
+  evidence = '',
 ): SuggestionRequest {
-  const sources = pullSources(snap, [input.excerpt, input.question?.text ?? ''].join('\n'))
+  const sources = pullSources(snap, coachExchange(input), evidence)
   return {
     meetingId: snap.meetingId,
     trigger: 'ambient',

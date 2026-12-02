@@ -1,11 +1,13 @@
+import type { DocIdentifier } from '../../assistant/relevance/doc-identifiers'
+
 export interface RetrievalQuery {
   id: number
   jobId: number
   meetingId: number
-  query: string
-  /** The exchange the relevance gate reads (the request text plus the last finals); defaults
-   *  to `query`, which is the search text built from it. */
-  exchange?: string
+  /** Search groups: alternatives of one term each (policy.ts `liveRetrieval`). */
+  search: string[][]
+  /** The identifiers the exchange names: a hit must share one (structured clone keeps RegExp). */
+  identifiers: DocIdentifier[]
 }
 export interface RetrievalReply {
   id: number
