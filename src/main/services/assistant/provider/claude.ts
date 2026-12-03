@@ -108,7 +108,8 @@ export const claudeProvider: AssistantProvider = {
     try {
       return await completeOnce(req)
     } catch (e) {
-      if (!(e instanceof TokenBudgetError)) throw e
+      // a capture promises exactly one provider call (maxRetries 0): never resend its image
+      if (!(e instanceof TokenBudgetError) || req.maxRetries === 0 || req.image) throw e
       return completeOnce({ ...req, maxTokens: req.maxTokens * BUDGET_RETRY_FACTOR, effort: 'low' })
     }
   },
