@@ -6,10 +6,15 @@ import { getMeeting } from '../../../db/repos/meeting/meetings'
 import { listGlossary } from '../../../db/repos/job/glossary'
 import { getJob } from '../../../db/repos/job/jobs'
 import { historyWorker } from '../../history/live/worker-client'
-import { liveQuery } from '../../history/live/policy'
-import { freezeEvidence } from '../../history/live/session'
+import { liveRetrieval, warmSubject } from '../../history/live/policy'
+import {
+  pastMeetingVocabulary,
+  warmIdentifierPatterns,
+  type PastMeetingVocabulary,
+} from '../../assistant/relevance/past-meeting-gate'
+import { LiveEvidence } from '../../history/live/live-evidence'
 import type { Admission, MeetingContext } from '@shared/live-controls/types'
-import type { AssistSnapshot } from './suggestion/suggestion-requests'
+import type { AssistSnapshot, EvidenceHandle } from './suggestion/suggestion-requests'
 import { admitManual, type AssistInput } from './manual/manual-requests'
 import { getMeetingContext } from '../../../db/repos/meeting/meeting-context'
 import { detailSource, existingDetail } from '../../../db/repos/suggestion/suggestion-grounding'
@@ -27,6 +32,7 @@ import { isLiveMeeting, liveMeetingId } from '../status/live-meeting'
 import { clearPostProcessing, markPostProcessing } from '../status/post-processing'
 import { LiveAssistance } from './automatic/live-assistance'
 import { SuggestionRunner } from './suggestion/suggestion-runner'
+import { exchangeText } from './suggestion/source-pull'
 import { MeetingPrompts } from './meeting-prompts'
 import { observeLatency } from './latency/latency'
 
@@ -53,7 +59,14 @@ export class LiveSession {
   private readonly runner: SuggestionRunner
   private snapshot: () => AssistSnapshot | null = () => null
   private readonly prompts = new MeetingPrompts()
-  private historyScope: { meetingId: number; jobId: number; terms: string[] } | null = null
+  private historyScope: {
+    meetingId: number
+    jobId: number
+    vocab: PastMeetingVocabulary
+    evidence: LiveEvidence
+  } | null = null
+  /** A typed request waiting on past-meeting evidence: the hotkey lane reads busy meanwhile. */
+  private typedPending: EvidenceHandle | null = null
 
   /** `clockMs` is the meeting's audio clock, so suggestions line up with the transcript. */
   constructor(
@@ -81,22 +94,8 @@ export class LiveSession {
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       settings: loadSettings,
-      retrieve: (meetingId, text, automatic, signal, candidateId) => {
-        const scope = this.historyScope
-        if (!scope || scope.meetingId !== meetingId) return null
-        const query = liveQuery(text, automatic, scope.terms)
-        if (!query) return null
-        return freezeEvidence(
-          () => historyWorker(getDb().name).query({ meetingId, jobId: scope.jobId, query }),
-          automatic ? 10 : 25,
-          signal,
-          (e) =>
-            console.warn(
-              '[sanas] retrieval',
-              JSON.stringify({ meetingId, candidateId, automatic, ...e }),
-            ),
-        )
-      },
+      retrieve: (meetingId, text, automatic, signal, candidateId) =>
+        this.retrieve(meetingId, text, automatic, signal, candidateId),
       availabilityChanged,
       classify: (req) => classifyTurn(assistantProvider, req),
       runner,
@@ -126,20 +125,9 @@ export class LiveSession {
   /** A new meeting (not a resume): empty window and headlines, the job's prompt, and
    *  assistance started. A resume keeps all of it and only restarts assistance. */
   begin(jobId: number): void {
+    this.historyScope?.evidence.clear()
     this.historyScope = null
-    const job = getJob(jobId)
-    // Early exit mirroring ELIGIBLE_MEETING_SQL (db/repos/job/eligible-meeting.ts); "ended" cannot
-    // apply to the live meeting, so only the Unsorted and practice parts are tested here.
-    if (!(job && isUnsortedJob(job)) && !getMeeting(liveMeetingId()!)?.practice) {
-      this.historyScope = {
-        meetingId: liveMeetingId()!,
-        jobId,
-        terms: listGlossary(jobId)
-          .slice(0, 100)
-          .map((t) => t.term.slice(0, 100)),
-      }
-      historyWorker(getDb().name).start()
-    }
+    this.cancelTyped()
     this.answers.reset()
     this.finals.length = 0
     this.window.length = 0
@@ -147,6 +135,36 @@ export class LiveSession {
     this.assistance.contextChanged(0)
     this.assistance.start()
     this.prompts.begin(jobId, getMeetingContext(liveMeetingId()!))
+    const job = getJob(jobId)
+    // Early exit mirroring ELIGIBLE_MEETING_SQL (db/repos/job/eligible-meeting.ts); "ended" cannot
+    // apply to the live meeting, so only the Unsorted and practice parts are tested here.
+    if (!(job && isUnsortedJob(job)) && !getMeeting(liveMeetingId()!)?.practice) {
+      const glossary = listGlossary(jobId)
+        .slice(0, 100)
+        .map((t) => t.term.slice(0, 100))
+      const meetingId = liveMeetingId()!
+      const scope = (this.historyScope = {
+        meetingId,
+        jobId,
+        evidence: new LiveEvidence(
+          { jobId, meetingId },
+          {
+            query: (q) => historyWorker(getDb().name).query(q),
+          },
+        ),
+        vocab: pastMeetingVocabulary(this.prompts.snapshot().reference, glossary, [
+          job?.name ?? '',
+          job?.companyInfo ?? '',
+        ]),
+      })
+      void warmIdentifierPatterns(scope.vocab, () => this.historyScope !== scope)
+      historyWorker(getDb().name).warm({
+        jobId,
+        meetingId: scope.meetingId,
+        identifiers: [...scope.vocab.identifiers],
+        subject: warmSubject(scope.vocab),
+      })
+    }
     this.coverage = new CoverageLedger(this.prompts.coverageCatalog)
     this.assistance.setAnswerEveryQuestion(loadSettings().answerEveryQuestion)
   }
@@ -160,21 +178,77 @@ export class LiveSession {
 
   /** True while no requested answer holds the hotkey lane (checked before a capture). */
   canRequest(): boolean {
-    return this.runner.canStart('hotkey')
+    return !this.typedPending && this.runner.canStart('hotkey')
   }
 
   request(input: AssistInput): Admission {
     return admitManual(
       {
-        canStart: () => this.runner.canStart('hotkey'),
+        canStart: () => this.canRequest(),
         settings: loadSettings,
         detailSource,
         existingDetail,
         admitted: () => this.assistance.manualAdmitted(),
         start: (request) => this.runner.start(request),
+        typedEvidence: (text, dispatch) => this.typedEvidence(input.meetingId, text, dispatch),
       },
       this.snapshot(),
       input,
+    )
+  }
+
+  /** Searches past meetings for a typed request (25 ms) and holds the lane until `dispatch`
+   *  runs, if the meeting and the lane are still the request's. False when nothing is searched. */
+  private typedEvidence(
+    meetingId: number,
+    text: string,
+    dispatch: (evidence: string) => void,
+  ): boolean {
+    const pending = this.retrieve(meetingId, text, false)
+    if (!pending) return false
+    this.typedPending = pending
+    void pending.ready.then((evidence) => {
+      if (this.typedPending !== pending) return
+      this.typedPending = null
+      if (liveMeetingId() !== meetingId || !this.runner.canStart('hotkey')) {
+        console.warn('[sanas] typed request dropped: the meeting or the lane changed')
+        return
+      }
+      try {
+        dispatch(evidence)
+      } catch (e) {
+        console.warn('[sanas] typed request failed to start:', e)
+      }
+    })
+    return true
+  }
+
+  private cancelTyped(): void {
+    const pending = this.typedPending
+    this.typedPending = null
+    pending?.cancel()
+  }
+
+  /** Past-meeting evidence for one request, frozen at 10 ms (automatic, next point) or 25 ms
+   *  (requested), from the meeting's evidence cache when the same query already ran
+   *  (live-evidence.ts); null when the exchange names no identifier or the meeting has no
+   *  history. */
+  private retrieve(
+    meetingId: number,
+    text: string,
+    automatic: boolean,
+    signal?: AbortSignal,
+    candidateId?: number,
+  ): EvidenceHandle | null {
+    const scope = this.historyScope
+    if (!scope || scope.meetingId !== meetingId) return null
+    const retrieval = liveRetrieval(scope.vocab, text, exchangeText(text, this.window))
+    if (!retrieval) return null
+    return scope.evidence.request(retrieval, automatic ? 10 : 25, signal, (e, path) =>
+      console.warn(
+        '[sanas] retrieval',
+        JSON.stringify({ meetingId, candidateId, automatic, path, ...e }),
+      ),
     )
   }
 
@@ -186,6 +260,13 @@ export class LiveSession {
     this.window.push(line)
     if (this.window.length > WINDOW_LINES) this.window.shift()
     this.assistance.final(turn)
+    const scope = this.historyScope
+    // The queries the next requests would make, run ahead in the worker (live-evidence.ts).
+    scope?.evidence.speculate(() =>
+      this.assistance
+        .retrievalTexts()
+        .flatMap((text) => liveRetrieval(scope.vocab, text, exchangeText(text, this.window)) ?? []),
+    )
   }
 
   /** A voice was (un)pinned as the user: relabel the window so the next prompt agrees, and
@@ -198,6 +279,8 @@ export class LiveSession {
         final.role = isUser ? 'user' : 'other'
         if (isUser) this.coverage?.final(final)
       }
+    this.cancelTyped()
+    this.historyScope?.evidence.clear()
     this.assistance.identityChanged()
   }
 

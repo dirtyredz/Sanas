@@ -8,6 +8,7 @@ import { LiveAssistance, type LiveAssistanceDeps } from './live-assistance'
 import { SuggestionRunner } from '../suggestion/suggestion-runner'
 import type { AssistSettings } from '../suggestion/suggestion-requests'
 import type { ToldStory } from '../../../assistant/answer-context/told-stories'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 
 // Shared fake-clock harness for the live-assistance suites. Each suite mocks ./diagnostics
 // itself (vi.mock is hoisted per test file). Providers resolve only when a test says so.
@@ -32,7 +33,11 @@ export function deferred<T>(): Deferred<T> {
  *  speculation suite (live-assistance-speculation.test.ts) turns it on. */
 export function setup(
   over: Partial<AssistSettings> = {},
-  opts: { speculate?: boolean; retrieve?: LiveAssistanceDeps['retrieve'] } = {},
+  opts: {
+    speculate?: boolean
+    retrieve?: LiveAssistanceDeps['retrieve']
+    assistanceMode?: AssistanceMode
+  } = {},
 ) {
   const settings: AssistSettings = {
     anthropicApiKey: 'sk',
@@ -103,6 +108,7 @@ export function setup(
             meetingId: 7,
             atMs: 1_000,
             system: 'sys',
+            ...(opts.assistanceMode ? { assistanceMode: opts.assistanceMode } : {}),
             window,
             names: undefined,
             recent,

@@ -108,6 +108,18 @@ describe('frozen historical evidence', () => {
     expect(t.generations[0].req.userContent).not.toContain('TOO_LATE')
     t.assist.halt()
   })
+  it('predicts the text a candidate searches past meetings with (live-evidence speculation)', async () => {
+    const retrieve = vi.fn(() => freezeEvidence(() => new Promise(() => {}), 10))
+    const t = setup({}, { retrieve })
+    t.assist.final(them('How does the Apigee token refresh work?', 0, 2_000))
+    const predicted = t.assist.retrievalTexts()
+    t.assist.boundary(0, 2_000, 'endpoint')
+    await vi.advanceTimersByTimeAsync(CONTINUATION_GRACE_MS)
+    expect(retrieve).toHaveBeenCalledOnce()
+    expect(predicted).toContain((retrieve.mock.calls[0] as unknown[])[1])
+    t.assist.halt()
+    expect(t.assist.retrievalTexts()).toEqual([])
+  })
   it('coalesces pending Answer now and invalidates it on pause', async () => {
     const retrieve = vi.fn(() => freezeEvidence(() => new Promise(() => {}), 25))
     const t = setup({}, { retrieve })

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { AssistantProvider, AssistRequest } from '../types'
-import { completionText } from '../contracts/completion-result'
+import { completionText, TokenBudgetError } from '../contracts/completion-result'
 import { usageFromAnthropic } from './claude-usage'
 import { reportUsage, reportTiming } from './provider-evidence'
 import { tagProviderError, type ProviderFailureCategory } from './provider-error'
@@ -99,8 +99,23 @@ export function userMessageContent(
   ]
 }
 
+/** Reasoning can eat the whole output budget before any visible text (stop_reason max_tokens,
+ *  empty text). One retry reserves headroom for the answer: triple the budget at low effort. */
+const BUDGET_RETRY_FACTOR = 3
+
 export const claudeProvider: AssistantProvider = {
   async complete(req: AssistRequest): Promise<string> {
+    try {
+      return await completeOnce(req)
+    } catch (e) {
+      if (!(e instanceof TokenBudgetError)) throw e
+      return completeOnce({ ...req, maxTokens: req.maxTokens * BUDGET_RETRY_FACTOR, effort: 'low' })
+    }
+  },
+}
+
+async function completeOnce(req: AssistRequest): Promise<string> {
+  {
     let attempt = 0
     const client = new Anthropic({
       apiKey: req.apiKey,
@@ -159,5 +174,5 @@ export const claudeProvider: AssistantProvider = {
       .map((b) => b.text)
       .join('')
     return completionText({ stopReason: final.stop_reason, text })
-  },
+  }
 }

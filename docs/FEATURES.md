@@ -93,6 +93,13 @@ presentation hotkeys are ignored and dropped on the next settings save.
 
 ## Meeting context and live controls
 
+**Participant assistance in work meetings.** When a meeting resolves to work mode (no interview signal),
+suggestions act as a thinking partner for a participant: the user's position with its reason and tradeoff, a
+concrete risk, or a question nobody has raised. No reflexive agreement ("Agreed", "Exactly"), no invented
+implementation of another team's system, no invented experience or marked filler, and a turn put to another
+participant gets the user's own angle, not a reply in their voice. Job context stays background and is used
+only when the discussion touches it. Interview meetings keep the resume-story behaviour.
+
 **Before Start**, the Live page has a **Meeting context** box beside the job picker (agenda,
 attendees, goals, talking points; works with Unsorted). The text is saved with the meeting at
 Start as its first context revision. The draft survives tab switches, job changes and a failed
@@ -238,6 +245,8 @@ uncertainty is explicit, and the audio-cursor gap stays labelled as a proxy. Thi
 diagnostic evidence, not endpointing or answer policy, and makes no physical-sound latency promise.
 
 ## Job reference doc — implemented
+
+Since A2 (2026-12-01) the doc is background only: the doc is attached only when the current exchange names one of its own identifiers (AS9, Boomi, writeback_change; never platform or generic words), then just the best-ranked sections up to 20k characters (`assistant/relevance/`), never the whole doc, and the post-meeting summary does not use it. Past-meeting evidence passes a lexical gate on the same exchange.
 
 Job page → Reference doc tab: Import / Replace / Remove a local .txt or .md (up to 60,000
 characters), showing its name, character count and import time. New meetings freeze the saved

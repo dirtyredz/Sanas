@@ -2,6 +2,19 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-01 — Work vs interview assistance mode, resolved at Start and saved on the meeting
+
+Live assistance treated every meeting as an interview (resume stories, marked filler), so a work meeting got
+answers that circled back to the job context. `resolveAssistanceMode` (`shared/meeting/assistance-mode.ts`)
+now picks `work` or `interview` once at Start and `createMeeting` saves it in `meetings.assistance_mode`
+(migration v17). Interview signals: the explicit Interview toggle (defaults on with a saved resume, the same
+`interviewApplies` rule as the Interview profile), practice/mock, a saved resume or interview profile. No
+signal means work. In a work meeting the resume is owner background only, never biography to speak from.
+Old rows are backfilled as interview only if they kept a signal (practice, resume snapshot, profile
+snapshot); an explicit Interview choice that left no trace was never stored and cannot be recovered.
+Rejected: deriving the mode per request from the row (it cannot tell an explicit Interview with no resume
+from a work meeting).
+
 ## 2026-11-09 — Mock interviewer idle prompt timing is a global, not plan data
 
 `IDLE_PROMPT_MS` (30 s) and `IDLE_PROMPT_TEXT` in `mock-interview/turns/answer-wait.ts` stay module constants:
@@ -818,3 +831,112 @@ prompt as an escaped, untrusted `<job_reference>` block ahead of the job notes, 
 affects the next meeting only. The owner's rule: refresh happens from a click, never on a timer,
 watcher, startup or meeting start. Supersedes the M365/OneDrive pull in
 docs/plans/m365-context-refresh.md (not built). Folder import, PDF/DOCX and meter changes are out.
+
+## 2026-12-01 — Reference doc and past meetings are gated background, not the system prompt (A2)
+
+Owner: the reference doc gives context on the side of the work "plus the context from previous
+meeting. its not meant to drive the conversaton to one area. if that area is mentioned the agent
+has the knowledge it needs". So the doc left the system prompt: it is split into sections at
+Start and each request attaches only the sections its own exchange (question/anchor plus the last
+3 finals) passes a deterministic lexical gate for; past-meeting hits pass the same gate. Every
+request records what it included (`sourcePull`) so validation reads inclusion, not wording. No
+owner toggle; the per-meeting switch stays a deferred escape hatch. Known gap at threshold 5:
+meeting 72 pulls nothing, but 5 of 11 doc-area meeting-71 requests also pull nothing (see plan).
+
+## 2026-12-01 — A2 gate (c): the reference doc opens on its own identifiers, then ranks by BM25
+
+The threshold-5 term gate missed half the doc-area requests, and any looser term gate opened on
+the platform words every meeting says. Gate (c) splits the question in two. WHETHER the doc is
+attached: only when the exchange names one of the doc's identifiers, derived at Start
+(code-shaped tokens, proper nouns the doc never writes in lowercase, 4+ digit non-year numbers)
+and curated by committed stoplists (generic tech words; the job's platform: ATLAS, WPC, Work
+Package Creator, work standards; the job's name and company) plus curated subject terms with
+their spoken forms ("AS nine", "write back", "emergant"). WHICH sections: BM25 over the named
+identifiers (weight 2) and the other exchange terms, only sections holding a named identifier,
+capped at 20k characters (about 5k tokens) with no section-count cap. Why no count cap: on the
+AS9 doc sections run from a few hundred to 5k characters; 3 sections covered 7/11 eligible
+meeting-71 requests' facts, 6 sections 9/11, 20k characters 10/11 (91%, target 90%), stable for
+identifier weights 1 to 3. The one miss (71:853, drift-7200) asks about the writeback_change
+table while the fact lives in "Retries"/"Configuration"; accepted. Meeting 72: 0 of 46 exchanges
+name an identifier. Past-meeting hits keep the threshold-5 term gate but read the full exchange
+(question/anchor plus the last 3 finals); 0 of 411 candidate hits pass it on 71/72, accepted.
+
+## 2026-12-02 — A2: the identifier gate attaches the WHOLE reference doc (ranking dropped)
+
+Supersedes the WHICH-sections half of gate (c). The A1+A2 validator (`.tmp/rv/a1a2-validator.md`)
+found ranking lost a mapped fact the ungated prompt carried: 71:853 got 15 sections and none held
+drift-7200, so recall fell 3/3 to 0/3. Now the identifier gate alone decides: when the exchange
+names a doc identifier the whole document goes into that request's user turn, otherwise none of
+it, so a doc-area request sees exactly what the baseline did. Cost: about 57k characters on the
+requests that open (none on meeting 72), uncached in the user turn. `sourcePull.reference` lists
+the named identifiers. Section splitting, BM25 ranking and the 20k cap are deleted.
+
+## 2026-12-02 — A2: past-meeting evidence gates on shared identifiers, not a lexical score
+
+The threshold-5 term score let platform vocabulary open the gate (meeting 72 pulled evidence on
+words every meeting says) while missing real doc-area requests. Past meetings now follow the
+reference doc: a request's exchange must name an identifier (the doc's own, plus name-like
+glossary terms, plus any code-shaped token or 4+ digit number it says), and a pulled passage must
+name one of the identifiers the exchange named. `past-meeting-gate.ts` owns the vocabulary; the
+worker is never asked when no identifier is named. Subject words (the doc's and glossary's own
+vocabulary) only rank: each is weighed by how often the exchange says it times how rare it is in
+the job's past transcripts (`history/live/subject.ts`), so a word the job says in every meeting
+carries no weight. Typed requests and Next point wait for the retrieval (25 ms / 10 ms) and
+continue without evidence on timeout. Result on the sweep: the five frozen meeting-71 rows hit,
+meeting 72 stays at 0 of 47 on both database copies.
+
+Glossary person-name rule: a capitalised single-word glossary term ("Sam", "Boomi") is an
+identifier only when the reference doc writes it, or it is shaped (a digit, separator or internal
+capital: "AS9", "NxA"); multi-word and shaped terms are unchanged. Without it a speaker's name in
+the glossary opened the gate on "Sam, can you share your screen?" (pulling two passages). Accepted
+cost: a job with no reference doc loses bare capitalised glossary product names as identifiers.
+A cheap exclusion of stored speaker names was not taken (no existing glossary-side path to them).
+
+## 2026-12-02 — A2: an identifier said only in passing does not open past meetings; retrieval cost
+
+Meeting 72 request 878 ("what happens if that mapping becomes difficult?") pulled AS9 history
+because a trailing final ended "...that will be written back to AS nine". When a request's own
+text names no identifier, an identifier named only in the trailing finals now opens the gate only
+when that final says it within 10 words of one of the request's own subject words
+(`history/live/policy.ts` `sameSubject`). "Shares a subject word anywhere in the final" was not
+enough: 878's own text keeps "attribute" (outside the 3-word negation reach) and the AS-nine final
+says "attribute" ~40 words earlier. 855/856 stay open ("authentication ... Apigee's OAuth", 7
+words). Requiring the own text to name the identifier was rejected (loses 855/856). Accepted
+cost: a bare follow-up ("say more about that") after a line naming AS9 no longer pulls.
+
+Cost inside the 10/25 ms budget: per-request Unicode RegExp compilation was half of it, so
+subject words match by tokens (`subject-match.ts`), statements are prepared once per connection,
+segment counts are cached per job scope until the eligible history changes (`history-stats.ts`),
+and the worker keeps one compiled copy of each identifier pattern. At Start, LiveSession sends a
+warm-up (`HistoryWorker.warm`, resent on every worker restart): one search, then the job's
+identifiers compiled and every doc word counted two at a time, yielding between steps (all at once
+took ~320 ms and tripped the 250 ms stall recycle). A query made while the worker starts waits for
+it. The remaining cost of a broad request (853: ~3 ms FTS + bm25 over its 43 matches, ~1.3 ms
+summary snippets) has no missing index; on a loaded machine it can still exceed 10 ms.
+
+## 2026-12-02 — A2: past-meeting evidence runs ahead of requests; a live meeting runs above normal priority
+
+Speculative evidence (`history/live/live-evidence.ts`, one `LiveEvidence` per meeting scope): on
+each final, the queries the next requests would make (each open turn, the last question, a next
+point's text: `LiveAssistance.retrievalTexts`) run in the worker one at a time, behind any real
+request, and their replies are kept by query signature (job, meeting, search groups, subject
+forms and counts, identifier patterns). A request whose signature is cached freezes that reply
+with no round trip; one in flight is joined; any other runs its own query. A reply depends only
+on the full query and the job's history, so it never reaches a different query. Bounds: 16
+entries (LRU), 30 s age; emptied on a new meeting or a relabel, and when the worker reports a
+changed `historyVersion`. It cannot predict a typed request (the user's text is unknown until
+sent) or an own text that changes after the last final; those take the miss path.
+
+The miss path was slow for a non-SQL reason: on Valhalla's hybrid CPU (i5-13420H, Balanced
+plan) Windows runs a normal-priority thread that wakes after ~50 ms idle on a slow core, so the
+same work takes 3-4x as long (a pure compute loop: 9 ms busy, 32 ms after 200 ms idle; 853's
+query 2.5 ms to ~10 ms). The worker idles between requests, so every miss paid it. While a
+meeting is live (`status === 'live'`) the main process now runs at above-normal priority
+(`platform/live-priority.ts`, restored on pause/stop/error), which keeps woken threads on fast
+cores. Production worker driver (deadline.db, positives' first query after a warm start): round
+trip p95 41.6 ms to 6.7 ms, timeouts at 10 ms 5/5 to 0/5; new queries on a warm worker p95 20.2
+to 4.7 ms. Rejected: a keep-warm tick (even a 2 ms tick with 0.3 ms of work left queries 3-4x slow:
+it is utilisation, not wake latency, and the no-op round trip was already 0.3-0.5 ms); a
+vocabulary id instead of per-request patterns (compiling and cloning cost 0.02 ms); moving SQL
+to main; raising deadlines. Accepted cost: the whole main process (not the renderer, GPU or
+audio processes) outranks normal-priority apps while listening; it is idle most of the time.

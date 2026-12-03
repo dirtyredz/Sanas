@@ -10,6 +10,7 @@ import { practiceSchema } from './practice-schema'
 import type { Database } from 'better-sqlite3'
 import { liveControlsSchema } from './live-controls-schema'
 import { presentationSchema } from './presentation-schema'
+import { meetingAssistanceModeSchema } from './meeting-assistance-mode-schema'
 
 // Append-only list; each entry runs once, tracked via user_version pragma.
 const migrations: string[] = [
@@ -105,6 +106,7 @@ const migrations: string[] = [
   jobMemorySchema,
   summarySearchSchema,
   jobReferenceDocSchema,
+  meetingAssistanceModeSchema,
 ]
 
 export const schemaVersion = migrations.length

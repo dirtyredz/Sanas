@@ -120,7 +120,7 @@ it('reads only eligible sources: excludes practice, unended, Unsorted and empty'
 })
 it('upgrades a v13 database and cascades job-owned memory', () => {
   mock.db.exec(
-    'DROP TRIGGER summaries_fts_ai; DROP TRIGGER summaries_fts_ad; DROP TRIGGER summaries_fts_au; DROP TABLE summaries_fts; DROP TABLE job_memory_proposals; DROP TABLE job_memory; DROP TABLE job_reference_docs; PRAGMA user_version=13',
+    'DROP TRIGGER summaries_fts_ai; DROP TRIGGER summaries_fts_ad; DROP TRIGGER summaries_fts_au; DROP TABLE summaries_fts; DROP TABLE job_memory_proposals; DROP TABLE job_memory; DROP TABLE job_reference_docs; ALTER TABLE meetings DROP COLUMN assistance_mode; PRAGMA user_version=13',
   )
   runMigrations(mock.db)
   saveMemory(2, 0, 'saved')
