@@ -75,6 +75,21 @@ describe('Claude provider request options', () => {
     expect(sdk.calls[1].body).toMatchObject({ max_tokens: 3600, output_config: { effort: 'low' } })
   })
 
+  it('never retries a single-call request or one carrying an image', async () => {
+    sdk.stops = ['max_tokens']
+    await expect(claudeProvider.complete({ ...base, maxRetries: 0 })).rejects.toThrow(
+      'Answer budget used up',
+    )
+    expect(sdk.calls).toHaveLength(1)
+    sdk.calls = []
+    sdk.stops = ['max_tokens']
+    const image = { mediaType: 'image/png' as const, base64: 'AA==' }
+    await expect(claudeProvider.complete({ ...base, image })).rejects.toThrow(
+      'Answer budget used up',
+    )
+    expect(sdk.calls).toHaveLength(1)
+  })
+
   it('still throws when the retry is also exhausted', async () => {
     sdk.stops = ['max_tokens', 'max_tokens']
     await expect(claudeProvider.complete(base)).rejects.toThrow('Answer budget used up')

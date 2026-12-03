@@ -30,3 +30,22 @@ it('caches counts per job scope and drops them when the eligible history changes
     sqlite.close()
   }
 })
+
+it('evicts old scopes so a long-lived worker does not grow without bound', () => {
+  const { db, sqlite } = sqliteTestDatabase()
+  try {
+    runMigrations(db)
+    db.exec(`INSERT INTO jobs(id,name) VALUES(2,'Acme');
+    INSERT INTO meetings(id,job_id,title,ended_at,practice) VALUES (1,2,'Past','now',0),(2,2,'Current',NULL,0);
+    INSERT INTO segments(meeting_id,t_start_ms,t_end_ms,speaker,text) VALUES (1,0,1000,1,'the bearer token');`)
+    expect(historyStats(db, 2, 2).used(['token'])).toBe(1)
+    db.exec(
+      `INSERT INTO segments(meeting_id,t_start_ms,t_end_ms,speaker,text) VALUES (1,2000,3000,1,'token again')`,
+    )
+    expect(historyStats(db, 2, 2).used(['token'])).toBe(1) // still cached
+    for (const currentId of [10, 11, 12]) historyStats(db, 2, currentId)
+    expect(historyStats(db, 2, 2).used(['token'])).toBe(2) // evicted, recounted
+  } finally {
+    sqlite.close()
+  }
+})

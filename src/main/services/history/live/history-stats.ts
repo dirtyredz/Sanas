@@ -14,6 +14,9 @@ interface ScopeStats {
   used: Map<string, number>
 }
 
+/** Each meeting has its own currentId and the worker lives until exit: keep only recent scopes. */
+const MAX_SCOPES = 3
+
 const byConnection = new WeakMap<Database, Map<string, ScopeStats>>()
 
 /** The job's cached counts for a request scoped to `currentId`, refreshed when history changed. */
@@ -25,7 +28,9 @@ export function historyStats(db: Database, jobId: number, currentId: number): Hi
   let stats = scopes.get(key)
   if (stats?.version !== version) {
     stats = { version, total: segmentCount(db, jobId, currentId, null), used: new Map() }
+    scopes.delete(key)
     scopes.set(key, stats)
+    if (scopes.size > MAX_SCOPES) scopes.delete(scopes.keys().next().value as string)
   }
   const scope = stats
   return {
