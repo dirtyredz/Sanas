@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -19,6 +20,13 @@ import {
   type MeetingData,
   type StoredRequest,
 } from './dataset'
+import { a2Report, type A2Row } from './a2-report'
+import {
+  pastEvidence,
+  retrievesAllLanes,
+  type PastEvidenceModules,
+  type PastRetrieval,
+} from './past-evidence'
 import { RUBRIC, scoreAnswer, summarize, type RateSummary, type RowScore } from './rubric'
 
 // Work-meeting relevance replay (docs/plans/relevance-ask-chat-screenshots.md, Validation).
@@ -34,6 +42,7 @@ import { RUBRIC, scoreAnswer, summarize, type RateSummary, type RowScore } from 
 //   EVAL_REPLAY_MEETINGS  comma list, first is the target (default 72,71: 71 is the AS9 control)
 //   EVAL_REPLAY_ANSWERS   JSON {"<suggestion id>": "<answer>"} scored instead of provider calls
 //   EVAL_DRY=1            no provider calls: stored historical answers stand in (fidelity run)
+//   EVAL_PM_DIAG          JSONL path: each row's past-meeting retrieval (own text, exchange, search, hits)
 //   EVAL_ANSWER_MODEL / EVAL_NUDGE_MODEL / EVAL_WHISPER_MODE; ANTHROPIC_API_KEY (+ WORKSPACE_ID)
 
 const env = process.env
@@ -66,6 +75,7 @@ const GLOBAL_LIMITS = [
   'Turn assembly and classifier verdicts are not replayed: each automatic / Answer now / next-point anchor (turn text, speaker, carried questions, exchange start) is recovered from the stored prompt of that request.',
   'Transcript window: the last 200 stored finals with t_end_ms + 750 ms <= the request time (live: finals received by then; the lag is fitted, not stored).',
   'Same-job evidence is recomputed synchronously with the production query; live retrieval had a 10/25 ms freeze budget and could have sent none.',
+  'Trees with the past-meeting gate (liveRetrieval) also retrieve for typed and Next point requests, as production does; older trees retrieve for automatic and Answer now only.',
   "Told/recent ledgers hold this replay's own earlier answers from 8 s after their request (live: on completion; the lag is assumed).",
   'Meeting 71 (control) retrieval can see meeting 72, which was held later; its stored transcript differs from what its live prompts showed (segments rewritten after the meeting), so exchange starts fall back to the newest line.',
   'Screenshots were never stored: rows 871, 873, 902 are a text-only ablation of the production capture request (image removed).',
@@ -124,6 +134,14 @@ interface ReplayRow {
   promptMatchesStored: boolean
   promptMatchesStoredExceptEvidence: boolean
   unavailable: string[]
+  /** The meeting's frozen assistance mode in this tree (null: the tree predates modes). */
+  assistanceMode: string | null
+  /** A2: what the builder included from the reference doc and past meetings (detail: its source's). */
+  sourcePull: A2Row['sourcePull']
+  /** A2: the text of the reference sections that record names (null: not recorded). */
+  pulledText: A2Row['pulledText']
+  /** Past-meeting passages that reached the prompt (null: this row did not retrieve). */
+  pastHits: A2Row['pastHits']
   answer: string | null
   error: string | null
   score: RowScore | null
@@ -159,9 +177,13 @@ async function replayTree(
   const getJob = await L('src/main/db/repos/job/jobs.ts', 'getJob')
   const getMeeting = await L('src/main/db/repos/meeting/meetings.ts', 'getMeeting')
   const isUnsortedJob = await L('src/shared/jobs/unsorted.ts', 'isUnsortedJob')
-  const liveQuery = await L('src/main/services/history/live/policy.ts', 'liveQuery')
-  const liveHits = await L('src/main/services/history/live/hits.ts', 'liveHits')
-  const renderLiveHits = await L('src/main/services/history/live/excerpts.ts', 'renderLiveHits')
+  const gatePath = 'src/main/services/assistant/relevance/past-meeting-gate.ts'
+  const past: PastEvidenceModules = {
+    policy: await t.load('src/main/services/history/live/policy.ts'),
+    hits: await t.load('src/main/services/history/live/hits.ts'),
+    excerpts: await t.load('src/main/services/history/live/excerpts.ts'),
+    gate: existsSync(join(t.root, gatePath)) ? await t.load(gatePath) : null,
+  }
   const CoverageLedger = await L(
     'src/main/services/assistant/coach/coverage/ledger.ts',
     'CoverageLedger',
@@ -209,9 +231,7 @@ async function replayTree(
           getJob,
           getMeeting,
           isUnsortedJob,
-          liveQuery,
-          liveHits,
-          renderLiveHits,
+          past,
           CoverageLedger,
           ShownLedger,
           requests,
@@ -227,7 +247,32 @@ async function replayTree(
       rmSync(workPath, { force: true })
     }
   }
-  return { meetings, rows }
+  const assistanceModes = await checkAssistanceModes(t, rows)
+  return { meetings, rows, assistanceModes }
+}
+
+/** A1 (docs/plans/relevance-ask-chat-screenshots.md): the mode each request ran under, read from
+ *  THIS tree's production resolver and frozen meeting row, never hardcoded. Meeting 72 (no
+ *  resume, no profile, not Mock, no explicit toggle) must be work; a resume-carrying Start must
+ *  be interview. A tree without modes reports null and is not checked. */
+async function checkAssistanceModes(t: Tree, rows: ReplayRow[]): Promise<object | null> {
+  if (!existsSync(join(t.root, 'src/shared/meeting/assistance-mode.ts'))) return null
+  const { resolveAssistanceMode } = await t.load('src/shared/meeting/assistance-mode.ts')
+  const result = {
+    perRequest: rows.map((r) => `${r.meetingId}:${r.id} ${r.kind} => ${r.assistanceMode}`),
+    meeting72Inputs: resolveAssistanceMode(undefined, false, false),
+    resumeContrast: resolveAssistanceMode(undefined, true, false),
+  }
+  for (const line of result.perRequest) console.log(`[replay] mode ${line}`)
+  console.log(
+    `[replay] mode resolver: meeting-72 inputs => ${result.meeting72Inputs}; resume-carrying Start => ${result.resumeContrast}`,
+  )
+  const wrong72 = rows.filter((r) => r.meetingId === 72 && r.assistanceMode !== 'work')
+  if (wrong72.length || result.meeting72Inputs !== 'work' || result.resumeContrast !== 'interview')
+    throw new Error(
+      `assistance mode check failed: ${wrong72.length} meeting-72 rows not work; resolver gave ${result.meeting72Inputs} / ${result.resumeContrast}`,
+    )
+  return result
 }
 
 async function replayMeeting(
@@ -241,8 +286,13 @@ async function replayMeeting(
   const context = p.getMeetingContext(meeting.id)
   prompts.begin(meeting.jobId, context)
   const frozen = prompts.snapshot()
+  // whole-doc trees freeze reference.text and record named identifiers; 47632f5-era trees
+  // froze ranked sections; trees before gate (c) froze `referenceSections`
+  const referenceSections: { text: string }[] =
+    frozen.reference?.sections ?? frozen.referenceSections ?? []
   const job = p.getJob(meeting.jobId)
   const evidenceOn = !(job && p.isUnsortedJob(job)) && !p.getMeeting(meeting.id)?.practice
+  const allLanes = retrievesAllLanes(p.past)
   const terms: string[] = p
     .listGlossary(meeting.jobId)
     .slice(0, 100)
@@ -250,7 +300,10 @@ async function replayMeeting(
   const names: ReadonlyMap<number, string> = p.speakerNameMap(meeting.id)
   const shown = new p.ShownLedger()
   const coverage = new p.CoverageLedger(prompts.coverageCatalog)
-  const produced = new Map<number, { userContent: string; answer: string }>()
+  const produced = new Map<
+    number,
+    { userContent: string; answer: string; sourcePull: A2Row['sourcePull'] }
+  >()
   const pendingShown: { at: number; text: string; purpose: string; manualKind: string | null }[] =
     []
   const firstRun = env.EVAL_REPLAY_RUN === '1'
@@ -260,6 +313,17 @@ async function replayMeeting(
     writeFileSync(join(promptDir, `system-m${meeting.id}.txt`), frozen.system)
   }
   const storedSystems = Object.values(meeting.storedSystem)
+  let windowNow: { text: string }[] = []
+  const retrieve = pastEvidence(p.past, {
+    db,
+    jobId: meeting.jobId,
+    meetingId: meeting.id,
+    reference: frozen.reference ?? null,
+    glossary: terms,
+    platform: [job?.name ?? '', job?.companyInfo ?? ''],
+    // as live-session.ts sends it (source-pull exchangeText): own text plus the last 3 finals
+    exchangeOf: (own) => [own, ...windowNow.slice(-3).map((l) => l.text)].join('\n'),
+  })
   let fed = 0
 
   const label = (s: { speaker: number; isUser: boolean }): string => p.speakerLabel(s, names)
@@ -288,15 +352,13 @@ async function replayMeeting(
         text: s.text,
       })
     }
-    const window = meeting.segments
-      .slice(Math.max(0, fed - WINDOW_LINES), fed)
-      .map((s) => ({
-        speaker: s.speaker,
-        isUser: s.isUser,
-        text: s.text,
-        tStartMs: s.tStartMs,
-        tEndMs: s.tEndMs,
-      }))
+    const window = meeting.segments.slice(Math.max(0, fed - WINDOW_LINES), fed).map((s) => ({
+      speaker: s.speaker,
+      isUser: s.isUser,
+      text: s.text,
+      tStartMs: s.tStartMs,
+      tEndMs: s.tEndMs,
+    }))
     const snap = {
       ...frozen,
       coverage: coverage.snapshot(),
@@ -315,10 +377,13 @@ async function replayMeeting(
       unavailable.push('exchange start line not found in the rebuilt window')
       return undefined
     }
+    windowNow = window
+    let retrieval: PastRetrieval | null = null
     const evidence = (text: string, automatic: boolean): string => {
       if (!evidenceOn) return ''
-      const q = p.liveQuery(text, automatic, terms)
-      return q ? p.renderLiveHits(p.liveHits(db, meeting.jobId, meeting.id, q)) : ''
+      const { rendered, record } = retrieve(text, automatic)
+      retrieval = record
+      return rendered
     }
     const turnOf = (a: { speaker: string; text: string }, startMs: number, i: number): object => ({
       id: req.id * 10 + i,
@@ -397,11 +462,13 @@ async function replayMeeting(
               open: false,
             }
           }
+          const input = { excerpt: req.coach.excerpt, reason: req.coach.reason, question }
           built = p.requests.coachRequest(
             snap,
             settings,
-            { excerpt: req.coach.excerpt, reason: req.coach.reason, question },
+            input,
             () => true,
+            allLanes ? evidence(p.requests.coachExchange(input), true) : undefined,
           )
           break
         }
@@ -438,11 +505,13 @@ async function replayMeeting(
           built = p.manualRequest(snap, settings, { meetingId: meeting.id, kind: 'audience' })
           break
         default:
-          built = p.manualRequest(snap, settings, {
-            meetingId: meeting.id,
-            kind: 'typed',
-            text: req.requestText ?? '',
-          })
+          built = p.manualRequest(
+            snap,
+            settings,
+            { meetingId: meeting.id, kind: 'typed', text: req.requestText ?? '' },
+            undefined,
+            allLanes ? evidence(req.requestText ?? '', false) : undefined,
+          )
       }
     } catch (e) {
       unavailable.push(`request not rebuilt: ${e instanceof Error ? e.message : String(e)}`)
@@ -473,8 +542,13 @@ async function replayMeeting(
         }
       if (answer === null && !error) error = 'no answer supplied'
     }
+    const pull: A2Row['sourcePull'] = !built
+      ? null
+      : (built.sourcePull ??
+        (req.kind === 'detail' ? produced.get(req.sourceSuggestionId ?? -1)?.sourcePull : null) ??
+        null)
     if (built && answer !== null) {
-      produced.set(req.id, { userContent: built.userContent, answer })
+      produced.set(req.id, { userContent: built.userContent, answer, sourcePull: pull })
       if (!answer.trimStart().startsWith(RUBRIC.suppressed.prefix))
         pendingShown.push({
           at: req.tMs + SHOWN_LAG_MS,
@@ -486,6 +560,12 @@ async function replayMeeting(
               : req.kind,
         })
     }
+    const pastRecord = retrieval as PastRetrieval | null
+    if (env.EVAL_PM_DIAG && pastRecord)
+      appendFileSync(
+        env.EVAL_PM_DIAG,
+        JSON.stringify({ id: req.id, m: meeting.id, kind: req.kind, ...pastRecord }) + '\n',
+      )
     rows.push({
       id: req.id,
       meetingId: meeting.id,
@@ -500,6 +580,16 @@ async function replayMeeting(
       promptMatchesStoredExceptEvidence:
         !!built && withoutEvidence(built.userContent) === withoutEvidence(req.storedPrompt),
       unavailable,
+      assistanceMode: frozen.assistanceMode ?? null,
+      sourcePull: pull,
+      pulledText: pull
+        ? typeof pull.reference[0] === 'string'
+          ? (frozen.reference?.text ?? '')
+          : pull.reference
+              .map((r: { index: number }) => referenceSections[r.index]?.text ?? '')
+              .join('\n\n')
+        : null,
+      pastHits: pastRecord?.hits ?? null,
       answer,
       error,
       score: answer !== null ? scoreAnswer(answer, req.rubricContext) : null,
@@ -514,6 +604,9 @@ async function replayMeeting(
     systemMatchesStored: storedSystems.includes(frozen.system),
     contextRevision: context.revision,
     evidenceOn,
+    assistanceMode: frozen.assistanceMode ?? null,
+    referenceIdentifiers:
+      frozen.reference?.identifiers.map((i: { term: string }) => i.term) ?? null,
   }
 }
 
@@ -590,8 +683,8 @@ function writeSummary(data: Dataset): void {
     '',
     '## Per row (first run per SHA)',
     '',
-    '| SHA | id | CT | kind | ablation | unprompted | terms | agree opener | answer (first 140 chars) |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| SHA | id | CT | kind | mode | ablation | unprompted | terms | agree opener | answer (first 140 chars) |',
+    '|---|---|---|---|---|---|---|---|---|---|',
   )
   for (const [sha, rs] of bySha) {
     const first = rs.sort((a, b) => a.run - b.run)[0]
@@ -599,10 +692,11 @@ function writeSummary(data: Dataset): void {
       const ct = new Date(Date.parse(row.clock) - 6 * 3600e3).toISOString().slice(11, 19)
       const cell = (s: string): string => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
       lines.push(
-        `| ${sha.slice(0, 12)} | ${row.meetingId}:${row.id} | ${ct} | ${row.kind} | ${row.ablation ? 'text-only' : ''} | ${row.score?.unprompted ? 'YES' : ''} | ${row.score?.terms.join(', ') ?? ''} | ${row.score?.opener ?? ''} | ${cell((row.answer ?? `[${row.error}]`).slice(0, 140))} |`,
+        `| ${sha.slice(0, 12)} | ${row.meetingId}:${row.id} | ${ct} | ${row.kind} | ${row.assistanceMode ?? 'n/a'} | ${row.ablation ? 'text-only' : ''} | ${row.score?.unprompted ? 'YES' : ''} | ${row.score?.terms.join(', ') ?? ''} | ${row.score?.opener ?? ''} | ${cell((row.answer ?? `[${row.error}]`).slice(0, 140))} |`,
       )
     }
   }
+  lines.push(...a2Report(runs))
   writeFileSync(join(out, 'summary.md'), lines.join('\n') + '\n')
   writeFileSync(
     join(out, 'manifest.json'),

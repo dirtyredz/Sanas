@@ -4,9 +4,11 @@ import type { CompletedTurn, IdentityRole, TurnFinal } from '../../../turns/type
 import type { SuggestionHandle, SuggestionRunner } from '../suggestion/suggestion-runner'
 import {
   assistReady,
+  coachExchange,
   coachRequest,
   type AssistSettings,
   type AssistSnapshot,
+  type EvidenceHandle,
 } from '../suggestion/suggestion-requests'
 
 // Next-point coaching while the user talks: feeds the user's speech to the coach policy
@@ -34,12 +36,16 @@ export interface CoachHost {
   unschedule(): void
   /** A next point ended: a candidate waiting for the lane may go next. */
   runEnded(): void
+  /** Past-meeting evidence for a next point's own text (10 ms), or null when none is searched. */
+  retrieve?(text: string): EvidenceHandle | null
 }
 
 export class CoachCoordinator {
   private readonly policy = new CoachPolicy()
   private boundary = 0
   private run: SuggestionHandle | null = null
+  /** The next point waiting on past-meeting evidence: one at a time, cancelled with the run. */
+  private pending: EvidenceHandle | null = null
 
   constructor(private readonly host: CoachHost) {}
 
@@ -94,8 +100,22 @@ export class CoachCoordinator {
 
   cancel(): void {
     const run = this.run
+    const pending = this.pending
     this.run = null
+    this.pending = null
     run?.cancel()
+    pending?.cancel()
+  }
+
+  /** The own text a next point started now would search past meetings with; null when
+   *  coaching is off or the user has said nothing yet. */
+  retrievalText(now: number): string | null {
+    const excerpt = this.policy.excerpt()
+    if (!excerpt || !this.host.settings().coachWhileTalking) return null
+    return coachExchange({
+      excerpt,
+      question: latestQuestion(this.host.lastQuestion(), [], now, COACH_QUESTION_MS),
+    })
   }
 
   evaluate(now: number): void {
@@ -105,9 +125,8 @@ export class CoachCoordinator {
       return
     }
     this.scheduleTimer(now)
-    if (this.run || this.host.candidatePending()) return
-    const runner = this.host.runner
-    if (!runner.canStart('hotkey') || !runner.canStart('ambient')) return
+    if (this.run || this.pending || this.host.candidatePending()) return
+    if (!this.laneFree()) return
     if (!assistReady(s)) return
     const reason = this.policy.decide(now, true)
     if (!reason) return
@@ -115,6 +134,48 @@ export class CoachCoordinator {
     if (!snap) return
     this.policy.attempted(now) // the cooldown runs from dispatch, failures included
     const epoch = this.host.epoch()
+    const input = {
+      excerpt: this.policy.excerpt(),
+      reason,
+      question: latestQuestion(this.host.lastQuestion(), [], now, COACH_QUESTION_MS),
+    }
+    const pending = this.host.retrieve?.(coachExchange(input)) ?? null
+    if (!pending) {
+      this.start(snap, s, input, epoch, '')
+      return
+    }
+    this.pending = pending
+    void pending.ready.then((evidence) =>
+      this.host.guard(() => {
+        if (this.pending !== pending) return
+        this.pending = null
+        const current = this.host.snapshot()
+        if (
+          epoch !== this.host.epoch() ||
+          !this.host.active() ||
+          !this.host.settings().coachWhileTalking ||
+          this.host.candidatePending() ||
+          !this.laneFree() ||
+          current?.contextRevision !== snap.contextRevision
+        )
+          return
+        this.start(snap, s, input, epoch, evidence)
+      }),
+    )
+  }
+
+  private laneFree(): boolean {
+    return this.host.runner.canStart('hotkey') && this.host.runner.canStart('ambient')
+  }
+
+  private start(
+    snap: AssistSnapshot,
+    s: AssistSettings,
+    input: Parameters<typeof coachRequest>[2],
+    epoch: number,
+    evidence: string,
+  ): void {
+    const runner = this.host.runner
     let handle: SuggestionHandle | null = null
     // the runner has already discarded the no-op; this is the "still current?" check
     const accept = (): boolean => {
@@ -123,18 +184,7 @@ export class CoachCoordinator {
       const current = this.host.snapshot()
       return !!current && current.contextRevision === snap.contextRevision
     }
-    handle = runner.start(
-      coachRequest(
-        snap,
-        s,
-        {
-          excerpt: this.policy.excerpt(),
-          reason,
-          question: latestQuestion(this.host.lastQuestion(), [], now, COACH_QUESTION_MS),
-        },
-        accept,
-      ),
-    )
+    handle = runner.start(coachRequest(snap, s, input, accept, evidence))
     if (!handle) return
     const mine = handle
     this.run = mine

@@ -14,7 +14,8 @@
 
 import { NO_SUGGESTION } from '@shared/live-controls/readable-suggestion'
 import { boundedExcerpt } from '../prompts/excerpt'
-import { ANCHOR_REMINDER, QUESTION_CHARS } from './anchor'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
+import { QUESTION_CHARS, anchorReminder } from './anchor'
 
 const EARLIER_QUESTION_CHARS = 600 // each carried-forward question
 
@@ -49,8 +50,34 @@ to raise; otherwise output exactly ${NO_SUGGESTION}.`
 const REFERENCE =
   'It was put to another participant. The owner has enabled answering every question; provide an answer for the owner’s reference.'
 
-export function automaticTurnBlock(turn: TriggeringTurn): string {
-  const who = turn.reference ? REFERENCE : OPEN_FLOOR
+/** Work meetings (DECISIONS 2026-12-01): Me is a participant, so a remark gets Me's view, not
+ *  a reply in agreement, and a turn put to a presenter stays theirs. Still verdict-neutral, so
+ *  speculation equality holds (the mode is frozen for the meeting). */
+const WORK_RESPONSE = `If it was put to Me, answer it or respond to the request; if it challenges something Me said,
+reply to the objection on its merits. If it is a remark or claim, offer Me's own view of it: agree
+only with a concrete reason, otherwise the tradeoff, risk or question it raises.`
+
+const WORK_OPEN_FLOOR = `If it was put to another participant (a presenter or a named colleague) rather than to Me or the
+room, output exactly ${NO_SUGGESTION}. If it was put to the group as an open floor (such as "any
+questions?"), only suggest something if there is a genuinely useful, non-repeated contribution or
+question for Me to raise; otherwise output exactly ${NO_SUGGESTION}.`
+
+const WORK_REFERENCE =
+  'It was put to another participant. The owner has enabled answering every question: give the owner reference help on it (the relevant facts, a check or a question to raise), never a reply in that participant’s voice and never a claim about their design.'
+
+export function automaticTurnBlock(
+  turn: TriggeringTurn,
+  mode: AssistanceMode = 'interview',
+): string {
+  const work = mode === 'work'
+  const who = turn.reference
+    ? work
+      ? WORK_REFERENCE
+      : REFERENCE
+    : work
+      ? WORK_OPEN_FLOOR
+      : OPEN_FLOOR
+  const response = work ? WORK_RESPONSE : RESPONSE
   if (turn.earlier?.length) {
     const lines = [
       ...turn.earlier.map((e) => ({ ...e, text: boundedExcerpt(e.text, EARLIER_QUESTION_CHARS) })),
@@ -60,9 +87,9 @@ export function automaticTurnBlock(turn: TriggeringTurn): string {
 ${lines.join('\n')}
 These were asked back to back and none has been answered yet. Address EACH one, briefly and in
 order, in ONE suggestion the user can scan mid-conversation: one short labelled line or point
-per question, no preamble. ${RESPONSE} ${who}`
+per question, no preamble. ${response} ${who}`
   }
   return `Respond to this completed turn:
 ${turn.speaker}: ${boundedExcerpt(turn.text, QUESTION_CHARS)}
-Answer THAT turn, about the topic being discussed now. ${RESPONSE} ${ANCHOR_REMINDER} ${who}`
+Answer THAT turn, about the topic being discussed now. ${response} ${anchorReminder(mode)} ${who}`
 }

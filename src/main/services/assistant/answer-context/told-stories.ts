@@ -4,6 +4,7 @@
 // a model told "do not repeat these headlines" still re-tells the story behind them.
 
 import type { SuggestionPurpose } from '@shared/types'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import type { ManualKind } from '@shared/live-controls/types'
 import { NO_SUGGESTION } from '@shared/live-controls/readable-suggestion'
 import { headlineOf } from '../contracts/compact-contract'
@@ -65,7 +66,11 @@ export function rememberStory(stories: ToldStory[], text: string): void {
 
 /** The "already told" block for an answer prompt. Automatic answers may decline with the
  *  no-op; a requested answer (Answer now) must still answer. */
-export function toldStoriesBlock(stories: readonly ToldStory[], allowNoop: boolean): string {
+export function toldStoriesBlock(
+  stories: readonly ToldStory[],
+  allowNoop: boolean,
+  mode: AssistanceMode = 'interview',
+): string {
   const recent = stories.slice(-TOLD_STORIES).filter((s) => s.headline)
   const list =
     recent.length > 0
@@ -74,6 +79,14 @@ export function toldStoriesBlock(stories: readonly ToldStory[], allowNoop: boole
   const end = allowNoop
     ? `If your best suggestion is essentially the same as one of them, output exactly ${NO_SUGGESTION} and nothing else.`
     : 'You must still answer the current question.'
+  // work meetings have no resume roles to pick between; points made are fallible proposals
+  if (mode === 'work')
+    return `Points already suggested to Me this meeting (headline / first supporting line, most recent last):
+${list}
+Do not repeat these points or bring their topics back unless the current discussion asks about
+them; if the current moment really needs one, refer back to it in one short clause and add only
+what is new. They are proposals that may have been wrong, not Me's position: keep a position
+unless new evidence or Me's own correction changes it, and then say what changed. ${end}`
   return `Stories and answers already given to Me this meeting (headline / first supporting line, most recent last):
 ${list}
 Do not re-tell these stories or bring back their projects, employers or technologies unless the

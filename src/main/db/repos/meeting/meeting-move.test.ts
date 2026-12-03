@@ -32,6 +32,7 @@ it('drops the resume and profile snapshots when the job changes, keeping the res
     resume: null,
     interviewProfile: '',
     hasBiography: false,
+    mode: 'interview', // intent stays frozen; the move clears only the snapshots
   })
   expect(getMeeting(id)).toMatchObject({
     jobId: to,

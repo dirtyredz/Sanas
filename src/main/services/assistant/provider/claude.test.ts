@@ -4,6 +4,7 @@ const sdk = vi.hoisted(() => ({
   calls: [] as { body: Record<string, unknown>; options: Record<string, unknown> }[],
   clients: [] as Record<string, unknown>[],
   failWith: null as Error | null,
+  stops: [] as string[],
 }))
 
 vi.mock('@anthropic-ai/sdk', () => ({
@@ -23,6 +24,8 @@ vi.mock('@anthropic-ai/sdk', () => ({
           },
           finalMessage: async () => {
             if (sdk.failWith) throw sdk.failWith
+            const stop = sdk.stops.shift()
+            if (stop === 'max_tokens') return { stop_reason: stop, content: [] }
             return {
               stop_reason: 'end_turn',
               content: [{ type: 'text', text: 'question' }],
@@ -55,6 +58,27 @@ describe('Claude provider request options', () => {
     sdk.calls = []
     sdk.clients = []
     sdk.failWith = null
+    sdk.stops = []
+  })
+
+  it('retries once with reserved headroom when the budget is spent before any text', async () => {
+    sdk.stops = ['max_tokens']
+    await expect(
+      claudeProvider.complete({
+        ...base,
+        model: 'claude-opus-5-5',
+        maxTokens: 1200,
+        effort: 'medium',
+      }),
+    ).resolves.toBe('question')
+    expect(sdk.calls).toHaveLength(2)
+    expect(sdk.calls[1].body).toMatchObject({ max_tokens: 3600, output_config: { effort: 'low' } })
+  })
+
+  it('still throws when the retry is also exhausted', async () => {
+    sdk.stops = ['max_tokens', 'max_tokens']
+    await expect(claudeProvider.complete(base)).rejects.toThrow('Answer budget used up')
+    expect(sdk.calls).toHaveLength(2)
   })
 
   it('forwards a per-request retry limit and deadline', async () => {

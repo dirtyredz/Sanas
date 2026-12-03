@@ -1,6 +1,7 @@
 import type { CoverageSnapshot } from '../../../assistant/coach/coverage/ledger'
 import { meetingContextBlock } from '../../../assistant/live-controls/prompts'
 import type { Settings } from '@shared/types'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import { speakerLabel, type SpeakerNames } from '../../../turns/transcript-format'
 import type { CompletedTurn } from '../../../turns/types'
 import {
@@ -19,6 +20,8 @@ import {
 } from '../../../assistant/coach/coach-prompts'
 import { suggestionTimeoutMs, type SuggestionTrigger } from './suggestion-in-flight'
 import type { SuggestionRequest } from './suggestion-runner'
+import type { ReferenceIndex } from '../../../assistant/relevance/reference-gate'
+import { pullSources } from './source-pull'
 
 // Turns "what the meeting looks like right now" plus the saved settings into a complete,
 // self-contained SuggestionRequest. Pure; the snapshot is taken synchronously by the
@@ -37,8 +40,13 @@ export interface AssistSnapshot {
   meetingId: number
   /** The meeting clock (audio received), which stored suggestion times use. */
   atMs: number
+  /** The meeting's frozen assistance mode; omitted means interview (pre-mode behaviour). */
+  assistanceMode?: AssistanceMode
   /** The meeting's cached system prompt: persona + job context pack + glossary. */
   system: string
+  /** The job reference document prepared at Start; a request attaches the whole document only when its
+   *  own exchange names one of the document's identifiers (source-pull.ts). */
+  reference?: ReferenceIndex
   window: TranscriptLine[]
   names?: SpeakerNames
   /** Headlines of suggestions already shown this meeting, oldest first (next points). */
@@ -119,6 +127,11 @@ export function answerRequest(
   focus?: AnswerFocus,
   evidence = '',
 ): SuggestionRequest {
+  const exchange =
+    focus?.kind === 'turn'
+      ? [...(focus.turn.earlier ?? []), focus.turn].map((t) => t.text).join('\n')
+      : (focus?.question.text ?? '')
+  const sources = pullSources(snap, exchange, evidence)
   return {
     ...answerBase(snap, s, trigger),
     userContent:
@@ -126,9 +139,11 @@ export function answerRequest(
         names: snap.names,
         focus,
         told: snap.told,
+        mode: snap.assistanceMode,
       }) +
       meetingContext(snap) +
-      evidence,
+      sources.context,
+    sourcePull: sources.sourcePull,
   }
 }
 
@@ -210,7 +225,13 @@ export function answerNowRequest(
 const NOT_PROMPT = new Set<keyof SuggestionRequest>(['atMs', 'accept'])
 
 export type PromptMismatchCategory =
-  'image' | 'carried-turns' | 'user-content' | 'grounding-context' | 'model-profile' | 'other'
+  | 'image'
+  | 'carried-turns'
+  | 'user-content'
+  | 'grounding-context'
+  | 'model-profile'
+  | 'source-pull'
+  | 'other'
 
 /** What differs between `a` and `b` as prompts; empty means they would send the same prompt
  *  with the same provenance, so a speculation started for `a` may be published as the answer
@@ -229,8 +250,11 @@ export function promptMismatchCategories(
   if (turnsA.length !== turnsB.length || !turnsA.every((t, i) => t === turnsB[i]))
     changed.add('carried-turns')
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof SuggestionRequest)[])
+  // a fresh record object per build: equal when it lists the same inclusions
+  if (JSON.stringify(a.sourcePull) !== JSON.stringify(b.sourcePull)) changed.add('source-pull')
   for (const k of keys) {
-    if (k === 'diagnosticTurns' || k === 'image' || NOT_PROMPT.has(k)) continue
+    if (k === 'diagnosticTurns' || k === 'image' || k === 'sourcePull' || NOT_PROMPT.has(k))
+      continue
     if (a[k] !== b[k])
       changed.add(
         k === 'userContent'
@@ -245,6 +269,14 @@ export function promptMismatchCategories(
   return [...changed].sort()
 }
 
+/** A next point's own exchange text: its excerpt and the question it anchors on. */
+export function coachExchange(input: {
+  excerpt: string
+  question?: { text: string } | null
+}): string {
+  return [input.excerpt, input.question?.text ?? ''].join('\n')
+}
+
 /** A next point while the user talks: ambient lane, nudge model, its own short profile,
  *  buffered so nothing is shown unless the complete result is accepted. */
 export function coachRequest(
@@ -254,7 +286,9 @@ export function coachRequest(
     question?: QuestionTurn | null
   },
   accept: (text: string) => boolean,
+  evidence = '',
 ): SuggestionRequest {
+  const sources = pullSources(snap, coachExchange(input), evidence)
   return {
     meetingId: snap.meetingId,
     trigger: 'ambient',
@@ -274,7 +308,10 @@ export function coachRequest(
         names: snap.names,
         recent: snap.recent,
         question: input.question ? promptQuestion(snap, input.question) : undefined,
-      }),
+        mode: snap.assistanceMode,
+      }) +
+      sources.context,
+    sourcePull: sources.sourcePull,
     maxTokens: COACH_PROFILE.maxTokens,
     effort: COACH_PROFILE.effort,
     timeoutMs: suggestionTimeoutMs('ambient', false, 'next-point'),

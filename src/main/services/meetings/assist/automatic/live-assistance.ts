@@ -187,6 +187,10 @@ export class LiveAssistance {
       schedule: (ms, fn) => this.setTimer('coach', ms, fn),
       unschedule: () => this.clearTimer('coach'),
       runEnded: () => this.tryGenerate(),
+      retrieve: (text) => {
+        const snap = deps.snapshot()
+        return snap ? (deps.retrieve?.(snap.meetingId, text, true) ?? null) : null
+      },
     })
     this.answerNowRequests = new AnswerNow({
       coverage: this.coverage,
@@ -300,6 +304,18 @@ export class LiveAssistance {
       this.assembler.boundary(channel, atMs, source, now)
       this.scheduleTurnTimer(now)
     })
+  }
+
+  /** The own texts the next requests would search past meetings with: each open turn (a
+   *  candidate or Answer now's question), the last question, and a next point's. */
+  retrievalTexts(): string[] {
+    if (!this.active || this.identityNeedsConfirmation) return []
+    const texts = [
+      ...this.assembler.openTurns().map((t) => t.text),
+      this.lastQuestion?.text,
+      this.coach.retrievalText(this.deps.now()),
+    ]
+    return [...new Set(texts.filter((t): t is string => !!t))]
   }
 
   // ── requested answers ──────────────────────────────────────────────────────────────

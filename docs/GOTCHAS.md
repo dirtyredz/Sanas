@@ -164,6 +164,13 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 
 ## Meetings
 
+- **Assistance mode is fixed at Start.** `meetings.assistance_mode` is written once by `createMeeting`;
+  moving a meeting to another job later does not change it. The prompt/context builders take the mode as an
+  optional parameter and omitting it means `interview` (the legacy behaviour), so any new caller must pass
+  the meeting's mode (read via `getMeetingGrounding`). The v17 backfill marks an old meeting interview only if
+  it kept practice, a resume snapshot or a profile snapshot; an old meeting with an explicit Interview choice
+  and no resume is backfilled as work because that choice was never stored.
+
 - **Startup closes meetings stranded by an earlier process.** Before IPC can start a new
   meeting, main gives every non-live row with no `ended_at` an end based on its last persisted
   segment (`started_at + max(t_end_ms)`), or its start when no segment made it to disk. This
@@ -280,6 +287,58 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - **Channel is not speaker.** In stereo, ch0 = user, ch1 = others, anything else = unknown. In
   mono the user must pin their voice or coaching never starts. Unknown identity never coaches,
   and `pinSpeaker` throws for stereo meetings.
+- **The job reference doc is not in the system prompt (A2, 2026-12-01).** Its identifiers are
+  derived at Start (`assistant/relevance/reference-gate.ts`); a request whose own exchange names
+  one gets the WHOLE document in its user turn, any other request gets none of it (no section
+  ranking: a ranked subset dropped mapped facts, e.g. 71:853's drift-7200). Consequences: the
+  post-meeting summary no longer sees the doc at all; a request's `sourcePull` record is a fresh
+  object per build, so speculative equality compares it by JSON (`promptMismatchCategories`
+  reports `source-pull`), never by identity; More detail replays its source prompt and has no
+  `sourcePull` of its own.
+- **The reference doc opens only on its own identifiers (A2 gate (c), 2026-12-01).** Shared
+  vocabulary never opens it: the exchange must name an identifier derived from the doc at Start
+  (`relevance/doc-identifiers.ts`), minus the committed stoplists in `identifier-terms.ts`
+  (generic tech words, the job's platform names ATLAS/WPC/Work Package Creator/work standards,
+  and the job's own name and company line). Traps: a new doc can derive a generic word as an
+  identifier (the proper-noun rule picked up "Center", "Story", "Basic"); add it to
+  `GENERIC_TERMS`, and re-freeze `scripts/eval/relevance/a2-identifiers.json` (the A2 report
+  flags drift). Derived camelCase is strict: "filePath" never matches "file path", only curated
+  terms join on a space. Identifiers match whole tokens only: meeting 72's STT token "NxApigee"
+  does not name Apigee, which keeps that meeting closed; a transcription that splits it would
+  open the doc. Negation masks 3 words ("not about writeback" names nothing).
+- **Past-meeting evidence opens on a shared identifier, never on shared vocabulary.** A past
+  passage reaches a prompt only when the request's exchange (its own text plus the last 3 finals,
+  `exchangeText` in `source-pull.ts`) names an identifier (AS9, 7200, Basic Auth) AND the passage
+  names the same one (`past-meeting-gate.ts`). The old lexical score (`GATE_THRESHOLD`) is gone:
+  platform words every meeting says opened it. The worker's FTS query is capped, so the gate reads
+  `RetrievalQuery.identifiers`, not the query; do not gate on the query again. Traps: (1) a bare
+  capitalised glossary word is an identifier only when the reference doc writes it (or it is
+  shaped: a digit, separator or internal capital), because a speaker's name ("Sam, can you share
+  your screen?") would otherwise open the gate; a job with no reference doc therefore loses bare
+  capitalised glossary product names as identifiers (shaped terms and phrases still count). (2)
+  Subject words rank passages but never open the gate; they are weighed by rarity in the job's own
+  past transcripts (`history/live/subject.ts`), so a word every meeting says carries no weight.
+  (3) Typed requests and Next point wait for the retrieval (25 ms / 10 ms freeze, then continue
+  without evidence); the typed lane holds the hotkey lane busy meanwhile (`canRequest`), and a new
+  Start, a relabel, a context change or a preemption cancels the wait. (4) Meeting 72 (the
+  off-topic control) must stay at 0 past-meeting pulls: re-run the sweep after touching the gate.
+  (5) An identifier named only in the trailing finals (not in the request's own text) counts
+  only when that final says it within 10 words of one of the request's own subject words
+  (`policy.ts` `sameSubject`); a passing mention otherwise drags in unrelated history (72:878).
+- **Past-meeting retrieval budget traps.** (1) Never compile a RegExp per request in the live path:
+  a fresh Unicode pattern costs ~1 ms, and a RegExp structured-cloned to the worker arrives
+  uncompiled every time; match subject words by tokens (`subject-match.ts`) and use the
+  worker's pattern cache. (2) Statements go through `prepared()` in `db/repos/history/live.ts`;
+  segment counts through `history-stats.ts` (cached until `historyVersion` changes, so an edit
+  to an ended meeting's text keeps old weights until then). (3) Worker work done in one message
+  blocks every query behind it and the 250 ms stall timer recycles the worker: long warm-up work
+  goes in small `setImmediate` steps (`worker.ts`). (4) Timing on Valhalla is noisy; compare
+  runs only on an idle machine and report the spread. (5) A thread that wakes after ~50 ms idle
+  runs 3-4x slower at normal priority (hybrid CPU, slow core): a windowless driver measures
+  that, not the query. The app raises itself only while `live` (`platform/live-priority.ts`);
+  set the same priority in a timing driver (`os.setPriority`) or say which you measured.
+  (6) The evidence cache (`live-evidence.ts`) keys on the full query: change what
+  `liveRetrieval` returns and the signature follows; never key on the text alone.
 
 - **Vitest in CI has no Electron binary** (`npm ci --ignore-scripts`): main-process tests must mock any module that imports `electron` (directly or transitively), or they fail on Linux while passing on Windows. Check with `node_modules/electron/path.txt` temporarily renamed.
 

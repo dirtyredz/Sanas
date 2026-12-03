@@ -1,4 +1,5 @@
 import type { MeetingResume } from '@shared/meeting/meeting-resume'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import { getDb } from '../../index'
 
 /** What the meetings service hands the repo: the renderer's choices (minus `interview`,
@@ -10,6 +11,9 @@ export interface MeetingCreateInput {
   meetingContext?: string
   resume?: MeetingResume | null
   interviewProfile?: string
+  /** Resolved at Start (`resolveAssistanceMode`). Omitted: inferred from the snapshots like the
+   *  v17 backfill (Mock, a resume or a profile means interview). */
+  assistanceMode?: AssistanceMode
 }
 
 /** The only meeting-creation path: the row, the version-0 bookkeeping row and the revision-0
@@ -26,7 +30,7 @@ export function createMeeting(
   return db.transaction(() => {
     const res = db
       .prepare(
-        `INSERT INTO meetings (job_id, title, practice, resume_name, resume_text, interview_profile) VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO meetings (job_id, title, practice, resume_name, resume_text, interview_profile, assistance_mode) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         jobId,
@@ -35,6 +39,8 @@ export function createMeeting(
         resume?.name ?? '',
         resume?.text ?? '',
         input.interviewProfile ?? '',
+        input.assistanceMode ??
+          (practice || resume?.text || input.interviewProfile ? 'interview' : 'work'),
       )
     const id = Number(res.lastInsertRowid)
     db.prepare('INSERT INTO meeting_deck_versions VALUES (?, 0)').run(id)

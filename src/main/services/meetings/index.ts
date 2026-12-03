@@ -38,6 +38,7 @@ import { createMeeting } from '../../db/repos/meeting/meeting-create'
 import { ensureDefaultJob } from '../../db/repos/job/jobs'
 import { createLiveControls } from './live-controls'
 import { createCaptureFeature } from './assist/manual/capture-feature'
+import { setLivePriority } from '../platform/live-priority'
 
 // Orchestrates one live meeting at a time: STT session, persistence, event fan-out, and
 // lifecycle. Live assistance — the prompt window, shown headlines, system prompt and the
@@ -156,6 +157,7 @@ function setState(state: MeetingState): MeetingState {
   if (state.meetingId !== null && practiceWithoutBiography(state.meetingId))
     state = { ...state, noResume: true }
   observeMeeting({ kind: 'state', value: state })
+  setLivePriority(state.status === 'live') // the evidence worker's 10 ms budget (live-priority.ts)
   lastError = state.error
   broadcast(IPC.MeetingState, state)
   return state
@@ -347,7 +349,7 @@ export function startMeeting(
 
     // no await between resolving the job's saved resume and creating the meeting: the
     // snapshot is exactly what was saved when Start ran
-    const { resume, interviewProfile } = resolveStartGrounding(
+    const { resume, interviewProfile, assistanceMode } = resolveStartGrounding(
       jobId,
       request,
       settings.interviewProfile,
@@ -361,6 +363,7 @@ export function startMeeting(
         meetingContext: request.meetingContext,
         resume,
         interviewProfile,
+        assistanceMode,
       },
     )
     capture.meetingChanged() // drafts and feedback belong to one meeting

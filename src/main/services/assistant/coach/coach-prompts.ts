@@ -1,7 +1,8 @@
 import { renderCoverage, type CoverageSnapshot } from './coverage/ledger'
 import type { FormattableLine, SpeakerNames } from '../../turns/transcript-format'
 import { NO_SUGGESTION } from '@shared/live-controls/readable-suggestion'
-import { COMPACT_CONTRACT, recentSuggestionsBlock } from '../contracts/compact-contract'
+import { compactContract, recentSuggestionsBlock } from '../contracts/compact-contract'
+import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 import { renderBackground, splitAtExchange } from '../answer-context/conversation-window'
 import { boundedExcerpt } from '../prompts/excerpt'
 import type { LatestQuestion } from '../answer-context/anchor'
@@ -39,6 +40,8 @@ export interface CoachPromptInput {
   recent: readonly string[]
   /** The question Me is answering, when one was asked recently. */
   question?: Pick<LatestQuestion, 'speaker' | 'text' | 'startMs'>
+  /** The meeting's frozen mode (overlay contract only); omitted means interview. */
+  mode?: AssistanceMode
 }
 
 export function buildCoachUserContent(input: CoachPromptInput): string {
@@ -65,5 +68,5 @@ ${renderCoverage(input.coverage, `${input.question?.text ?? ''} ${input.excerpt}
 ---
 ${COACH_INSTRUCTION}
 
-${COMPACT_CONTRACT}`
+${compactContract(input.mode ?? 'interview')}`
 }
