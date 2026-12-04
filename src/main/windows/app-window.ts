@@ -1,5 +1,5 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions, type WebPreferences } from 'electron'
-import { outPath } from '../paths/out-path'
+import { assetPath, outPath } from '../paths/out-path'
 
 /** Per-window webPreferences that may be added on top of the shared security baseline. */
 export type AppWindowExtraPreferences = Pick<
@@ -29,6 +29,7 @@ export function appWebPreferences(extra: AppWindowExtraPreferences = {}): WebPre
 
 export function createAppWindow(opts: AppWindowOptions): BrowserWindow {
   return new BrowserWindow({
+    icon: assetPath('app-icon.png'),
     ...opts.window,
     webPreferences: appWebPreferences(opts.extraPreferences),
   })

@@ -810,3 +810,7 @@ Rollup splits shared main code into `out/main/chunks/`, so `join(__dirname, '../
 ## Answer now must never silently no-op
 
 A press re-shows the question's existing card only while it streams or within 10 s of finishing (`ANSWER_NOW_REUSE_MS`); a later press starts a fresh answer on the current window, because re-selecting a card Me is already reading looked like a dead button (meeting 71, 2026-12-01). Every press logs one `[sanas] answer-now {"outcome":...}` line and returns the outcome to the overlay, which shows "Still answering, try again when it finishes" for `busy` (Detail and typed Ask share the `hotkey` lane). A new early return in `AnswerNow.run()` needs an outcome, not a bare `return`.
+
+## App icons are generated
+
+`build/icon.*` and `assets/app-icon.png` come from `scripts/icons/make-icons.mjs`; edit the script, not the binaries. `build/` is electron-builder's buildResources (kept out of the asar), so the runtime window icon lives in `assets/`.
