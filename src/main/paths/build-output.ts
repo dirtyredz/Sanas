@@ -6,3 +6,8 @@ import { join } from 'node:path'
 export function buildOutputPath(root: string, ...segments: string[]): string {
   return join(root, 'out', ...segments)
 }
+
+/** Packaged assets that ship inside the app root (`assets/`, listed in electron-builder `files`). */
+export function appAssetPath(root: string, ...segments: string[]): string {
+  return join(root, 'assets', ...segments)
+}
