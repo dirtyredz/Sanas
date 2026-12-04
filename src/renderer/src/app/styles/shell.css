@@ -44,15 +44,18 @@
   flex-shrink: 0;
 }
 
-.brand-mark rect {
-  fill: var(--accent-soft);
-  stroke: rgba(90, 167, 160, 0.45);
+.brand-mark-tile {
+  fill: var(--accent);
 }
 
-.brand-mark path {
+.brand-mark-bubble {
+  fill: #0e1113;
+}
+
+.brand-mark-bars {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: 56;
   stroke-linecap: round;
 }
 
