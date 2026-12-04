@@ -3,12 +3,16 @@ import { IconOverlay } from '../../lib/icons'
 import { describeMeetingStatus } from '../../lib/meeting/meeting-status'
 import { NAV, type Page } from './pages'
 
-/** Three teal bars: a quiet voice level, the app's mark. */
+/** The quiet bubble: the app's mark, same geometry as build/icon.svg. */
 function BrandMark(): React.JSX.Element {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="0.5" y="0.5" width="23" height="23" rx="6.5" />
-      <path d="M8 9.5v5M12 7v10M16 10.5v3" />
+    <svg className="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true">
+      <rect className="brand-mark-tile" width="1024" height="1024" rx="230" />
+      <path
+        className="brand-mark-bubble"
+        d="M250 250H774A60 60 0 0 1 834 310V610A60 60 0 0 1 774 670H500L330 820V670H250A60 60 0 0 1 190 610V310A60 60 0 0 1 250 250Z"
+      />
+      <path className="brand-mark-bars" d="M350 400V520M450 370V550M550 420V500M650 450V470" />
     </svg>
   )
 }
