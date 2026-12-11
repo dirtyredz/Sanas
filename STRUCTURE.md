@@ -215,6 +215,7 @@ sanas/
 │   │   ├── publish/                        # version, assets, GitHub client, publish, package-check, start.ps1 + tests
 │   │   ├── install/                        # install-latest/-version .ps1, validate-download.mjs
 │   │   └── smoke/                          # packaged smoke.ps1
+│   ├── ci/                                 # run-store.mjs (ANU per-run file hand-off between jobs) + test
 │   ├── git-hooks/                          # prepare-time hook installer + pre-commit.sh
 │   ├── eval/                               # paid prompt evals (owner-run .ps1 + vitest-run .eval.ts)
 │   ├── rehearsal/                          # runner, credentials and fixture rendering
@@ -222,10 +223,11 @@ sanas/
 │   │   ├── trials/                         # matched-profile compare and copied-log latency summary
 │   │   └── fixtures/                       # standup.png only
 │   └── owner/                              # redacted owner operation dispatch/logging
+│       └── anu-runner/                     # ANU self-hosted runner installer (setup-runner.ps1 + modules, toolchain.json, hooks/, own owner-run.ps1 copy, README)
 ├── .github/
 │   ├── workflows/                          # CI and manual release workflows
 │   └── actions/                            # (container)
-│       └── node-setup/                     # shared local action (Node/download-cache setup)
+│       └── node-setup/                     # shared local action (asserts the runner's pinned Node 22)
 ├── docs/                                   # living docs and Docket items
 ├── vite.alias.ts                           # the one @shared alias map for electron-vite, vite and vitest configs (root: bundler configs load it)
 ├── vite.renderer.config.ts                 # browser-only renderer preview
