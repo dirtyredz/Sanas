@@ -2,8 +2,8 @@
 id: dk-fd1e51a5
 type: task
 created: 2026-12-04
-status: todo
-since: 2026-12-04
+status: done
+since: 2026-12-10
 area: release
 priority: P1
 rank: zzzn
