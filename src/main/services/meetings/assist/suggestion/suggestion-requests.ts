@@ -47,6 +47,9 @@ export interface AssistSnapshot {
   /** The job reference document prepared at Start; a request attaches the whole document only when its
    *  own exchange names one of the document's identifiers (source-pull.ts). */
   reference?: ReferenceIndex
+  /** A work meeting's Project scope and Glossary, frozen at Start and kept out of `system`; gated
+   *  per request like the reference document (source-pull.ts). */
+  background?: ReferenceIndex
   window: TranscriptLine[]
   names?: SpeakerNames
   /** Headlines of suggestions already shown this meeting, oldest first (next points). */

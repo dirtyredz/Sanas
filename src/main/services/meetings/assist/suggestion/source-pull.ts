@@ -1,11 +1,12 @@
 import { jobReferenceBlock } from '../../../assistant/prompts/reference-doc'
 import { referenceGate } from '../../../assistant/relevance/reference-gate'
-import type { TranscriptLine } from '../../../assistant/prompts/prompts'
+import { jobBackgroundBlock, type TranscriptLine } from '../../../assistant/prompts/prompts'
 import type { AssistSnapshot } from './suggestion-requests'
 
 // Background sources for one request (docs/plans/relevance-ask-chat-screenshots.md, A2): the
-// whole reference document, only when the current exchange names one of its identifiers
-// (reference-gate.ts), plus the past-meeting evidence the retrieval worker already gated on the
+// whole reference document, and a work meeting's whole Project scope + Glossary block
+// (docs/plans/as9-unprompted.md), each only when the current exchange names one of its
+// identifiers (reference-gate.ts), plus the past-meeting evidence the retrieval worker already gated on the
 // same exchange, and a record of exactly what was included, so validation reads the inclusion
 // itself rather than guessing it from the answer's wording.
 
@@ -31,15 +32,18 @@ const EVIDENCE_LABEL = /^\[(?:transcript|generated summary): .*\]$/gm
  *  and the questions it carries, the question, or the typed request), appended to its user
  *  content, and the record of what it holds. */
 export function pullSources(
-  snap: Pick<AssistSnapshot, 'reference' | 'window'>,
+  snap: Pick<AssistSnapshot, 'reference' | 'background' | 'window'>,
   exchange: string,
   evidence = '',
 ): { context: string; sourcePull: SourcePull } {
-  const named = snap.reference
-    ? referenceGate(snap.reference, exchangeText(exchange, snap.window))
-    : []
+  const text = exchangeText(exchange, snap.window)
+  const named = snap.reference ? referenceGate(snap.reference, text) : []
+  const background =
+    snap.background && referenceGate(snap.background, text).length
+      ? jobBackgroundBlock(snap.background.text)
+      : ''
   return {
-    context: (named.length ? jobReferenceBlock(snap.reference!.text) : '') + evidence,
+    context: background + (named.length ? jobReferenceBlock(snap.reference!.text) : '') + evidence,
     sourcePull: { reference: named, pastMeetings: evidence.match(EVIDENCE_LABEL) ?? [] },
   }
 }

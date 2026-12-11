@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { indexReferenceDoc } from '../../../assistant/relevance/reference-gate'
+import { indexJobBackground, indexReferenceDoc } from '../../../assistant/relevance/reference-gate'
 import { renderLiveHits } from '../../../history/live/excerpts'
 import type { CompletedTurn } from '../../../turns/types'
 import type { SuggestionGroundingRow } from '../../../../db/repos/suggestion/suggestion-grounding'
@@ -206,5 +206,76 @@ describe('source pull in speculative equality', () => {
     snap.reference = indexReferenceDoc('')
     expect(JSON.stringify(req.sourcePull)).toBe(before)
     expect(promptMismatchCategories(req, build(snap))).toContain('source-pull')
+  })
+})
+
+describe('work-mode job background per lane', () => {
+  const BACKGROUND = '## Project scope\nAS9 writeback + Work Standards integration.'
+  const AS9 = 'Where does the AS9 writeback land?'
+  const snap = (lastLine: string): AssistSnapshot => ({
+    ...snapshot(lastLine),
+    reference: indexReferenceDoc(''),
+    background: indexJobBackground(BACKGROUND, [], indexReferenceDoc(DOC)),
+  })
+  const image = { mediaType: 'image/png' as const, base64: 'x' }
+  const lanes = (s: AssistSnapshot, text: string) => ({
+    automatic: automaticAnswerRequest(s, settings, turn(text), [turn(text)]),
+    answerNow: answerNowRequest(s, settings, question(text)),
+    nextPoint: coachRequest(s, settings, { excerpt: text, reason: 'pause' }, () => true),
+    typed: manualRequest(s, settings, { meetingId: 1, kind: 'typed', text }),
+    capture: manualRequest(s, settings, { meetingId: 1, kind: 'capture', text, image }),
+    audience: manualRequest(s, settings, { meetingId: 1, kind: 'audience' }),
+  })
+
+  it.each([
+    ['a background identifier', AS9],
+    ['a reference identifier', AUTH],
+  ])('attaches the whole block in every lane when the exchange names %s', (_, text) => {
+    // audience reads only the last finals, so the line carries the exchange for it
+    for (const req of Object.values(lanes(snap(text), text))) {
+      expect(req.userContent).toContain('# Job background')
+      expect(req.userContent).toContain(BACKGROUND)
+      expect(req.system).toBe('job notes glossary')
+    }
+  })
+  it('attaches nothing in any lane when the exchange names none', () => {
+    for (const req of Object.values(lanes(snap(OFF_TOPIC), OFF_TOPIC)))
+      expect(req.userContent).not.toContain('Job background')
+  })
+  it('makes otherwise equal speculative builds differ when admission differs', () => {
+    const a = automaticAnswerRequest(snap(AS9), settings, turn(AS9), [turn(AS9)])
+    const b = automaticAnswerRequest({ ...snap(AS9), background: undefined }, settings, turn(AS9), [
+      turn(AS9),
+    ])
+    expect(promptMismatchCategories(a, b)).toContain('user-content')
+  })
+  it('More detail replays the background its source admitted, whatever the context is now', () => {
+    const typed = manualRequest(snap(AS9), settings, { meetingId: 1, kind: 'typed', text: AS9 })
+    const source: SuggestionGroundingRow = {
+      id: 9,
+      meetingId: 1,
+      tMs: 0,
+      trigger: 'hotkey',
+      purpose: 'answer',
+      manualKind: 'typed',
+      text: 'old answer',
+      system: typed.system,
+      cacheableContext: '',
+      promptWindow: typed.userContent,
+      groundingContextId: 7,
+      contextRevision: 2,
+    }
+    const now = {
+      ...snap(OFF_TOPIC),
+      background: indexJobBackground('', [], indexReferenceDoc('')),
+    }
+    const detail = manualRequest(
+      now,
+      settings,
+      { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 },
+      source,
+    )
+    expect(detail.userContent).toContain(BACKGROUND)
+    expect(detail.system).toBe(typed.system)
   })
 })

@@ -7,6 +7,9 @@ const data = vi.hoisted(() => ({
   notes: '',
   memory: 'Approved historical fact',
   ref: '',
+  scope: '',
+  glossary: [] as { term: string; note: string }[],
+  mode: undefined as 'work' | 'interview' | undefined,
 }))
 vi.mock('../../../db/repos/job/job-reference-doc', () => ({
   getJobReferenceDoc: () => (data.ref ? { name: 'r.md', text: data.ref, importedAt: '' } : null),
@@ -15,18 +18,23 @@ vi.mock('../../../db/repos/job/jobs', () => ({
   getJob: () => ({
     name: 'Interview',
     companyInfo: '',
-    projectScope: '',
+    projectScope: data.scope,
     notes: data.notes,
     talkingPoints: 'OPTIONAL_PRIORITY',
     persona: '',
   }),
 }))
-vi.mock('../../../db/repos/job/glossary', () => ({ listGlossary: () => [] }))
+vi.mock('../../../db/repos/job/glossary', () => ({ listGlossary: () => data.glossary }))
 vi.mock('../../../db/repos/suggestion/suggestion-grounding', () => ({
   saveMeetingGrounding: () => 1,
 }))
 vi.mock('../../../db/repos/meeting/meeting-grounding', () => ({
-  getMeetingGrounding: () => ({ resume: null, interviewProfile: '', hasBiography: false }),
+  getMeetingGrounding: () => ({
+    resume: null,
+    interviewProfile: '',
+    hasBiography: false,
+    mode: data.mode,
+  }),
 }))
 import { MeetingPrompts } from './meeting-prompts'
 it.each(['', 'Agenda: platform review'])(
@@ -92,3 +100,40 @@ it('keeps the reference doc out of the system prompt: frozen at Start', () => {
   expect(prompts.snapshot().reference).toEqual({ text: '', identifiers: [] })
   data.notes = ''
 })
+
+it.each(['work', 'interview'] as const)(
+  'gates Project scope and Glossary out of the %s live system only in work mode; closing keeps them',
+  (mode) => {
+    data.mode = mode
+    data.notes = 'JOB_NOTES_MARK'
+    data.scope = 'AS9 writeback + Work Standards integration.'
+    data.glossary = [{ term: 'writeback_change', note: 'the change table' }]
+    const prompts = new MeetingPrompts()
+    prompts.begin(1, { meetingId: 1, revision: 0, text: '' })
+    const { system, background } = prompts.snapshot()
+    const closing = prompts.closingPrompt()
+    for (const text of [system, closing]) {
+      expect(text).toContain('JOB_NOTES_MARK')
+      expect(text).toContain('OPTIONAL_PRIORITY')
+    }
+    expect(closing).toContain('## Project scope\nAS9 writeback')
+    expect(closing).toContain('# Glossary\n- writeback_change: the change table')
+    if (mode === 'work') {
+      expect(system).not.toContain('AS9')
+      expect(system).not.toContain('# Glossary')
+      expect(background!.text).toContain('## Project scope\nAS9 writeback')
+      expect(background!.text).toContain('- writeback_change: the change table')
+      data.scope = 'Changed after Start'
+      data.glossary = []
+      expect(prompts.snapshot().background).toBe(background)
+      expect(prompts.closingPrompt()).toBe(closing)
+    } else {
+      expect(system).toBe(closing)
+      expect(background).toBeUndefined()
+    }
+    data.mode = undefined
+    data.notes = ''
+    data.scope = ''
+    data.glossary = []
+  },
+)

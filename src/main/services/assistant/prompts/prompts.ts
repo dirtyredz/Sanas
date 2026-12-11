@@ -42,11 +42,45 @@ export function assistProfile(trigger: 'ambient' | 'hotkey', mode: WhisperMode):
   return { kind: 'smart', maxTokens: 500, effort: 'low', useAnswerModel: false }
 }
 
+const glossarySection = (glossary: readonly GlossaryTerm[]): string =>
+  glossary.length > 0
+    ? `# Glossary\n${glossary.map((g) => `- ${g.term}${g.note ? `: ${g.note}` : ''}`).join('\n')}`
+    : ''
+
+const section = (k: string, v: string): string => (v.trim() ? `## ${k}\n${v.trim()}` : '')
+const projectScopeSection = (scope: string): string => section('Project scope', scope)
+
+/** The job's technical background (Project scope and Glossary) as a work meeting gates it
+ *  (assistant/relevance/reference-gate.ts); empty when the job has neither. */
+export function jobBackgroundText(job: Job | null, glossary: readonly GlossaryTerm[]): string {
+  return [projectScopeSection(job?.projectScope ?? ''), glossarySection(glossary)]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** The gated background block appended to a request's user turn; empty when not admitted. */
+export function jobBackgroundBlock(text: string): string {
+  if (!text) return ''
+  return (
+    '\n\n# Job background (project scope and glossary)\n' +
+    'Attached because the current exchange names its subject. It is background knowledge, not ' +
+    'the agenda: use it only for what the current exchange concerns, and never introduce a ' +
+    'subject from it that nobody raised.\n\n' +
+    text
+  )
+}
+
+export interface SystemPromptOptions {
+  /** Leave Project scope and Glossary out: a work meeting attaches them per request instead. */
+  omitBackground?: boolean
+}
+
 export function buildSystemPrompt(
   job: Job | null,
   glossary: GlossaryTerm[],
   approvedMemory = '',
   mode: AssistanceMode = 'interview',
+  opts: SystemPromptOptions = {},
 ): string {
   const parts: string[] = [
     `You are Sanas, a discreet real-time meeting copilot. The user is in a live work
@@ -69,25 +103,22 @@ ${jobBackgroundRule(mode)}`,
   // The job reference document is never here: it reaches only a request whose exchange names one
   // of its identifiers, in that request's user turn (assistant/relevance/reference-gate.ts).
   if (job) {
-    const sections: [string, string][] = [
-      ['Company info', job.companyInfo],
-      ['Project scope', job.projectScope],
-      ['Notes', job.notes],
-      ['Talking points (raise only when the current topic makes them relevant)', job.talkingPoints],
-      ['Persona — how the user wants to come across', job.persona],
+    const pack = [
+      section('Company info', job.companyInfo),
+      opts.omitBackground ? '' : projectScopeSection(job.projectScope),
+      section('Notes', job.notes),
+      section(
+        'Talking points (raise only when the current topic makes them relevant)',
+        job.talkingPoints,
+      ),
+      section('Persona — how the user wants to come across', job.persona),
     ]
-    const pack = sections
-      .filter(([, v]) => v.trim())
-      .map(([k, v]) => `## ${k}\n${v.trim()}`)
+      .filter(Boolean)
       .join('\n\n')
     if (pack) parts.push(`# Job context: ${job.name}\n\n${pack}`)
   }
 
-  if (glossary.length > 0) {
-    parts.push(
-      `# Glossary\n${glossary.map((g) => `- ${g.term}${g.note ? `: ${g.note}` : ''}`).join('\n')}`,
-    )
-  }
+  if (!opts.omitBackground && glossary.length > 0) parts.push(glossarySection(glossary))
 
   if (approvedMemory) parts.push(jobMemoryBlock(approvedMemory))
   return parts.join('\n\n')

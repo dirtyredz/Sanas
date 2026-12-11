@@ -1062,3 +1062,26 @@ CBC and never writes the job row. Colleagues and systems only, no plan-member na
 are set only for unambiguous acronym expansions because glossary notes reach assistant prompts.
 Spellings follow the approved list (Leslie, Shubh) although the job's meeting context also writes
 "Leslee" and an email cc "Subh"; the owner can correct either in the Job glossary editor.
+
+## 2026-12-10 — Work meetings: Project scope and Glossary become request-admitted background
+
+The retained pm3 evidence (`docs/plans/as9-unprompted.md`) showed the work-mode system prompt
+carrying "AS9 writeback + Work Standards integration" and the full technical glossary on every
+request, so answers to exchanges that never named AS9 (72:870, 72:902) still imported its
+details. In a work meeting the live system prompt now leaves Project scope and Glossary out
+(`buildSystemPrompt(..., { omitBackground: true })`); `MeetingPrompts.begin` freezes them as a
+gated block (`indexJobBackground`, `assistant/relevance/reference-gate.ts`) and `pullSources`
+appends the **whole** block to a request's user turn only when its own text plus the last three
+finals names an identifier from the frozen vocabulary: the block's own derived identifiers, its
+name-like glossary terms (`termIdentifier`) and the reference document's identifiers (so every
+exchange that opens the reference document opens this too). Platform terms, generic words and
+negated mentions never open it; no new model call. Whole-block admission favours recall over
+finer relevance and moves those tokens out of the cached system prefix for the requests that admit
+them. Interview meetings, the closing summary (`closingPrompt()` keeps the complete Start-time
+prompt), stored-meeting summaries, rehearsal and evals keep the default prompt; the grounding row
+stores the reduced live system. More detail replays its source's saved prompt window, so it
+carries exactly the background its source admitted. This is a step toward the ≤5% unprompted-AS9
+target, not proof of it: older transcript material (72:874) and earlier generated answers
+(72:912) remain paths, and the live validation is held pending an approved cost estimate. No
+separate provenance field yet (deferred until the validator needs one); admission is visible in
+the prompt window.
