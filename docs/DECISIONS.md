@@ -2,6 +2,21 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-10 — CI and release run on the ANU self-hosted runner (dk-fd1e51a5)
+
+Owner ruling 2026-11-25: CI runs on ANU, not GitHub-hosted runners. `ci.yml` and `release.yml` use
+`runs-on: [self-hosted, Windows, X64, sanas-ci]` with `shell: bash` (Git Bash); the runner is `anu-sanas`
+(account `sanas-ci`, tools `C:\Tools\sanas-ci`, work/caches/logs `G:\sanas-ci`), installed by
+`scripts/owner/anu-runner/` (dry run by default, `-Apply`, `-Verify`), ported from Family HQ ADR-121. Node 22
+is pinned on the runner PATH, so `actions/setup-node` and `actions/cache` are gone and `node-setup` only asserts
+the version; the npm and Electron download caches live under `G:\sanas-ci\cache` via the runner `.env`.
+The artifact quota is exhausted, and every job is now on one machine, so the release `build` job passes
+`release-candidate` to `publish` through `G:\sanas-ci\cache\runs\<run id>-<attempt>\` with
+`scripts/ci/run-store.mjs` (3 days / newest 10 retention). The packaged Electron smoke moved out of the workflow
+to a local Valhalla step before dispatch (Skippy ruling: not ANU, not hosted). One runner slot means CI and
+release queue behind each other. Rejected: keeping hosted runners as a fallback (ruling forbids it), a
+second runner slot (not needed for a sole-dev repo).
+
 ## 2026-12-01 — Work vs interview assistance mode, resolved at Start and saved on the meeting
 
 Live assistance treated every meeting as an interview (resume stories, marked filler), so a work meeting got

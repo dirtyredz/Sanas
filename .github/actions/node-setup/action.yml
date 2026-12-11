@@ -1,26 +1,7 @@
-name: Node and download caches
-description: Set up Node 22 and dependency downloads only
-inputs:
-  electron:
-    description: Cache Electron and builder downloads
-    default: 'false'
+name: Node check
+description: Assert the ANU runner's pinned Node 22 is on PATH (setup-node and download caches are not used; the runner env owns Node and the npm/Electron caches)
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-      with:
-        node-version: 22
-        cache: npm
-    - if: inputs.electron == 'true'
-      shell: pwsh
-      run: |
-        "ELECTRON_CACHE=$env:RUNNER_TEMP/electron-cache" >> $env:GITHUB_ENV
-        "electron_config_cache=$env:RUNNER_TEMP/electron-builder-cache" >> $env:GITHUB_ENV
-        "ELECTRON_BUILDER_CACHE=$env:RUNNER_TEMP/electron-builder-cache" >> $env:GITHUB_ENV
-    - if: inputs.electron == 'true'
-      uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-      with:
-        path: |
-          ${{ runner.temp }}/electron-cache
-          ${{ runner.temp }}/electron-builder-cache
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'electron-builder.yml') }}
+    - shell: bash
+      run: node --version | grep -q '^v22\.' || { echo "expected Node 22 on the runner PATH, got $(node --version)"; exit 1; }

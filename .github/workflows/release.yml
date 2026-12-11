@@ -15,10 +15,15 @@ permissions: {}
 concurrency:
   group: release
   cancel-in-progress: false
+# Every job runs on the ANU self-hosted runner (one slot; Git Bash is on its PATH). The packaged smoke
+# (scripts/release/smoke/smoke.ps1) is a local step on Valhalla before dispatch, see docs/GOTCHAS.md.
+defaults:
+  run:
+    shell: bash
 jobs:
   version:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, sanas-ci]
     permissions:
       contents: read
     outputs:
@@ -39,7 +44,7 @@ jobs:
         run: node scripts/release/publish/version.mjs
   verify:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, sanas-ci]
     permissions:
       contents: read
     steps:
@@ -55,11 +60,11 @@ jobs:
       - run: npm run format:check
   build:
     needs: version
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, X64, sanas-ci]
     permissions:
       contents: read
     outputs:
-      artifact_id: ${{ steps.candidate.outputs.artifact-id }}
+      key: ${{ steps.candidate.outputs.key }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
@@ -69,30 +74,18 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/node-setup
-        with:
-          electron: 'true'
       - run: npm ci
-      - run: node scripts/release/publish/version.mjs --stamp "$env:RELEASE_VERSION"
+      - run: node scripts/release/publish/version.mjs --stamp "$RELEASE_VERSION"
       - run: npm run dist
       # Signing must precede final blockmap/metadata generation and validation.
       - run: node scripts/release/publish/package-check.mjs
-      - run: pwsh -NoProfile -File scripts/release/smoke/smoke.ps1
       - id: candidate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: release-candidate
-          retention-days: 1
-          if-no-files-found: error
-          path: |
-            release/*.exe
-            release/*.exe.blockmap
-            release/latest.yml
+        run: node scripts/ci/run-store.mjs put --name release-candidate --from 'release/*.exe' --from 'release/*.exe.blockmap' --from release/latest.yml
   publish:
     needs: [version, verify, build]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, sanas-ci]
     permissions:
       contents: write
-      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ github.sha }}
@@ -104,9 +97,5 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          artifact-ids: ${{ needs.build.outputs.artifact_id }}
-          merge-multiple: true
-          path: candidate
+      - run: node scripts/ci/run-store.mjs get --name release-candidate --key "${{ needs.build.outputs.key }}" --to candidate
       - run: node scripts/release/publish/publish.mjs candidate
