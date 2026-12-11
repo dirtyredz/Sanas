@@ -66,6 +66,11 @@ pushes. Owner logs are under .tmp/owner-runs. Inspect Actions and Releases befor
 uncertain failure. Failed draft cleanup requires manual inspection; never delete a published
 release to reuse its version. The updater feed is public dirtyredz/Sanas, without a client token.
 
+CI and release jobs run on the ANU self-hosted runner `anu-sanas` (`scripts/owner/anu-runner/README.md`), not
+GitHub-hosted runners; the build job hands the installer files to the publish job through the ANU run store
+(`scripts/ci/run-store.mjs`). The packaged Electron smoke is not in the workflow: run `npm run dist` then
+`pwsh -NoProfile -File scripts/release/smoke/smoke.ps1` locally and require `OK packaged smoke` before dispatching.
+
 For first installation, exit both dev and installed Sanas, then run:
 
 ```powershell

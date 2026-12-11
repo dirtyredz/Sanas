@@ -814,3 +814,19 @@ A press re-shows the question's existing card only while it streams or within 10
 ## App icons are generated
 
 `build/icon.*` and `assets/app-icon.png` come from `scripts/icons/make-icons.mjs`; edit the script, not the binaries. `build/` is electron-builder's buildResources (kept out of the asar), so the runtime window icon lives in `assets/`.
+
+## CI on ANU
+
+- **One runner slot, Git Bash only.** Workflows run on `[self-hosted, Windows, X64, sanas-ci]` with
+  `shell: bash`; the runner resolves bash from its own `.env` PATH (otherwise the WSL launcher in System32
+  wins). Do not add `pwsh`/`windows-latest` steps without checking the runner has the tool pinned in
+  `scripts/owner/anu-runner/toolchain.json`.
+- **`npm ci` (release build) runs `electron-rebuild` for better-sqlite3.** It normally downloads a prebuilt
+  Electron binary; if that fails it falls back to node-gyp and needs ANU's machine Visual Studio Build Tools
+  and Python 3. A native-build failure there is an ANU toolchain problem, not a Sanas bug. CI and
+  verify jobs use `--ignore-scripts` and never build it.
+- **Run-store keys.** `publish` reads `needs.build.outputs.key`; a re-run attempt gets a new key, so
+  re-running only `publish` after the build folder expired (3 days) fails with "run store has no
+  release-candidate". Re-dispatch the release instead.
+- **The packaged smoke is a manual pre-dispatch step** (`scripts/release/smoke/smoke.ps1` after
+  `npm run dist`, on Valhalla); no workflow runs it.
