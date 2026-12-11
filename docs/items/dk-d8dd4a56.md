@@ -2,8 +2,8 @@
 id: dk-d8dd4a56
 type: task
 created: 2026-12-03
-status: todo
-since: 2026-12-03
+status: wip
+since: 2026-12-10
 area: assistant
 priority: P1
 rank: zzz
