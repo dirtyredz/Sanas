@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { AssistantProvider, AssistRequest } from '../types'
 import { completionText, TokenBudgetError } from '../contracts/completion-result'
 import { usageFromAnthropic } from './claude-usage'
+import { emptyAnswerEvidence } from './empty-answer-evidence'
 import { reportUsage, reportTiming } from './provider-evidence'
 import { tagProviderError, type ProviderFailureCategory } from './provider-error'
 
@@ -110,12 +111,15 @@ export const claudeProvider: AssistantProvider = {
     } catch (e) {
       // a capture promises exactly one provider call (maxRetries 0): never resend its image
       if (!(e instanceof TokenBudgetError) || req.maxRetries === 0 || req.image) throw e
-      return completeOnce({ ...req, maxTokens: req.maxTokens * BUDGET_RETRY_FACTOR, effort: 'low' })
+      return completeOnce(
+        { ...req, maxTokens: req.maxTokens * BUDGET_RETRY_FACTOR, effort: 'low' },
+        true,
+      )
     }
   },
 }
 
-async function completeOnce(req: AssistRequest): Promise<string> {
+async function completeOnce(req: AssistRequest, retry = false): Promise<string> {
   {
     let attempt = 0
     const client = new Anthropic({
@@ -174,6 +178,8 @@ async function completeOnce(req: AssistRequest): Promise<string> {
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('')
-    return completionText({ stopReason: final.stop_reason, text })
+    const evidence = text ? undefined : emptyAnswerEvidence(final, req, retry)
+    if (evidence) console.warn('[assistant] empty completion', evidence)
+    return completionText({ stopReason: final.stop_reason, text }, evidence)
   }
 }

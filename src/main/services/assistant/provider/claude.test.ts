@@ -25,7 +25,12 @@ vi.mock('@anthropic-ai/sdk', () => ({
           finalMessage: async () => {
             if (sdk.failWith) throw sdk.failWith
             const stop = sdk.stops.shift()
-            if (stop === 'max_tokens') return { stop_reason: stop, content: [] }
+            if (stop === 'max_tokens')
+              return {
+                stop_reason: stop,
+                usage: { input_tokens: 900, output_tokens: 1200 },
+                content: [{ type: 'thinking', thinking: 'secret reasoning' }],
+              }
             return {
               stop_reason: 'end_turn',
               content: [{ type: 'text', text: 'question' }],
@@ -283,5 +288,47 @@ describe('image input', () => {
       expect(caught).toBe(error) // same object: message, status and request id intact
       expect(providerFailureCategory(caught)).toBe(category)
     }
+  })
+})
+
+describe('Claude provider empty-completion evidence', () => {
+  beforeEach(() => {
+    sdk.calls = []
+    sdk.failWith = null
+    sdk.stops = []
+    vi.restoreAllMocks()
+  })
+
+  const req = { ...base, model: 'claude-opus-5-5', maxTokens: 1200, effort: 'medium' as const }
+
+  it('logs counts on the first empty stop, then succeeds on the retry', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    sdk.stops = ['max_tokens']
+    await expect(claudeProvider.complete(req)).resolves.toBe('question')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][1]).toEqual({
+      stopReason: 'max_tokens',
+      model: 'claude-opus-5-5',
+      maxOutput: 1200,
+      effort: 'medium',
+      retry: false,
+      inputCount: 900,
+      outputCount: 1200,
+      blocks: { thinking: 1 },
+      thinkingChars: 16,
+    })
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret reasoning')
+  })
+
+  it('logs both attempts and attaches the final evidence to the thrown error', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    sdk.stops = ['max_tokens', 'max_tokens']
+    const err = await claudeProvider.complete(req).catch((e: unknown) => e)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls[1][1]).toMatchObject({ retry: true, maxOutput: 3600, effort: 'low' })
+    expect(err).toMatchObject({
+      name: 'TokenBudgetError',
+      evidence: { stopReason: 'max_tokens', retry: true, maxOutput: 3600, outputCount: 1200 },
+    })
   })
 })
