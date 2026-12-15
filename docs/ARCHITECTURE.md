@@ -468,12 +468,16 @@ overlay mount. Screen answers persist as typed answers with a request-text marke
 
 ### Agent Chat and steering (memory only)
 
-The overlay's Agent Chat lets the owner talk to the agent mid-meeting. Each message refreshes the
-suggestion card and steers later assistance for a while. Nothing of it is persisted.
+The overlay's Agent Chat is the composer's send path for text, an image or both. A message with
+text refreshes the suggestion card and steers later assistance for a while. An attachment-only send
+(empty text plus an attachment token) asks the default question under the current steering and
+does not change it. Typed capture (a typed question with an attached screen) is a separate entry
+point through the capture request. Nothing of chat is persisted.
 
 **IPC.** `ipc/live-controls/chat.ts` serves `chat.get/send/clearSteering/addPin/removePin` to
 the overlay window only (`isOverlaySender`); `chat-validation.ts` rebuilds each payload (positive
-ids, trimmed non-empty text, message at most 4,000 characters, a pin at most 2,000). Chat events
+ids, trimmed text, non-empty unless an attachment token rides along, message at most 4,000
+characters, a pin at most 2,000). Chat events
 (`ChatEvent`) go to the overlay alone through `sendToOverlay`, never `broadcast`, and never
 reveal or focus it. The overlay subscribes, then fetches the snapshot, and applies only events
 of the same meeting with a higher `seq` (`shared/live-controls/chat.ts`).
@@ -500,7 +504,10 @@ cancels buffered coaching, and Answer-now reuse requires a matching revision.
 contract and the steering block out of `promptWindow`, `requestText` and logs. A chat card is
 stored as `manual_kind = 'typed'` with no request text and the neutral `CHAT_INSTRUCTION` as its
 prompt, so More detail replays without the chat. Stop, a failed Start or a new meeting ends the
-chat (`LiveSession.endChat`) and the overlay receives `reset`.
+chat (`LiveSession.endChat`) and the overlay receives `reset`. A chat send that carried an image
+file or pasted image is stored as an attachment answer (typed plus an `[Attachment]` request-text
+marker), a screen or window grab as a screen answer; More detail on either says the image was not
+kept and asks the owner to attach it or capture again.
 
 ## Release and update boundary
 
