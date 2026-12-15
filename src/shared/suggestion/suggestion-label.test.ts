@@ -20,6 +20,7 @@ describe('suggestion labels', () => {
     const base = { trigger: 'hotkey', purpose: 'answer' } as const
     expect(suggestionLabel({ ...base, manualKind: 'typed' })).toBe('Typed answer')
     expect(suggestionLabel({ ...base, manualKind: 'capture' })).toBe('Screen answer')
+    expect(suggestionLabel({ ...base, manualKind: 'attachment' })).toBe('Attachment answer')
     expect(suggestionLabel({ ...base, manualKind: 'detail' })).toBe('More detail')
   })
 

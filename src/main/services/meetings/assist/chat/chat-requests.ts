@@ -64,7 +64,7 @@ export function sendChat(
         turnId: turn.id,
         steering: steers ? chat.steering.preview() : chat.steering.snapshot(),
         exchanges: chat.promptExchanges(),
-        ...(attachment ? { image: attachment.image } : {}),
+        ...(attachment ? { image: attachment.image, imageSource: attachment.source } : {}),
       },
       { split: run, lifecycle: run, dropped: () => run.dropped() },
     )
