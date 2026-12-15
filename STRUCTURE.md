@@ -360,14 +360,9 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/overlay-app/shell/` — `OverlaySession` (composes every controller once), `OverlayShell` layout, header, persistent status, preferences popover, window state, Answer every question.
 - `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
 - `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
-  <<<<<<< HEAD
-- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip. `composer/` handles paste, preview and chat sends with an optional image token. `context/` owns meeting context and pin popovers.
-  \=======
 - `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip.
-- `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat or, with a screen attached, to the capture request.
+- `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat (optional image token; handles paste and preview) or, with a screen attached, to the capture request.
 - `src/renderer/src/overlay-app/chat/context/` — the meeting-context and pin popovers (`MeetingContextPopover`, `PinPopover`) opened from the chat header.
-
-> > > > > > > main
 
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
