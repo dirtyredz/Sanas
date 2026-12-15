@@ -8,7 +8,20 @@ vi.mock('../../../db/repos/job/memory/approved', () => ({
   getApprovedMemory: () => ({ text: '' }),
   ordinaryJob: () => false,
 }))
-vi.mock('../../../db/repos/meeting/meetings', () => ({ getMeeting: () => ({ practice: true }) }))
+vi.mock('../../../db/repos/meeting/meetings', () => ({
+  getMeeting: () => ({ practice: true, title: 'Demo', jobId: 1, startedAt: 'today' }),
+}))
+vi.mock('../../../db/repos/transcript/segments', () => ({ listSegments: () => [] }))
+vi.mock('../../../db/repos/meeting/meeting-presentation', () => ({
+  getPresentationHistory: () => ({ events: [] }),
+}))
+vi.mock('electron', () => ({
+  dialog: { showSaveDialog: async () => ({ canceled: false, filePath: 'out.md' }) },
+}))
+vi.mock('fs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('fs')>()),
+  writeFileSync: (_path: string, text: string) => f.exports.push(text),
+}))
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AssistRequest } from '../../assistant/types'
 import type { ChatEvent } from '@shared/live-controls/chat'
@@ -20,6 +33,7 @@ const f = vi.hoisted(() => ({
   scripts: [] as { deltas: string[]; fail?: string }[],
   stored: [] as StoredSuggestion[],
   broadcasts: [] as { channel: string; payload: unknown }[],
+  exports: [] as string[],
 }))
 vi.mock('../../../config/settings', () => ({
   loadSettings: () => ({
@@ -55,6 +69,7 @@ vi.mock('../../../db/repos/suggestion/suggestion-grounding', () => ({
 }))
 vi.mock('../../../db/repos/suggestion/suggestions', () => ({
   insertSuggestion: (s: StoredSuggestion) => f.stored.push(s),
+  listSuggestions: () => f.stored.map((s, i) => ({ ...s, id: i + 1 })),
 }))
 vi.mock('../../../db/repos/transcript/speakers', () => ({ speakerNameMap: () => new Map() }))
 vi.mock('../../../windows/broadcast', () => ({
@@ -81,6 +96,9 @@ vi.mock('../../assistant/provider/claude', () => ({
 }))
 vi.mock('@shared/ipc', () => ({ IPC: { SuggestionEvent: 'suggestion' } }))
 import { LiveSession } from './live-session'
+import { CaptureRequests } from './manual/capture-requests'
+import { CaptureDrafts } from './manual/capture-drafts'
+import { exportMeetingMarkdown } from '../records/export'
 
 // Agent Chat through the real LiveSession, runner and parser with a scripted provider: one
 // call per Send, the suggestion as an ordinary card, the reply into the thread, and nothing
@@ -105,6 +123,58 @@ afterEach(() => {
   f.scripts.length = 0
   f.stored.length = 0
   f.broadcasts.length = 0
+  f.exports.length = 0
+})
+
+it('a Send with an attached screen: the message reaches the provider, never the stored row or export', async () => {
+  const { session } = started()
+  const PHRASE = 'kumquat-attached-91'
+  const drafts = new CaptureDrafts(() => 'draft-1')
+  const captures = new CaptureRequests({
+    serialize: (fn) => fn(),
+    liveMeetingId: () => 1,
+    canRequest: () => session.canRequest(),
+    apiKeySet: () => true,
+    target: () => null,
+    acquire: async () => {
+      throw new Error('not used')
+    },
+    request: (input) => session.request(input),
+    status: () => undefined,
+    drafts,
+  })
+  const image = { mediaType: 'image/png' as const, base64: 'eA==' }
+  const draft = drafts.put(1, image, {
+    thumbnail: '',
+    display: 'Display 1',
+    width: 1,
+    height: 1,
+  })
+  f.scripts.push({ deltas: ['**The build failed on step 3.**'] })
+  expect(
+    captures.sendWithDraft(
+      { meetingId: 1, kind: 'typed', text: `why does ${PHRASE} fail?` },
+      draft.token,
+    ),
+  ).toEqual({ accepted: true })
+  await flush()
+
+  expect(f.requests).toHaveLength(1)
+  expect(f.requests[0].userContent).toContain(PHRASE)
+  expect(f.requests[0].image).toEqual(image)
+  expect(f.stored).toHaveLength(1)
+  expect(f.stored[0]).toMatchObject({
+    manualKind: 'capture',
+    text: '**The build failed on step 3.**',
+  })
+  expect(JSON.stringify(f.stored)).not.toContain(PHRASE)
+  expect(JSON.stringify(suggestionEvents())).not.toContain(PHRASE)
+
+  await exportMeetingMarkdown(1)
+  expect(f.exports).toHaveLength(1)
+  expect(f.exports[0]).toContain('The build failed on step 3.')
+  expect(f.exports[0]).not.toContain(PHRASE)
+  session.assistance.halt()
 })
 
 it('one Send: one provider call, the suggestion as a card, the reply streamed, nothing private stored', async () => {
