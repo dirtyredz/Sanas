@@ -474,6 +474,40 @@ token sends that exact image and consumes the draft on acceptance. Drafts drop o
 and renderer destruction. Status (`capturing`/`analyzing`/`failed`) is broadcast and also fetched on
 overlay mount. Screen answers persist as typed answers with a request-text marker (no schema change).
 
+### Agent Chat and steering (memory only)
+
+The overlay's Agent Chat lets the owner talk to the agent mid-meeting. Each message refreshes the
+suggestion card and steers later assistance for a while. Nothing of it is persisted.
+
+**IPC.** `ipc/live-controls/chat.ts` serves `chat.get/send/clearSteering/addPin/removePin` to
+the overlay window only (`isOverlaySender`); `chat-validation.ts` rebuilds each payload (positive
+ids, trimmed non-empty text, message at most 4,000 characters, a pin at most 2,000). Chat events
+(`ChatEvent`) go to the overlay alone through `sendToOverlay`, never `broadcast`, and never
+reveal or focus it. The overlay subscribes, then fetches the snapshot, and applies only events
+of the same meeting with a higher `seq` (`shared/live-controls/chat.ts`).
+
+**Send, one call, two outputs.** `assist/chat/chat-requests.ts` proposes a turn, then admits
+it on the requested lane like a typed question (busy and refused sends change nothing). Only an
+admitted message joins the thread and becomes the active instruction. One provider completion
+returns the compact suggestion, a separator line, then the conversational reply
+(`assistant/live-controls/chat-prompts.ts`); `contracts/chat-response.ts` splits the stream as it
+arrives, so the runner shows and stores only the suggestion as an ordinary requested card while
+the reply streams into the thread. The turn settles from the run's outcome: done, partial (one
+half missing) or failed.
+
+**Steering.** `assist/chat/steering.ts` holds the active instruction (the latest message, bounded
+to 600 characters, for 120 s unless replaced or cleared) and pinned notes (2,000 characters
+together). Its revision advances on every set, Clear, expiry and pin change. Later answers and
+next points carry the `<owner-steering>` block (`steering-prompts.ts`) as private input; a chat
+request's own block holds the pins only, because the message itself leads. A revision change
+cancels buffered coaching, and Answer-now reuse requires a matching revision.
+
+**Private input.** `suggestion/run-input.ts` keeps the message, earlier exchanges, the output
+contract and the steering block out of `promptWindow`, `requestText` and logs. A chat card is
+stored as `manual_kind = 'typed'` with no request text and the neutral `CHAT_INSTRUCTION` as its
+prompt, so More detail replays without the chat. Stop, a failed Start or a new meeting ends the
+chat (`LiveSession.endChat`) and the overlay receives `reset`.
+
 ## Release and update boundary
 
 Only packaged normal startup initializes electron-updater after database initialization. Main talks
