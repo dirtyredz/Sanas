@@ -363,7 +363,6 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip.
 - `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat (optional image token; handles paste and preview) or, with a screen attached, to the capture request.
 - `src/renderer/src/overlay-app/chat/context/` — the meeting-context and pin popovers (`MeetingContextPopover`, `PinPopover`) opened from the chat header.
-
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
 - `src/renderer/src/overlay-app/styles/` — the overlay's four CSS layers, imported in order by `overlay.css`: `overlay-controls` → `overlay-shell` → `overlay-panels` → `overlay-suggestions`.
