@@ -85,11 +85,17 @@ describe('evaluateContinuing', () => {
   })
 })
 
-const okCompact = { primaryPanes: 2, transcriptSurfaces: 0, actionsReachable: true }
+const okCompact = {
+  viewport: '280x230',
+  primaryPanes: 2,
+  transcriptSurfaces: 0,
+  actionsReachable: true,
+}
 const okLayout = {
   primaryPanes: 2,
   transcriptSurfaces: 0,
   navigationReturnsToTyping: true,
+  navigationSelectionChanged: true,
   contextAttachment: true,
   compact: okCompact,
 }
@@ -134,7 +140,19 @@ describe('evaluateOverall', () => {
     const r = overall({ layout: { ...okLayout, navigationReturnsToTyping: false } })
     expect(r.verdict).toBe('FAIL')
     expect(r.exitCode).toBe(2)
-    expect(r.failed).toEqual(['A answer navigation returns to typing'])
+    expect(r.failed).toEqual(['A answer navigation changes the answer and returns to typing'])
+  })
+  it('fails a compact reading taken at the wrong size', () => {
+    const r = overall({ layout: { ...okLayout, compact: { ...okCompact, viewport: '380x460' } } })
+    expect(r.verdict).toBe('FAIL')
+  })
+  it('does not pass navigation without a verified selection change', () => {
+    const noChange = overall({ layout: { ...okLayout, navigationSelectionChanged: false } })
+    expect(noChange.verdict).toBe('FAIL')
+    for (const navigationSelectionChanged of [null, undefined]) {
+      const r = overall({ layout: { ...okLayout, navigationSelectionChanged } })
+      expect(r.verdict).toBe('INCOMPLETE')
+    }
   })
   it('is INCOMPLETE when context attachment or compact size is unobserved', () => {
     for (const [layout, name] of [

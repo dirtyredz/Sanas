@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, findTarget, pause } from './cdp-client.mjs'
 import { PAGE_SCRIPT } from './overlay-page-script.mjs'
+import { probePinIndex } from './probe-pins.mjs'
 import {
   evaluateContinuing,
   evaluateOverall,
@@ -209,7 +210,7 @@ async function main() {
   return overall.exitCode
 }
 
-/** Pins a note through the chat pane's Add note control, checks it appears, then removes it.
+/** Pins a note through the chat pane's Add note control, checks it appears, then removes only that pin (never an existing one).
  *  true = attached, false = the control was present but the note never appeared, null = unobserved. */
 async function attachContext() {
   const note = 'validation note'
@@ -219,6 +220,7 @@ async function attachContext() {
     await page.click(open.x, open.y)
     if (!(await waitFor('!!document.querySelector(".pin-popover textarea")', 3000, 100)))
       return false
+    const before = await ev('window.__steer.pinTexts()')
     await ev('document.querySelector(".pin-popover textarea").focus(), true')
     await page.insertText(note)
     await pause(300)
@@ -230,8 +232,11 @@ async function attachContext() {
       5000,
       100,
     )
-    const remove = await ev('window.__steer.rect("[aria-label^=\\"Remove pin\\"]")')
-    if (remove) await page.click(remove.x, remove.y)
+    const idx = probePinIndex(before, await ev('window.__steer.pinTexts()'), note)
+    if (idx !== null) {
+      const remove = await ev(`window.__steer.rect('[aria-label="Remove pin ${idx + 1}"]')`)
+      if (remove) await page.click(remove.x, remove.y)
+    }
     await pause(500)
     const done = await ev('window.__steer.rectByText(".pin-popover button", "Done")')
     if (done) await page.click(done.x, done.y)

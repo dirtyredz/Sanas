@@ -69,10 +69,24 @@ export function evaluateLayout(layout) {
 /** true = PASS, false = FAIL, anything else = not observed. */
 const tri = (v) => (v === true ? 'PASS' : v === false ? 'FAIL' : 'SKIPPED')
 
+const COMPACT_VIEWPORT = '280x230'
+
 function compactStatus(c) {
   if (!c || c.notObserved) return 'SKIPPED'
-  const ok = c.primaryPanes === 2 && c.transcriptSurfaces === 0 && c.actionsReachable === true
+  const ok =
+    c.viewport === COMPACT_VIEWPORT &&
+    c.primaryPanes === 2 &&
+    c.transcriptSurfaces === 0 &&
+    c.actionsReachable === true
   return ok ? 'PASS' : 'FAIL'
+}
+
+/** Typing focus alone proves nothing: the answer selection must also have visibly changed. */
+function navigationStatus(layout) {
+  const typing = layout?.navigationReturnsToTyping
+  const changed = layout?.navigationSelectionChanged
+  if (typing === false || changed === false) return 'FAIL'
+  return typing === true && changed === true ? 'PASS' : 'SKIPPED'
 }
 
 export const ADVICE_LEGS = ['afterSteer', 'afterClear', 'afterExpiry']
@@ -109,8 +123,8 @@ export function evaluateOverall({ steering, continuing, layout, advice }) {
       status: evaluateLayout(layout).pass ? 'PASS' : 'FAIL',
     },
     {
-      name: 'A answer navigation returns to typing',
-      status: tri(layout?.navigationReturnsToTyping),
+      name: 'A answer navigation changes the answer and returns to typing',
+      status: navigationStatus(layout),
     },
     { name: 'A context attachment from the chat pane', status: tri(layout?.contextAttachment) },
     {
