@@ -1,11 +1,10 @@
 // One Agent Chat completion carries two results: the compact speakable suggestion first, then a
 // reserved separator, then the conversational reply (chat-prompts.ts asks for exactly this).
 // This splits that stream as it arrives so the suggestion card and the chat thread each get
-// only their own text. The separator never reaches either view: while streaming, any trailing
-// text that could still turn into the separator is held back until the next delta decides it.
-// Only text positively identified as the suggestion (before a separator that arrived) is ever a
-// suggestion: the suggestion is published and stored, the reply stays in the overlay. Output
-// without the separator is unclassified, so it is treated as reply-only and never a suggestion.
+// only their own text. The separator counts only as a complete standalone line (chat-prompts.ts
+// asks for that); the token quoted inside a sentence is plain text. Only text before a confirmed
+// separator line is ever a suggestion: it is published and stored, the reply stays in the
+// overlay. Output without one is unclassified, so it is reply-only and never a suggestion.
 
 export const REPLY_SEPARATOR = '<<<REPLY>>>'
 
@@ -19,28 +18,32 @@ export interface ChatResponse {
   status: ChatResponseStatus
 }
 
-/** Length of the longest suffix of `text` that is a proper prefix of the separator. */
-function undecided(text: string): number {
-  for (let n = Math.min(text.length, REPLY_SEPARATOR.length - 1); n > 0; n--)
-    if (REPLY_SEPARATOR.startsWith(text.slice(-n))) return n
-  return 0
+/** The first separator that stands alone on its line: at the start of the text or right after a
+ *  newline, then a newline (a \r before it is allowed). At the very end of a finished text the
+ *  newline is not needed. Quoting the token inside a sentence never matches. */
+function findSeparatorLine(raw: string, final: boolean): { at: number; end: number } | null {
+  let from = 0
+  for (;;) {
+    const at = raw.indexOf(REPLY_SEPARATOR, from)
+    if (at < 0) return null
+    from = at + 1
+    if (at > 0 && raw[at - 1] !== '\n') continue
+    let end = at + REPLY_SEPARATOR.length
+    if (raw[end] === '\r') end++
+    if (raw[end] === '\n') return { at, end: end + 1 }
+    if (final && end === raw.length) return { at, end }
+  }
 }
 
-/** The text that can safely be shown for each part. Nothing is a suggestion until the separator
- *  has arrived; a final text without one is all reply. Before `final`, anything that could still
- *  become the separator is withheld. Repeated separators are dropped from the reply. */
+/** The text that can safely be shown for each part. Nothing is a suggestion until a complete
+ *  separator line has arrived; a text without one is all reply (shown once final). */
 export function splitChatResponse(
   raw: string,
   final: boolean,
 ): { suggestion: string; reply: string } {
-  const at = raw.indexOf(REPLY_SEPARATOR)
-  if (at < 0) return { suggestion: '', reply: final ? raw.replace(/^\s+/, '') : '' }
-  let after = raw.slice(at + REPLY_SEPARATOR.length)
-  if (!final) after = after.slice(0, after.length - undecided(after))
-  return {
-    suggestion: raw.slice(0, at),
-    reply: after.split(REPLY_SEPARATOR).join('').replace(/^\s+/, ''),
-  }
+  const sep = findSeparatorLine(raw, final)
+  if (!sep) return { suggestion: '', reply: final ? raw.replace(/^\s+/, '') : '' }
+  return { suggestion: raw.slice(0, sep.at), reply: raw.slice(sep.end).replace(/^\s+/, '') }
 }
 
 function classify(suggestion: string, reply: string): ChatResponseStatus {

@@ -573,8 +573,8 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   answers keep their captured context. The renderer clears coach cards on a revision change
   (`whisper-history` action `context-changed`).
 - **Retired settings keys.** Saved `presentationPrevHotkey`/`presentationNextHotkey` are dropped
-  by `loadSettings` (unknown keys ignored) and vanish on the next save. Ctrl+4 in the overlay is
-  deliberately unbound; Transcript stays Ctrl+5 and Context Ctrl+6.
+  by `loadSettings` (unknown keys ignored) and vanish on the next save. Ctrl+4 and Ctrl+5 in the overlay
+  are deliberately unbound (the live transcript is the main window's Live page); Context stays Ctrl+6.
 - Shortcut Settings shows attempted startup accelerators and registration failures. Saved changes need restart; duplicates, unavailable combinations and invalid accelerators are visible.
 - Historical slide markers survive re-diarization and are never transcript evidence.
 

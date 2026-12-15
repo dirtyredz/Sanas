@@ -5,7 +5,14 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, findTarget, pause } from './cdp-client.mjs'
 import { PAGE_SCRIPT } from './overlay-page-script.mjs'
-import { evaluateContinuing, evaluateSteering, formatMarkdown } from './steering-metrics.mjs'
+import { removeProbePin } from './probe-pins.mjs'
+import {
+  evaluateContinuing,
+  evaluateOverall,
+  evaluateSteering,
+  formatMarkdown,
+  verdictText,
+} from './steering-metrics.mjs'
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -28,6 +35,26 @@ let page
 async function shot(name) {
   const file = `${String(++shots).padStart(2, '0')}-${name}.png`
   writeFileSync(join(outDir, file), await page.screenshot())
+  return file
+}
+
+/** The next AUTOMATIC suggestion (no steer is sent here): its arrival time, final text length and
+ *  a screenshot, for the owner to judge relevance. Waits up to 90 s while the owner keeps talking. */
+async function captureNextSuggestion(label) {
+  await waitFor('window.__steer.idle()', 30_000)
+  const base = (await ev('window.__steer.suggestionState()')).sig
+  say(`PROMPT: Keep talking; waiting up to 90 s for the next automatic suggestion (${label}).`)
+  const start = Date.now()
+  const arrived = await waitFor(
+    `(() => { const s = window.__steer.suggestionState(); return s.readable && s.sig !== ${JSON.stringify(base)} })()`,
+    90_000,
+    500,
+  )
+  if (!arrived) return { arrived: false }
+  const arrivedMs = Date.now() - start
+  await pause(4000) // let the streamed card settle before reading its length
+  const length = (await ev('window.__steer.suggestionState()')).length
+  return { arrived: true, ms: arrivedMs, length, screenshot: await shot(`advice-${label}`) }
 }
 const ev = (code) => page.evaluate(code)
 async function waitFor(code, timeoutMs, stepMs = 250) {
@@ -106,9 +133,13 @@ async function main() {
   const layout = await ev('window.__steer.layout()')
   await shot('two-pane-layout')
 
+  const advice = {}
+  advice.afterSteer = await captureNextSuggestion('after-steer')
+
   say('Checking Clear ...')
   const clear = await clearChip()
   await shot('after-clear')
+  advice.afterClear = await captureNextSuggestion('after-clear')
 
   let expiry = null
   if (!args['skip-expiry']) {
@@ -125,6 +156,7 @@ async function main() {
     }
     say(`Expiry: chip ${gone ? 'cleared' : 'STILL SHOWN'} after ${Math.round(elapsedMs / 1000)} s.`)
     await shot('after-expiry')
+    advice.afterExpiry = await captureNextSuggestion('after-expiry')
   }
 
   let newMeeting = null
@@ -145,8 +177,14 @@ async function main() {
     say(`New meeting: chip ${newMeeting.chipAbsent ? 'absent' : 'NOT confirmed absent'}.`)
   }
 
+  layout.contextAttachment = await attachContext()
+  say(`Context attachment (pin a note from the chat pane): ${layout.contextAttachment}`)
+  layout.compact = await compactSize()
+  say(`Compact 280x230: ${JSON.stringify(layout.compact)}`)
+
   const steering = evaluateSteering(runs)
   const continuing = evaluateContinuing({ chipShown, clear, expiry, newMeeting })
+  const overall = evaluateOverall({ steering, continuing, layout, advice })
   const result = {
     startedAt: new Date().toISOString(),
     app: args['app-version'] || undefined,
@@ -161,16 +199,68 @@ async function main() {
     layout,
     steering,
     continuing,
-    pass: steering.pass && continuing.pass,
+    advice,
+    overall,
   }
   writeFileSync(join(outDir, 'results.json'), JSON.stringify(result, null, 2))
   writeFileSync(join(outDir, 'results.md'), formatMarkdown(result))
   say(`RESULTS: ${join(outDir, 'results.md')}`)
-  say(
-    `Overall: ${result.pass ? 'PASS' : 'FAIL'} (steering ${steering.pass ? 'PASS' : 'FAIL'}, continuing ${continuing.pass ? 'PASS' : 'FAIL'})`,
-  )
+  say(`Overall: ${overall.verdict}. ${verdictText(overall)}`)
   page.close()
-  return result.pass ? 0 : 2
+  return overall.exitCode
+}
+
+/** Pins a note through the chat pane's Add note control, checks it appears, then removes only that pin (never an existing one).
+ *  true = attached, false = the control was present but the note never appeared, null = unobserved. */
+async function attachContext() {
+  const note = 'validation note'
+  try {
+    const open = await ev('window.__steer.rect("[aria-label=\\"Add note\\"]")')
+    if (!open) return null
+    await page.click(open.x, open.y)
+    if (!(await waitFor('!!document.querySelector(".pin-popover textarea")', 3000, 100)))
+      return false
+    const before = await ev('window.__steer.pinTexts()')
+    await ev('document.querySelector(".pin-popover textarea").focus(), true')
+    await page.insertText(note)
+    await pause(300)
+    const pin = await ev('window.__steer.rectByText(".pin-popover button", "Pin note")')
+    if (!pin) return false
+    await page.click(pin.x, pin.y)
+    const attached = await waitFor(
+      `(window.__steer.pinPopoverText() || '').includes(${JSON.stringify(note)})`,
+      5000,
+      100,
+    )
+    await ev(
+      `(${removeProbePin})(document, ${JSON.stringify(note)}, ${before.length}, ${before.filter((t) => t.trim() === note).length})`,
+    )
+    await pause(500)
+    const done = await ev('window.__steer.rectByText(".pin-popover button", "Done")')
+    if (done) await page.click(done.x, done.y)
+    return attached
+  } catch {
+    return null
+  }
+}
+
+/** Resizes the overlay to the compact 280x230 through the app's own IPC, records panes, transcript
+ *  surfaces and whether the composer, Send and Add note stay reachable, then restores 380x460. */
+async function compactSize() {
+  try {
+    await ev('window.sanas.overlay.resize({ width: 280, height: 230 }).then(() => true)')
+    await pause(1000)
+    const state = await ev('window.__steer.compact()')
+    await shot('compact-280x230')
+    return state
+  } catch {
+    return null
+  } finally {
+    await ev('window.sanas.overlay.resize({ width: 380, height: 460 }).then(() => true)').catch(
+      () => {},
+    )
+    await pause(500)
+  }
 }
 
 async function clearChip() {

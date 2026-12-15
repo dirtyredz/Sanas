@@ -42,6 +42,7 @@ export function OverlaySuggestions({
             size="sm"
             className="new-answer"
             aria-label={suggestionArrivalLabel(latest) + ' · Latest'}
+            data-target-id={latest.suggestionId}
             onClick={() => model.select(latest.suggestionId)}
           >
             Latest
@@ -52,6 +53,7 @@ export function OverlaySuggestions({
             variant="icon"
             aria-label="Previous answer"
             disabled={selectedIndex <= 0}
+            data-target-id={items[selectedIndex - 1]?.suggestionId}
             onClick={() => model.select(items[selectedIndex - 1].suggestionId)}
           >
             ‹
@@ -63,6 +65,7 @@ export function OverlaySuggestions({
             variant="icon"
             aria-label="Next answer"
             disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
+            data-target-id={items[selectedIndex + 1]?.suggestionId}
             onClick={() => model.select(items[selectedIndex + 1].suggestionId)}
           >
             ›
@@ -91,6 +94,7 @@ export function OverlaySuggestions({
       )}
       <div
         className="suggestion-content"
+        data-answer-id={selected?.suggestionId}
         ref={model.scrollRef}
         onScroll={model.onScroll}
         tabIndex={0}

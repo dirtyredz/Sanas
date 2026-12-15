@@ -146,8 +146,14 @@ export function manualRequest(
       // one explicit action, one provider call: a screenshot is never resent behind the
       // owner's back. This builder owns the decision; the provider just honours maxRetries.
       maxRetries: 0,
+      // the steering lead (base) and the owner's question compose; the revision is base's
       ...(question
-        ? { privateInput: { tail: '<typed-request>\n' + question + '\n</typed-request>' } }
+        ? {
+            privateInput: {
+              ...base.privateInput,
+              tail: '<typed-request>\n' + question + '\n</typed-request>',
+            },
+          }
         : {}),
       userContent:
         (question ? TYPED_CAPTURE_INSTRUCTION : CAPTURE_INSTRUCTION) +

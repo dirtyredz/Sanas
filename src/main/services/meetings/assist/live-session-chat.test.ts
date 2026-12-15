@@ -126,9 +126,18 @@ afterEach(() => {
   f.exports.length = 0
 })
 
-it('a Send with an attached screen: the message reaches the provider, never the stored row or export', async () => {
+it('a Send with an attached screen: question and steering reach the provider, never the stored row or export', async () => {
   const { session } = started()
   const PHRASE = 'kumquat-attached-91'
+  const INSTRUCTION = 'persimmon-instruction-47'
+  const PIN = 'quince-pin-58'
+  f.scripts.push({ deltas: ['**A**\n<<<REPLY>>>\nok'] })
+  session.sendChat(1, INSTRUCTION)
+  await flush()
+  session.chat.addPin(1, PIN)
+  f.requests.length = 0
+  f.stored.length = 0
+  f.broadcasts.length = 0
   const drafts = new CaptureDrafts(() => 'draft-1')
   const captures = new CaptureRequests({
     serialize: (fn) => fn(),
@@ -162,19 +171,23 @@ it('a Send with an attached screen: the message reaches the provider, never the 
 
   expect(f.requests).toHaveLength(1)
   expect(f.requests[0].userContent).toContain(PHRASE)
+  expect(f.requests[0].userContent).toContain(INSTRUCTION)
+  expect(f.requests[0].userContent).toContain(PIN)
   expect(f.requests[0].image).toEqual(image)
   expect(f.stored).toHaveLength(1)
   expect(f.stored[0]).toMatchObject({
     manualKind: 'capture',
     text: '**The build failed on step 3.**',
   })
-  expect(JSON.stringify(f.stored)).not.toContain(PHRASE)
-  expect(JSON.stringify(suggestionEvents())).not.toContain(PHRASE)
+  for (const secret of [PHRASE, INSTRUCTION, PIN]) {
+    expect(JSON.stringify(f.stored)).not.toContain(secret)
+    expect(JSON.stringify(suggestionEvents())).not.toContain(secret)
+  }
 
   await exportMeetingMarkdown(1)
   expect(f.exports).toHaveLength(1)
   expect(f.exports[0]).toContain('The build failed on step 3.')
-  expect(f.exports[0]).not.toContain(PHRASE)
+  for (const secret of [PHRASE, INSTRUCTION, PIN]) expect(f.exports[0]).not.toContain(secret)
   session.assistance.halt()
 })
 
@@ -364,6 +377,34 @@ it('a reply with no suggestion is partial: nothing stored, the reply kept, no se
     status: 'partial',
     reply: 'only a reply',
   })
+  session.assistance.halt()
+})
+
+it('a reply quoting the separator inline (split across chunks) never becomes a suggestion', async () => {
+  const { session, events } = started()
+  const private1 = 'Between us, the budget is soft. '
+  f.scripts.push({
+    deltas: [private1 + 'You could type <<<RE', 'PLY>>> to split, but I would not.'],
+  })
+  session.sendChat(1, MESSAGE)
+  await flush()
+  expect(f.stored).toEqual([])
+  expect(
+    suggestionEvents()
+      .map((e) => e.text ?? '')
+      .join(''),
+  ).not.toContain('budget')
+  expect(JSON.stringify(f.broadcasts)).not.toContain('budget')
+  const turn = session.chat.snapshot(1).turns[0]
+  expect(turn.reply).toContain('the budget is soft')
+  expect(turn.reply).toContain('<<<REPLY>>>')
+  expect(suggestionEvents().filter((e) => e.kind === 'delta' || e.kind === 'done')).toEqual([])
+  expect(
+    events
+      .filter((e) => e.kind === 'reply-delta')
+      .map((e) => e.text)
+      .join(''),
+  ).toContain('the budget is soft')
   session.assistance.halt()
 })
 
