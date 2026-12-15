@@ -1,14 +1,17 @@
-/** Rename or merge the diarized speakers of a saved meeting. */
+/** Rename (and, on a saved meeting, merge) the diarized speakers of a meeting. Live passes
+ *  merge={false}: merging rewrites saved segments under the running transcript. */
 export function SpeakerEditor({
   meetingId,
   speakers,
   names,
   onChanged,
+  merge = true,
 }: {
   meetingId: number
   speakers: number[]
-  names: Map<number, string>
+  names: ReadonlyMap<number, string>
   onChanged: () => void
+  merge?: boolean
 }): React.JSX.Element | null {
   if (speakers.length === 0) return null
   return (
@@ -16,6 +19,7 @@ export function SpeakerEditor({
       {speakers.map((sp) => (
         <span key={sp} className="speaker-row">
           <input
+            key={names.get(sp) ?? ''}
             placeholder={`S${sp + 1}`}
             aria-label={`Name for speaker ${sp + 1}`}
             defaultValue={names.get(sp) ?? ''}
@@ -23,7 +27,7 @@ export function SpeakerEditor({
               window.sanas.meetings.renameSpeaker(meetingId, sp, e.target.value).then(onChanged)
             }
           />
-          {speakers.length > 1 && (
+          {merge && speakers.length > 1 && (
             <select
               value=""
               aria-label={`Merge speaker ${sp + 1} into`}
