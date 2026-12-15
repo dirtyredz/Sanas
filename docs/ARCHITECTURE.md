@@ -484,7 +484,9 @@ of the same meeting with a higher `seq` (`shared/live-controls/chat.ts`).
 
 **Send, one call, two outputs.** `assist/chat/chat-requests.ts` proposes a turn, then admits
 it on the requested lane like a typed question (busy and refused sends change nothing). Only an
-admitted message joins the thread and becomes the active instruction. One provider completion
+admitted message joins the thread; a text send also becomes the active instruction, while an
+attachment-only send (empty text plus an attachment token) leaves steering unchanged. The
+attachment image goes to the provider only, one image per call. One provider completion
 returns the compact suggestion, a separator line, then the conversational reply
 (`assistant/live-controls/chat-prompts.ts`); `contracts/chat-response.ts` splits the stream as it
 arrives, so the runner shows and stores only the suggestion as an ordinary requested card while
@@ -496,8 +498,9 @@ half missing) or failed.
 **Steering.** `assist/chat/steering.ts` holds the active instruction (the latest message, bounded
 to 600 characters, for 120 s unless replaced or cleared) and pinned notes (2,000 characters
 together). Its revision advances on every set, Clear, expiry and pin change. Later answers and
-next points carry the `<owner-steering>` block (`steering-prompts.ts`) as private input; a chat
-request's own block holds the pins only, because the message itself leads. A revision change
+next points carry the `<owner-steering>` block (`steering-prompts.ts`) as private input; a text
+chat request's own block holds the pins only, because the message itself leads, while an
+attachment-only request's block carries the current instruction and the pins. A revision change
 cancels buffered coaching, and Answer-now reuse requires a matching revision.
 
 **Private input.** `suggestion/run-input.ts` keeps the message, earlier exchanges, the output
