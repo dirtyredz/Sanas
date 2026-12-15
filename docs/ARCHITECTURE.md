@@ -134,6 +134,9 @@ Mic (getUserMedia, renderer)
   carried through re-diarization by time overlap. `capture/speaker-session.ts` maps mono raw
   indices to monotonically allocated meeting-local IDs. Reconnect reset (before replay) and
   resume start a fresh mapping; historical pins and labels remain attached to their old IDs.
+  Naming flow: a Live rename calls the `speakers:rename` IPC, which saves the name in `speakers`; the
+  next assist snapshot (`live-session.ts` `snapshot()`) reads `speakerNameMap(meetingId)`, so the next
+  suggestion's transcript labels use the new name (on a read failure labels fall back to S1/S2).
   After a prior pin, main publishes `speakerIdentity.identityNeedsConfirmation` until a current
   voice is pinned. Historical corrections cannot confirm the new connection. Identity-dependent
   pending work is cancelled, automatic answers and coaching are suspended, and manual Answer

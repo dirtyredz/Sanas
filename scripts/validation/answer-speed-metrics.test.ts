@@ -6,6 +6,7 @@ import {
   endedSince,
   median,
   parseLatencyLines,
+  pickMeetings,
   renderReport,
   summarizeMeeting,
   verdict,
@@ -71,6 +72,18 @@ it('counts only ended meetings started after the install (UTC text compare)', ()
     { id: 86, started_at: '2026-12-15 20:00:00', ended_at: '2026-12-15 20:30:00' },
   ]
   expect(endedSince(rows).map((r: { id: number }) => r.id)).toEqual([86])
+})
+
+it('picks the newest ended post-install meeting, or all of them when pooling', () => {
+  const rows = [
+    { id: 86, started_at: '2026-12-15 20:00:00', ended_at: '2026-12-15 20:30:00' },
+    { id: 87, started_at: '2026-12-15 21:00:00', ended_at: '2026-12-15 21:30:00' },
+    { id: 88, started_at: '2026-12-15 22:00:00', ended_at: null },
+  ]
+  const ids = (m: { id: number }[]) => m.map((r) => r.id)
+  expect(ids(pickMeetings(rows))).toEqual([87])
+  expect(ids(pickMeetings(rows, undefined, true))).toEqual([86, 87])
+  expect(pickMeetings([rows[2]])).toEqual([])
 })
 
 it('parses latency log lines, skips truncated ones, and flags slice C on slow chat framing', () => {
