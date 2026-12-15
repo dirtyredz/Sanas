@@ -12,6 +12,12 @@ import {
   CAPTURE_MAX_TOKENS,
   TYPED_CAPTURE_INSTRUCTION,
 } from '../../../assistant/live-controls/capture-prompts'
+import {
+  CHAT_INSTRUCTION,
+  CHAT_MAX_TOKENS,
+  chatTail,
+  type ChatExchange,
+} from '../../../assistant/live-controls/chat-prompts'
 import type { AssistImage } from '../../../assistant/types'
 import { renderTranscriptWindow } from '../../../turns/transcript-format'
 import {
@@ -20,8 +26,14 @@ import {
   meetingContext,
   type AssistSettings,
   type AssistSnapshot,
+  type SnapshotSteering,
 } from '../suggestion/suggestion-requests'
-import type { SuggestionHandle, SuggestionRequest } from '../suggestion/suggestion-runner'
+import type {
+  SuggestionHandle,
+  SuggestionLifecycle,
+  SuggestionRequest,
+  SuggestionSplit,
+} from '../suggestion/suggestion-runner'
 import { pullSources } from '../suggestion/source-pull'
 
 /** A request that carries a screenshot. Built only in main, from a fresh capture or a
@@ -33,7 +45,28 @@ export interface CaptureInput {
   text?: string
   image: AssistImage
 }
-export type AssistInput = ManualRequest | CaptureInput
+/** An Agent Chat message (assist/chat/chat-requests.ts). Built only in main. The message, the
+ *  steering and earlier exchanges reach the provider as private input; the stored card is a
+ *  'typed' answer with no request text. */
+export interface ChatInput {
+  meetingId: number
+  kind: 'chat'
+  text: string
+  turnId: number
+  /** The revision this message sets once admitted, and the block its own request carries. */
+  steering: SnapshotSteering
+  /** Finished exchanges since the last Clear, oldest first (chat-prompts.ts selects). */
+  exchanges: readonly ChatExchange[]
+}
+export type AssistInput = ManualRequest | CaptureInput | ChatInput
+
+/** How an admitted request runs beyond what it asks: a split stream, the run's lifecycle, and
+ *  a callback for a deferred dispatch that never starts. */
+export interface ManualRun {
+  split?: SuggestionSplit
+  lifecycle?: SuggestionLifecycle
+  dropped?(): void
+}
 
 export interface ManualAdmissionDeps {
   canStart(): boolean
@@ -41,11 +74,11 @@ export interface ManualAdmissionDeps {
   detailSource(meetingId: number, sourceSuggestionId: number): SuggestionGroundingRow
   existingDetail(meetingId: number, sourceSuggestionId: number): number | undefined
   admitted(): void
-  start(request: SuggestionRequest): SuggestionHandle | null
-  /** A typed request's past-meeting evidence: the caller searches, holds the lane and calls
-   *  `dispatch` once the evidence is frozen (or never, when the request went stale). False when
-   *  nothing is searched, so the request starts at once. */
-  typedEvidence?(text: string, dispatch: (evidence: string) => void): boolean
+  start(request: SuggestionRequest, lifecycle?: SuggestionLifecycle): SuggestionHandle | null
+  /** A typed or chat request's past-meeting evidence: the caller searches, holds the lane and
+   *  calls `dispatch` once the evidence is frozen, or `dropped` when the request went stale.
+   *  False when nothing is searched, so the request starts at once. */
+  typedEvidence?(text: string, dispatch: (evidence: string) => void, dropped?: () => void): boolean
 }
 
 /** A detail request may expand a screenshot answer, so it gets at least the capture budget
@@ -59,7 +92,7 @@ export function manualRequest(
   source?: SuggestionGroundingRow,
   evidence = '',
 ): SuggestionRequest {
-  const base = answerBase(snap, settings, 'hotkey', input.kind)
+  const base = answerBase(snap, settings, 'hotkey', input.kind === 'chat' ? 'typed' : input.kind)
   const context = renderTranscriptWindow(snap.window, 12000, snap.names) + meetingContext(snap)
   if (input.kind === 'detail') {
     if (
@@ -112,6 +145,30 @@ export function manualRequest(
         sources.context,
     }
   }
+  if (input.kind === 'chat') {
+    const sources = pullSources(snap, input.text, evidence)
+    return {
+      ...base,
+      model: settings.answerModel,
+      maxTokens: CHAT_MAX_TOKENS,
+      // one Send, one provider call: a framed two-part stream is never retried behind the owner
+      maxRetries: 0,
+      sourcePull: sources.sourcePull,
+      steeringRevision: input.steering.revision,
+      chatTurnId: input.turnId,
+      privateInput: {
+        ...(input.steering.block ? { lead: input.steering.block } : {}),
+        tail: chatTail(input.text, input.exchanges),
+      },
+      userContent:
+        CHAT_INSTRUCTION +
+        '\n' +
+        context +
+        '\n' +
+        compactContract(snap.assistanceMode ?? 'interview') +
+        sources.context,
+    }
+  }
   if (input.kind === 'audience') {
     const sources = pullSources(snap, '')
     return {
@@ -144,6 +201,7 @@ export function admitManual(
   deps: ManualAdmissionDeps,
   snap: AssistSnapshot | null,
   input: AssistInput,
+  run: ManualRun = {},
 ): Admission {
   if (!deps.canStart())
     return { accepted: false, reason: 'busy', message: 'A requested answer is already running.' }
@@ -159,7 +217,11 @@ export function admitManual(
     input.kind === 'detail'
       ? deps.detailSource(input.meetingId, input.sourceSuggestionId)
       : undefined
-  const request = manualRequest(snap, deps.settings(), input, source)
+  const build = (evidence?: string): SuggestionRequest => {
+    const request = manualRequest(snap, deps.settings(), input, source, evidence)
+    return run.split ? { ...request, split: run.split } : request
+  }
+  const request = build()
   if (input.kind === 'detail') {
     const existing = deps.existingDetail(input.meetingId, input.sourceSuggestionId)
     if (existing) return { accepted: true, storedSuggestionId: existing }
@@ -172,13 +234,17 @@ export function admitManual(
     }
   deps.admitted()
   if (
-    input.kind === 'typed' &&
-    deps.typedEvidence?.(input.text, (evidence) => {
-      deps.start(manualRequest(snap, deps.settings(), input, undefined, evidence))
-    })
+    (input.kind === 'typed' || input.kind === 'chat') &&
+    deps.typedEvidence?.(
+      input.text,
+      (evidence) => {
+        if (!deps.start(build(evidence), run.lifecycle)) run.dropped?.()
+      },
+      run.dropped,
+    )
   )
     return { accepted: true }
-  return deps.start(request)
+  return deps.start(request, run.lifecycle)
     ? { accepted: true }
     : { accepted: false, reason: 'busy', message: 'A requested answer is already running.' }
 }

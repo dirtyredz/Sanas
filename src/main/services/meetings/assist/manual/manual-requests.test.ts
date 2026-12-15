@@ -258,7 +258,7 @@ it('a typed request waits for its past-meeting evidence, then starts with it and
   expect(admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'about AS9' })).toEqual({
     accepted: true,
   })
-  expect(typedEvidence).toHaveBeenCalledWith('about AS9', expect.any(Function))
+  expect(typedEvidence).toHaveBeenCalledWith('about AS9', expect.any(Function), undefined)
   expect(deps.start).not.toHaveBeenCalled()
   dispatch(EVIDENCE)
   const req = vi.mocked(deps.start).mock.calls[0][0]
