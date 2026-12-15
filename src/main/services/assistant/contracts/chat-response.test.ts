@@ -42,10 +42,21 @@ describe('ChatResponseParser', () => {
     expect(parser.push('PLY>>>\nwhy')).toEqual({ suggestion: '**Say it**\n', reply: 'why' })
   })
 
-  it('releases reply text held as a possible separator', () => {
+  it('keeps a quoted inline separator as plain reply text, never a suggestion', () => {
+    const raw = `You could say ${REPLY_SEPARATOR} to split it, but I would not.`
+    for (let a = 1; a < raw.length; a++) {
+      const out = stream(raw, [a])
+      expect(out.suggestion).toBe('')
+      expect(out.reply).toBe(raw)
+    }
+    expect(new ChatResponseParser().finish(raw).response.status).toBe('missing-suggestion')
+  })
+
+  it('needs a newline after the separator before it is confirmed', () => {
     const parser = new ChatResponseParser()
-    parser.push(`a${REPLY_SEPARATOR}b <<<RE`)
-    expect(parser.push('D').reply).toBe('<<<RED')
+    expect(parser.push(`**Say it**\n${REPLY_SEPARATOR}`)).toEqual({ suggestion: '', reply: '' })
+    expect(parser.push('\r\nwhy')).toEqual({ suggestion: '**Say it**\n', reply: 'why' })
+    expect(splitChatResponse(`x\n${REPLY_SEPARATOR}`, true).suggestion).toBe('x\n')
   })
 
   it('reports a complete response', () => {
@@ -81,8 +92,9 @@ describe('ChatResponseParser', () => {
     expect(empty.finish('').response.status).toBe('empty')
   })
 
-  it('drops repeated separators from the reply', () => {
-    expect(splitChatResponse(`a${REPLY_SEPARATOR}b${REPLY_SEPARATOR}c`, true).reply).toBe('bc')
+  it('splits at the first standalone separator line only', () => {
+    const out = splitChatResponse(`a\n${REPLY_SEPARATOR}\nb ${REPLY_SEPARATOR} c`, true)
+    expect(out).toEqual({ suggestion: 'a\n', reply: `b ${REPLY_SEPARATOR} c` })
   })
 
   it('lets the provider full text supersede the streamed deltas at the end', () => {

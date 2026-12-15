@@ -295,6 +295,34 @@ it('a reply with no suggestion is partial: nothing stored, the reply kept, no se
   session.assistance.halt()
 })
 
+it('a reply quoting the separator inline (split across chunks) never becomes a suggestion', async () => {
+  const { session, events } = started()
+  const private1 = 'Between us, the budget is soft. '
+  f.scripts.push({
+    deltas: [private1 + 'You could type <<<RE', 'PLY>>> to split, but I would not.'],
+  })
+  session.sendChat(1, MESSAGE)
+  await flush()
+  expect(f.stored).toEqual([])
+  expect(
+    suggestionEvents()
+      .map((e) => e.text ?? '')
+      .join(''),
+  ).not.toContain('budget')
+  expect(JSON.stringify(f.broadcasts)).not.toContain('budget')
+  const turn = session.chat.snapshot(1).turns[0]
+  expect(turn.reply).toContain('the budget is soft')
+  expect(turn.reply).toContain('<<<REPLY>>>')
+  expect(suggestionEvents().filter((e) => e.kind === 'delta' || e.kind === 'done')).toEqual([])
+  expect(
+    events
+      .filter((e) => e.kind === 'reply-delta')
+      .map((e) => e.text)
+      .join(''),
+  ).toContain('the budget is soft')
+  session.assistance.halt()
+})
+
 it('a provider failure ends the turn failed, or partial when reply text already arrived', async () => {
   const { session } = started()
   f.scripts.push({ deltas: [], fail: 'overloaded' })
