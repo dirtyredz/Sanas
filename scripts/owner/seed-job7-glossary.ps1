@@ -5,8 +5,10 @@
 .DESCRIPTION
   Show (the default): copies the live Sanas database (plus its -wal/-shm) to a temp folder and lists, from the COPY
   only, which terms would be added and which are already present. Sanas may be running during a show run.
-  -Apply: refuses while any Sanas.exe runs, takes a cold timestamped backup next to the live DB (db + -wal/-shm),
-  then inserts only the missing terms into the glossary table in one transaction and reads them back.
+  -Apply: refuses while Sanas.exe, or any electron/node process whose command line mentions sanas, runs (checked
+  again once the lock is held). The seeder then takes an EXCLUSIVE SQLite lock on the live DB, holds it on one
+  connection through a timestamped backup next to the DB (db + -wal/-shm), the insert of only the missing terms
+  and the read-back, and commits. A Sanas started mid-apply gets SQLITE_BUSY. A refusal writes nothing.
   Job 7 must be named "CBC"; its name and every other job column are never written. Terms are colleagues and
   systems only (no plan-member names or PHI); the list lives in seed-job7-glossary.cjs. Re-running is a no-op.
   Runs from any directory. Logs to <repo>\.tmp\owner-runs\. Ends OK/FAILED.
@@ -43,9 +45,10 @@ if ($DryRun) {
   Complete-OwnerRun 0
 }
 
-function Invoke-Seeder([string]$SeedMode, [string]$Path) {
+function Invoke-Seeder([string]$SeedMode, [string]$Path, [string]$BackupBase = '') {
   $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  $lines = & $electron $seeder $SeedMode $Path 2>&1 | ForEach-Object { [string]$_ }
+  $seedArgs = @($seeder, $SeedMode, $Path); if ($BackupBase) { $seedArgs += $BackupBase }
+  $lines = & $electron @seedArgs 2>&1 | ForEach-Object { [string]$_ }
   $code = $LASTEXITCODE; $ErrorActionPreference = $prev
   $lines | ForEach-Object { Write-Log $_ }
   return $code
@@ -57,13 +60,9 @@ try {
   if ($Apply) {
     $stamp = Get-Date -Format 'yyyy-MM-dd-HHmmss'
     $backup = "$DbPath.bak-$stamp-before-job7-glossary"
-    foreach ($suffix in '', '-wal', '-shm') {
-      if (Test-Path -LiteralPath ($DbPath + $suffix)) { Copy-Item -LiteralPath ($DbPath + $suffix) -Destination ($backup + $suffix) }
-    }
-    Write-Log "Backup: $backup"
-    if (Get-Process -Name 'Sanas' -ErrorAction SilentlyContinue) { Complete-OwnerRun 1 'Sanas started during the backup; nothing written.' }
-    $code = Invoke-Seeder 'apply' $DbPath
-    if ($code -ne 0) { Complete-OwnerRun 2 "apply failed (exit $code); the backup is at $backup." }
+    Write-Log "Backup (taken by the seeder while it holds the exclusive lock): $backup"
+    $code = Invoke-Seeder 'apply' $DbPath $backup
+    if ($code -ne 0) { Complete-OwnerRun 2 "apply failed or refused (exit $code); nothing was written. A backup may exist at $backup." }
   } else {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('sanas-glossary-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { SpeakerIdentityStatus } from '@shared/meeting/speaker-identity'
 
 type ReadNames = (meetingId: number) => Promise<{ speaker: number; name: string }[]>
 interface Known {
@@ -52,13 +53,19 @@ export function loadSpeakerNames(
   }
 }
 
-/** Diarized other-speaker IDs heard so far (never the owner's own voice), in label order. */
+/**
+ * Diarized other-speaker IDs heard so far (never the owner's own voice), in label order. In mono
+ * the owner is whoever main has pinned this session (the same ids the transcript labels use);
+ * while a reconnect has left the owner's new voice unconfirmed, nobody is offered, since that
+ * voice cannot be told apart from the other speakers until it is pinned.
+ */
 export function nameableSpeakers(
   lines: readonly { speaker: number; isUser: boolean }[],
-  ownerIds?: readonly number[],
+  identity?: Pick<SpeakerIdentityStatus, 'identityNeedsConfirmation' | 'selectedSpeakerIds'>,
 ): number[] {
+  if (identity?.identityNeedsConfirmation) return []
   const isOwner = (l: { speaker: number; isUser: boolean }): boolean =>
-    ownerIds ? ownerIds.includes(l.speaker) : l.isUser
+    identity ? identity.selectedSpeakerIds.includes(l.speaker) : l.isUser
   return [
     ...new Set(lines.filter((l) => l.speaker >= 0 && !isOwner(l)).map((l) => l.speaker)),
   ].sort((a, b) => a - b)

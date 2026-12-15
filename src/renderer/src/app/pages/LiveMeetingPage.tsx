@@ -376,7 +376,7 @@ export function LiveMeetingPage({ visible = true }: { visible?: boolean }): Reac
       {active && state.meetingId !== null && (
         <SpeakerEditor
           meetingId={state.meetingId}
-          speakers={nameableSpeakers(lines, state.speakerIdentity?.selectedSpeakerIds)}
+          speakers={nameableSpeakers(lines, state.speakerIdentity)}
           names={speakerNames}
           onChanged={reloadSpeakerNames}
           merge={false}
