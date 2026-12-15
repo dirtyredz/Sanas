@@ -72,11 +72,11 @@ it('seeds no term the STT budget would drop', async () => {
   expect(fitKeyterms(all)).toEqual(all)
 })
 
-const sanas = { pid: 10, name: 'Sanas.exe', commandLine: 'C:\Program Files\Sanas\Sanas.exe' }
+const sanas = { pid: 10, name: 'Sanas.exe', commandLine: 'C:/Program Files/Sanas/Sanas.exe' }
 const devElectron = {
   pid: 11,
   name: 'electron.exe',
-  commandLine: 'C:\Users\dirty\projects\sanas\node_modules\electron\dist\electron.exe .',
+  commandLine: 'C:/Users/dirty/projects/sanas/node_modules/electron/dist/electron.exe .',
 }
 const otherElectron = {
   pid: 12,
@@ -124,7 +124,7 @@ describe('apply against a disposable file db', () => {
 
   it('seeds under an exclusive lock, backs up first, and locks other writers out meanwhile', () => {
     const db = connect()
-        const result = applyExclusive(db, dbPath, join(dir, 'bak'), () => [])
+    const result = applyExclusive(db, dbPath, join(dir, 'bak'), () => [])
     expect(result.add).toHaveLength(TERMS.length)
     expect(existsSync(join(dir, 'bak'))).toBe(true)
     const intruder = connect()
@@ -144,15 +144,13 @@ describe('apply against a disposable file db', () => {
     expect(glossaryCount()).toBe(0)
   })
 
-  it('refuses when a Sanas process is found, before or after the lock, leaving the glossary untouched', () => {
-    expect(() => applyExclusive(connect(), dbPath, join(dir, 'bak'), () => [devElectron])).toThrow(
-      /Sanas may be running/,
-    )
+  it('refuses when Sanas is found, before or after the lock, leaving the glossary untouched', () => {
+    const running = /Sanas may be running/
+    const before = (): (typeof sanas)[] => [devElectron]
+    expect(() => applyExclusive(connect(), dbPath, join(dir, 'bak'), before)).toThrow(running)
     let calls = 0
-    const startsLate = (): (typeof sanas)[] => (++calls > 1 ? [sanas] : [])
-    expect(() => applyExclusive(connect(), dbPath, join(dir, 'bak2'), startsLate)).toThrow(
-      /Sanas may be running/,
-    )
+    const late = (): (typeof sanas)[] => (++calls > 1 ? [sanas] : [])
+    expect(() => applyExclusive(connect(), dbPath, join(dir, 'bak2'), late)).toThrow(running)
     expect(existsSync(join(dir, 'bak2'))).toBe(false)
     expect(glossaryCount()).toBe(0)
   })
