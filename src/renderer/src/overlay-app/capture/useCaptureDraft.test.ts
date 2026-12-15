@@ -74,3 +74,11 @@ it('keeps a previous image silently when the file picker is cancelled', () => {
     ),
   ).toEqual({ ...meeting1, draft })
 })
+
+it('drops the image on a meeting change even after a failed replacement', () => {
+  const state = { ...meeting1, draft: view('first'), error: 'Try again' }
+  expect(captureDraftReducer(state, { type: 'meeting', meetingId: 2 })).toEqual({
+    ...EMPTY_CAPTURE_DRAFT,
+    meetingId: 2,
+  })
+})

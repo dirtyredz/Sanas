@@ -3,12 +3,13 @@ import type { ChatAdmission } from '@shared/live-controls/chat'
 import {
   attachmentAfterSend,
   composerAction,
+  pasteImage,
   composerReducer,
   submitComposer,
 } from './composer-state'
 
-it('clears the attached screen only when it was sent or has expired in main', () => {
-  expect(attachmentAfterSend({ accepted: true })).toBe('clear')
+it('clears the attached image only when it was sent or has expired in main', () => {
+  expect(attachmentAfterSend({ accepted: true, turnId: 1 })).toBe('clear')
   expect(
     attachmentAfterSend({ accepted: false, reason: 'attachment-expired', message: 'gone' }),
   ).toBe('clear')
@@ -33,7 +34,9 @@ it('retains the draft on rejection and failure, clearing only accepted admission
   })
   expect(rejected).toMatchObject({ draft: 'Question', pending: false, error: 'Busy' })
   expect(composerReducer(draft, { type: 'failure', message: 'offline' }).draft).toBe('Question')
-  expect(composerReducer(draft, { type: 'result', result: { accepted: true } })).toMatchObject({
+  expect(
+    composerReducer(draft, { type: 'result', result: { accepted: true, turnId: 1 } }),
+  ).toMatchObject({
     draft: '',
     pending: false,
   })
@@ -107,7 +110,7 @@ it.each(['busy', 'unavailable', 'attachment-expired', 'accepted'] as const)(
     const state = composerReducer({ draft: text, pending: true, error: '' }, outcome)
     expect(state.draft).toBe(text)
     if (reason === 'attachment-expired')
-      expect(state.error).toBe('Attachment expired ? attach it again')
+      expect(state.error).toBe('Attachment expired — attach it again')
   },
 )
 
@@ -141,3 +144,19 @@ it.each(['busy', 'unavailable', 'offline', 'accepted'] as const)(
     )
   },
 )
+
+it.each([
+  ['text/plain', false],
+  ['image/png', true],
+  ['image/jpeg', true],
+] as const)('handles %s paste', (type, image) => {
+  const calls: string[] = []
+  pasteImage(
+    {
+      clipboardData: { items: [{ type: 'text/plain' }, { type }] },
+      preventDefault: () => calls.push('prevent'),
+    },
+    () => calls.push('clipboard'),
+  )
+  expect(calls).toEqual(image ? ['prevent', 'clipboard'] : [])
+})
