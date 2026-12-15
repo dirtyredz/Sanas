@@ -81,7 +81,7 @@ const devElectron = {
 const otherElectron = {
   pid: 12,
   name: 'electron.exe',
-  commandLine: 'C:\Apps\Code\electron.exe --type=renderer',
+  commandLine: 'C:/Apps/Code/electron.exe --type=renderer',
 }
 
 it('process guard blocks packaged Sanas and any electron/node run of sanas, not unrelated ones or itself', () => {
