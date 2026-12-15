@@ -388,6 +388,7 @@ export function startMeeting(
       // a Start that never connected recorded nothing (no segments, no audio yet): drop the
       // row rather than keep an empty ended meeting whose typed context would block a merge
       assistance.halt()
+      live.endChat()
       deleteMeeting(id)
       setLiveMeeting(null)
       return setState({
@@ -506,6 +507,7 @@ export function stopMeeting(): Promise<MeetingState> {
     if (endedId !== null) {
       setLiveMeeting(null) // released first: a failure below must not strand the lifecycle
       capture.meetingChanged() // composer drafts go with the meeting; a capture in flight is dropped
+      live.endChat() // chat and steering are meeting memory only
       try {
         endMeeting(endedId)
       } catch (e) {
@@ -555,6 +557,12 @@ export const updateMeetingContext = liveControls.updateMeetingContext
 export const requestAssist = liveControls.requestAssist
 export const answerEveryQuestionState = liveControls.answerEveryQuestionState
 export const setAnswerEveryQuestion = liveControls.setAnswerEveryQuestion
+export const getChat = liveControls.getChat
+export const sendChat = liveControls.sendChat
+export const clearSteering = liveControls.clearSteering
+export const addChatPin = liveControls.addPin
+export const removeChatPin = liveControls.removePin
+export const subscribeChat = liveControls.subscribeChat
 
 /** Settings were saved. Only assistance keys concern live assistance — an overlay resize
  *  also saves settings and must not reset anything. */
