@@ -37,6 +37,7 @@ export const PAGE_SCRIPT = `(() => {
   window.__steer = {
     arm() { Object.assign(s, { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: true, base: suggestion().sig, baseTurns: turnNodes().length }) },
     get() { return { ...s, complete: s.t0 !== null && s.ackAt !== null && s.sugAt !== null && s.replyAt !== null } },
+    suggestionState() { const sg = suggestion(); const box = q('.suggestion-content'); return { sig: sg.sig, readable: sg.readable, length: box ? box.innerText.trim().length : 0 } },
     live() { const ta = area(); return !!ta && !ta.disabled },
     idle() { const ta = area(); return !!ta && !ta.readOnly && !document.querySelector('.chat-thread .updating') },
     composerEmpty() { const ta = area(); return !!ta && ta.value === '' },
@@ -47,18 +48,56 @@ export const PAGE_SCRIPT = `(() => {
       const r = el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     },
-    layout() {
+    compact() {
+      const inView = (sel) => { const el = q(sel); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1 }
+      return {
+        viewport: window.innerWidth + 'x' + window.innerHeight,
+        ...this.layoutCounts(),
+        actionsReachable: inView('.overlay-composer textarea') && inView('.composer-send') && inView('[aria-label="Add note"]'),
+      }
+    },
+    rectByText(sel, text) {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === text)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    pinTexts() { return [...document.querySelectorAll('.pin-popover .context-actions > span')].map((e) => e.textContent) },
+    pinPopoverText() { const d = q('[aria-label="Pinned context"]'); return d ? d.innerText : null },
+    layoutCounts() {
       const shown = (sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
-      const prev = q('[aria-label="Previous answer"]')
-      if (prev && !prev.disabled) prev.click()
-      const next = q('[aria-label="Next answer"]') || q('.new-answer')
-      if (next && !next.disabled) next.click()
-      const ta = area()
-      if (ta) ta.focus()
       return {
         primaryPanes: shown('section[aria-label="Suggestions"], section[aria-label="Agent chat"]').length,
         transcriptSurfaces: shown('[aria-label*="ranscript" i], [class*="transcript" i]').length,
+      }
+    },
+    async layout() {
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const selectedId = () => { const b = q('.suggestion-content'); return b ? b.getAttribute('data-answer-id') : null }
+      const forward = () => q('[aria-label="Next answer"]') || q('.new-answer')
+      const go = async (btn) => {
+        const target = btn.getAttribute('data-target-id')
+        btn.click()
+        await frames()
+        return target ? selectedId() === target : null
+      }
+      let selectionChanged = null
+      const prev = q('[aria-label="Previous answer"]')
+      const next = forward()
+      if (prev && !prev.disabled) {
+        selectionChanged = await go(prev)
+        const back = forward()
+        if (back && !back.disabled) back.click()
+      } else if (next && !next.disabled) {
+        selectionChanged = await go(next)
+      }
+      await frames()
+      const ta = area()
+      if (ta) ta.focus()
+      return {
+        ...this.layoutCounts(),
         navigationReturnsToTyping: !!ta && document.activeElement === ta,
+        navigationSelectionChanged: selectionChanged,
       }
     },
   }

@@ -6,7 +6,7 @@ Dry run by default: finds the installed app, prints the plan and exits OK withou
 With -Run it stops any running installed Sanas, relaunches it with a loopback-only debug port, attaches to the
 overlay, prompts you to start a real meeting, drives 1 warm-up + 3 steering submissions through the real UI,
 then Clear, a 120 s expiry and a new-meeting check. At the end it stops the debug instance and relaunches Sanas
-normally. Results (JSON + markdown + overlay screenshots) are written under .tmp/owner-runs/overlay-steering-<stamp>/.
+normally. Exit 0 = PASS (live advice relevance still needs your review), 2 = FAIL, 3 = INCOMPLETE (a leg skipped or unobserved), 1 = error. Results (JSON + markdown + overlay screenshots) are written under .tmp/owner-runs/overlay-steering-<stamp>/.
 Only timings, lengths and your own steer text are logged; screenshots show overlay content and stay on this PC.
 Requires a real meeting with your normal keys (provider charges apply). Never touches other apps.
 .PARAMETER Run
@@ -14,9 +14,9 @@ Execute the measurement. Without it the script is a dry run.
 .PARAMETER DryRun
 Explicit dry run (the default).
 .PARAMETER SkipExpiry
-Skip the 120 s expiry check (saves about 2.5 minutes).
+Skip the 120 s expiry check (saves about 2.5 minutes). The run then ends INCOMPLETE (exit 3), never PASS.
 .PARAMETER SkipNewMeeting
-Skip the stop-and-start-a-new-meeting check.
+Skip the stop-and-start-a-new-meeting check. The run then ends INCOMPLETE (exit 3), never PASS.
 .PARAMETER SteerText
 The steering message to send. Default is the owner's own wording.
 .PARAMETER Port
@@ -102,9 +102,10 @@ try {
   if ($SkipExpiry) { $probeArgs += '--skip-expiry' }
   if ($SkipNewMeeting) { $probeArgs += '--skip-new-meeting' }
   $code = Invoke-Native $node $probeArgs $script:RepoRoot
-  if ($code -eq 2) { $exitCode = 2; $reason = "Measured, but targets were not met. Read $outDir\results.md" }
+  if ($code -eq 2) { $exitCode = 2; $reason = "FAIL: measured, but a leg failed. Read $outDir\results.md" }
+  elseif ($code -eq 3) { $exitCode = 3; $reason = "INCOMPLETE: a leg was skipped or its evidence missing, so this is not a PASS. Read $outDir\results.md" }
   elseif ($code -ne 0) { throw 'The measurement did not complete.' }
-  else { Write-Log "Results: $outDir\results.md" }
+  else { Write-Log "PASS on every automated leg. Live relevance of the advice needs your review of the screenshots. Results: $outDir\results.md" }
   }
 } catch {
   Write-Log ('Operation failed: ' + $_.Exception.Message)

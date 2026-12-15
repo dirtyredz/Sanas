@@ -1,295 +1,880 @@
 ﻿<!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sanas · Overlay studies</title>
-<style>
-* { box-sizing:border-box }
-:root {
-  --accent:#5aa7a0; --bright:#86d3ca; --soft:rgba(90,167,160,.14);
-  --me:#d9b26f; --line:#28303a; --strong:#364050; --muted:#a1adbb; --text:#e4e8ed;
-  font:13px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
-  color:var(--text); background:#202730
-}
-body,h1,h2,p,figure { margin:0 }
-button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer }
-button:hover { background:#ffffff10 }
-button:focus-visible { outline:2px solid var(--bright) }
-nav,.group,.row,.icon,.chip,.send,.attachment,.tool,.brand { display:flex; align-items:center }
-nav { max-width:1220px; margin:auto; padding:26px 16px; gap:18px; flex-wrap:wrap }
-h1 { font-size:19px; margin-right:auto; font-weight:600 }
-.group { background:#11171d; padding:4px; border-radius:9px; flex-wrap:wrap }
-.group button { color:#bcc7d2; padding:6px 11px; border-radius:6px }
-.group [aria-pressed=true] { color:var(--bright); background:#243b3d; font-weight:600 }
-main { display:flex; justify-content:center; flex-wrap:wrap; gap:24px; padding:4px 0 32px }
-figcaption { display:flex; align-items:center; gap:10px; margin:0 0 12px; font-size:16px; font-weight:600 }
-figcaption span { color:var(--bright); font:13px Consolas,monospace }
-figcaption small { margin-left:auto; color:#bac4d0; font-size:12px; font-weight:400 }
-.panel {
-  width:380px; height:460px; display:grid; grid-template-rows:40px var(--top) 1fr;
-  border:1px solid rgba(90,167,160,.35); border-radius:12px; background:rgba(15,19,23,.93);
-  box-shadow:0 12px 40px #0004; position:relative; --top:210px
-}
-.thread { --top:146px }
-.rail { --top:177px }
-.tall { height:700px; --top:322px }
-.thread.tall { --top:211px }
-.rail.tall { --top:264px }
-.row { gap:7px }
-.push { margin-left:auto }
-svg { width:16px; height:16px; flex:none; vertical-align:middle }
-.icon { width:27px; height:27px; justify-content:center; border-radius:6px; color:var(--muted) }
-header { padding:0 7px 0 12px; border-bottom:1px solid var(--line); color:var(--muted); font-size:12px }
-.brand { gap:8px; color:var(--accent); font-size:13px; letter-spacing:.08em; font-weight:600 }
-.brand:before { content:''; background:#e05d5d; width:8px; height:8px; border-radius:50% }
-.grip { width:28px; height:10px; background:radial-gradient(circle,#4d5965 1px,transparent 1.2px) 0 0/5px 5px; margin:auto }
-.actions { gap:1px }
-.suggest,.chat,.messages { display:flex; flex-direction:column; min-height:0 }
-.suggest { padding:7px 13px 10px; background:rgba(90,167,160,.05); border-bottom:1px solid #344144 }
-h2 { font-size:13px; font-weight:600 }
-.suggest h2,.chat h2 { gap:6px }
-h2 svg,.agent svg { color:var(--accent) }
-.bar { min-height:28px }
-.history { font:12px Consolas,monospace; color:var(--muted); gap:0 }
-.history svg,.chip svg,.answer svg,.tool svg { width:14px; height:14px }
-.answer,.tool,.chip { gap:5px; font-size:12px; font-weight:600; border-radius:6px; padding:4px 8px }
-.answer,.chip { color:var(--bright); background:var(--soft) }
-.chip { font-size:11.5px; padding:3px 7px; width:fit-content; border-radius:14px }
-.chip b { font-weight:400; color:#a0bcb9 }
-.chip button { height:16px; width:17px; color:var(--bright) }
-.copy { flex:1; display:flex; flex-direction:column; justify-content:center; gap:8px }
-.lead { font-size:17px; font-weight:600; line-height:1.34; text-wrap:pretty }
-.detail { color:#c1ccd6; font-size:13.5px; text-wrap:pretty }
-.streaming:after,.draft:after { content:''; display:inline-block; height:1em; width:2px; background:var(--bright); vertical-align:-2px; margin-left:3px }
-.loading { color:var(--bright); font-size:11.5px; gap:5px }
-.loading:before { content:''; width:10px; height:10px; border:1.5px solid; border-right-color:transparent; border-radius:50% }
-.follow { border-top:1px solid #ffffff17; padding-top:12px; margin-top:6px; color:#cbd6de; font-size:14px }
-.follow strong { display:block; color:var(--accent); font-size:12px; margin-bottom:4px }
-.thread .suggest { background:none; padding-bottom:8px }
-.thread .lead { font-size:15.5px; border-left:2px solid var(--accent); padding-left:10px }
-.rail .suggest { margin:6px 9px 2px; border:1px solid #304044; border-radius:9px; padding:6px 10px 8px }
-.rail .lead { font-size:16px }
-.rail .copy { gap:5px }
-.chat { padding:5px 11px 10px; position:relative }
-.chat .bar { padding-left:2px }
-.chat .bar .icon { height:24px }
-.messages { flex:1; justify-content:center; gap:7px; padding:4px 2px 9px }
-.mine { align-self:flex-end; background:#d9b26f17; color:#ebcf9f; border-radius:10px 10px 2px 10px; padding:5px 9px }
-.agent { display:flex; gap:7px; align-items:flex-start }
-.agent svg { margin-top:2px }
-.tall .messages,.thread .messages { gap:13px; font-size:13.5px }
-.tall .mine,.thread .mine { padding:7px 10px }
-.tall.attached .messages,.thread .messages { gap:7px }
-.thread .mine { padding:5px 9px }
-.thread.tall:not(.attached) .messages { gap:12px }
-.thread .agent { background:#1b232a; border-radius:2px 10px 10px; padding:6px 9px; max-width:92% }
-.earlier { color:var(--muted); font-size:11px; justify-content:center }
-.earlier:before,.earlier:after { content:''; height:1px; flex:1; background:var(--line) }
-.composer { background:rgba(8,11,14,.55); border:1px solid var(--strong); border-radius:9px; padding:7px 7px 6px }
-.typing .composer { border-color:var(--accent); box-shadow:0 0 0 2px var(--soft) }
-.field { color:var(--muted); padding:0 3px; line-height:20px }
-.draft { color:var(--text) }
-.tools { gap:2px; margin-top:6px }
-.send { width:28px; height:28px; border-radius:7px; background:var(--accent); color:#0e1113; justify-content:center }
-.empty { background:#243237; color:#90a6aa }
-.tool { color:#b9c6d2; background:#1c242c; font-weight:500; height:27px }
-.tool.active,.active { background:var(--soft); color:var(--bright) }
-.attachments { gap:6px; margin-bottom:5px }
-.attachment { border:1px solid var(--strong); background:#1c2229; border-radius:5px; padding:3px 5px 3px 3px; gap:5px; font-size:11.5px }
-.attachment .thumb { width:34px; height:23px; border-radius:2px }
-.attachment .icon { width:16px; height:19px }
-.attachment .icon svg { width:13px }
-.rail .chat { padding-left:54px }
-.rail .composer { display:flex; flex-wrap:wrap; align-items:center }
-.rail .attachments { width:100% }
-.rail .field { font-size:12.5px }
-.rail .draft { max-width:257px }
-aside { position:absolute; top:9px; left:10px; bottom:10px; width:34px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 0; background:#1a2128; border-radius:8px }
-aside .icon { height:31px }
-.menu { position:absolute; bottom:53px; left:52px; width:177px; padding:6px; border:1px solid #41515b; border-radius:9px; background:#1c242c; box-shadow:0 8px 30px #0009; z-index:2 }
-.toolbar .menu { left:74px }
-.thread .menu { left:19px }
-.rail .menu { bottom:10px; left:49px }
-.chat:has(.grab) .messages { visibility:hidden }
-.chat:has(.grab) .composer { position:relative }
-.menu.grab { display:flex; width:auto; left:12px; right:12px; bottom:87px; padding:5px; gap:3px }
-.rail .menu.grab { left:54px; bottom:63px }
-.menu.grab button { flex:1; flex-direction:column; gap:4px; white-space:nowrap; font-size:12px }
-.menu.grab strong { display:none }
-.menu.grab button:first-of-type { background:var(--soft); color:var(--bright) }
-.attached .menu.grab { margin-bottom:34px }
-.panel:not(.tall,.toolbar,.attached) .chat:has(.grab) .messages { visibility:visible; padding-bottom:74px }
-.panel:not(.tall,.toolbar,.attached) .chat:has(.grab) .messages > :not(:last-child) { display:none }
-.tall .chat:has(.grab) .messages { visibility:visible; padding-bottom:90px }
-.tall .chat:has(.grab) .messages > :nth-last-child(n+3) { display:none }
-.menu strong { display:block; color:var(--muted); font-size:11.5px; padding:4px 8px }
-.menu button { width:100%; padding:7px 8px; border-radius:5px; gap:9px }
-.menu svg { color:var(--bright) }
-.hint { position:absolute; z-index:3; background:#303b47; padding:4px 8px; border-radius:5px; font-size:12px; pointer-events:none }
-.sheet { padding:24px; display:grid; grid-template-columns:repeat(3,380px); width:max-content; gap:24px }
-.single { display:block; padding:0; width:max-content }
-</style>
-<nav><h1>Sanas · Overlay studies</h1><div class="group" id="states"></div><div class="group" id="sizes"></div></nav>
-<main></main>
-<script>
-const paths = {
-  ghost:'M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z M9 10v2m6-2v2',
-  prefs:'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9 M9 4h4v4H9zM14 10h4v4h-4zM7 16h4v4H7z',
-  alert:'M12 3 2 21h20z M12 10v4m0 3v.2',
-  spark:'M10 3Q10 12 2 13q8 1 8 9 1-8 8-9-7-1-8-10zM19 2v6m-3-3h6',
-  chat:'M4 4h16q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 1-2zM8 9h9m-9 4h6',
-  bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
-  prev:'m15 6-6 6 6 6', next:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',
-  up:'M12 20V4m-7 7 7-7 7 7', x:'M6 6l12 12M6 18 18 6', plus:'M12 4v16M4 12h16',
-  steer:'M3 12h6q4 0 4-4V3m-4 4 4-4 4 4M9 12q4 0 4 4v4m-4-4 4 4 4-4',
-  people:'M10 4a3.5 3.5 0 1 0 .1 0M2 20q0-6 8-6t8 6M16 4q6 3 0 7m2 3q4 1 4 6',
-  image:'M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 5M14 7a1.5 1.5 0 1 0 .1 0',
-  paste:'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h6',
-  screen:'M2 4h20v13H2zM12 17v4m-5 0h10',
-  window:'M2 4h20v16H2zM2 9h20M6 6.5h.2',
-  region:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12h8m-4-4v8',
-  note:'M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8m-8 4h4',
-  pin:'M14 2l8 8-3 1-4 5v4L4 9h4l5-4zM9 15l-7 7',
-  doc:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6',
-  slides:'M2 4h20M4 4v12h16V4M12 16v3m-4 3 4-3 4 3M8 12l3-3 3 2 3-3',
-  layers:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'
-}
-const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sanas · Overlay studies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --accent: #5aa7a0;
+      --bright: #86d3ca;
+      --soft: rgba(90, 167, 160, 0.14);
+      --me: #d9b26f;
+      --line: #28303a;
+      --strong: #364050;
+      --muted: #a1adbb;
+      --text: #e4e8ed;
+      font:
+        13px/1.45 'Segoe UI Variable Text',
+        'Segoe UI',
+        system-ui,
+        sans-serif;
+      color: var(--text);
+      background: #202730;
+    }
+    body,
+    h1,
+    h2,
+    p,
+    figure {
+      margin: 0;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #ffffff10;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--bright);
+    }
+    nav,
+    .group,
+    .row,
+    .icon,
+    .chip,
+    .send,
+    .attachment,
+    .tool,
+    .brand {
+      display: flex;
+      align-items: center;
+    }
+    nav {
+      max-width: 1220px;
+      margin: auto;
+      padding: 26px 16px;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 19px;
+      margin-right: auto;
+      font-weight: 600;
+    }
+    .group {
+      background: #11171d;
+      padding: 4px;
+      border-radius: 9px;
+      flex-wrap: wrap;
+    }
+    .group button {
+      color: #bcc7d2;
+      padding: 6px 11px;
+      border-radius: 6px;
+    }
+    .group [aria-pressed='true'] {
+      color: var(--bright);
+      background: #243b3d;
+      font-weight: 600;
+    }
+    main {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      padding: 4px 0 32px;
+    }
+    figcaption {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    figcaption span {
+      color: var(--bright);
+      font:
+        13px Consolas,
+        monospace;
+    }
+    figcaption small {
+      margin-left: auto;
+      color: #bac4d0;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    .panel {
+      width: 380px;
+      height: 460px;
+      display: grid;
+      grid-template-rows: 40px var(--top) 1fr;
+      border: 1px solid rgba(90, 167, 160, 0.35);
+      border-radius: 12px;
+      background: rgba(15, 19, 23, 0.93);
+      box-shadow: 0 12px 40px #0004;
+      position: relative;
+      --top: 210px;
+    }
+    .thread {
+      --top: 146px;
+    }
+    .rail {
+      --top: 177px;
+    }
+    .tall {
+      height: 700px;
+      --top: 322px;
+    }
+    .thread.tall {
+      --top: 211px;
+    }
+    .rail.tall {
+      --top: 264px;
+    }
+    .row {
+      gap: 7px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      vertical-align: middle;
+    }
+    .icon {
+      width: 27px;
+      height: 27px;
+      justify-content: center;
+      border-radius: 6px;
+      color: var(--muted);
+    }
+    header {
+      padding: 0 7px 0 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .brand {
+      gap: 8px;
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+    .brand:before {
+      content: '';
+      background: #e05d5d;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .grip {
+      width: 28px;
+      height: 10px;
+      background: radial-gradient(circle, #4d5965 1px, transparent 1.2px) 0 0/5px 5px;
+      margin: auto;
+    }
+    .actions {
+      gap: 1px;
+    }
+    .suggest,
+    .chat,
+    .messages {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .suggest {
+      padding: 7px 13px 10px;
+      background: rgba(90, 167, 160, 0.05);
+      border-bottom: 1px solid #344144;
+    }
+    h2 {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .suggest h2,
+    .chat h2 {
+      gap: 6px;
+    }
+    h2 svg,
+    .agent svg {
+      color: var(--accent);
+    }
+    .bar {
+      min-height: 28px;
+    }
+    .history {
+      font:
+        12px Consolas,
+        monospace;
+      color: var(--muted);
+      gap: 0;
+    }
+    .history svg,
+    .chip svg,
+    .answer svg,
+    .tool svg {
+      width: 14px;
+      height: 14px;
+    }
+    .answer,
+    .tool,
+    .chip {
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 4px 8px;
+    }
+    .answer,
+    .chip {
+      color: var(--bright);
+      background: var(--soft);
+    }
+    .chip {
+      font-size: 11.5px;
+      padding: 3px 7px;
+      width: fit-content;
+      border-radius: 14px;
+    }
+    .chip b {
+      font-weight: 400;
+      color: #a0bcb9;
+    }
+    .chip button {
+      height: 16px;
+      width: 17px;
+      color: var(--bright);
+    }
+    .copy {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+    .lead {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.34;
+      text-wrap: pretty;
+    }
+    .detail {
+      color: #c1ccd6;
+      font-size: 13.5px;
+      text-wrap: pretty;
+    }
+    .streaming:after,
+    .draft:after {
+      content: '';
+      display: inline-block;
+      height: 1em;
+      width: 2px;
+      background: var(--bright);
+      vertical-align: -2px;
+      margin-left: 3px;
+    }
+    .loading {
+      color: var(--bright);
+      font-size: 11.5px;
+      gap: 5px;
+    }
+    .loading:before {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid;
+      border-right-color: transparent;
+      border-radius: 50%;
+    }
+    .follow {
+      border-top: 1px solid #ffffff17;
+      padding-top: 12px;
+      margin-top: 6px;
+      color: #cbd6de;
+      font-size: 14px;
+    }
+    .follow strong {
+      display: block;
+      color: var(--accent);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .thread .suggest {
+      background: none;
+      padding-bottom: 8px;
+    }
+    .thread .lead {
+      font-size: 15.5px;
+      border-left: 2px solid var(--accent);
+      padding-left: 10px;
+    }
+    .rail .suggest {
+      margin: 6px 9px 2px;
+      border: 1px solid #304044;
+      border-radius: 9px;
+      padding: 6px 10px 8px;
+    }
+    .rail .lead {
+      font-size: 16px;
+    }
+    .rail .copy {
+      gap: 5px;
+    }
+    .chat {
+      padding: 5px 11px 10px;
+      position: relative;
+    }
+    .chat .bar {
+      padding-left: 2px;
+    }
+    .chat .bar .icon {
+      height: 24px;
+    }
+    .messages {
+      flex: 1;
+      justify-content: center;
+      gap: 7px;
+      padding: 4px 2px 9px;
+    }
+    .mine {
+      align-self: flex-end;
+      background: #d9b26f17;
+      color: #ebcf9f;
+      border-radius: 10px 10px 2px 10px;
+      padding: 5px 9px;
+    }
+    .agent {
+      display: flex;
+      gap: 7px;
+      align-items: flex-start;
+    }
+    .agent svg {
+      margin-top: 2px;
+    }
+    .tall .messages,
+    .thread .messages {
+      gap: 13px;
+      font-size: 13.5px;
+    }
+    .tall .mine,
+    .thread .mine {
+      padding: 7px 10px;
+    }
+    .tall.attached .messages,
+    .thread .messages {
+      gap: 7px;
+    }
+    .thread .mine {
+      padding: 5px 9px;
+    }
+    .thread.tall:not(.attached) .messages {
+      gap: 12px;
+    }
+    .thread .agent {
+      background: #1b232a;
+      border-radius: 2px 10px 10px;
+      padding: 6px 9px;
+      max-width: 92%;
+    }
+    .earlier {
+      color: var(--muted);
+      font-size: 11px;
+      justify-content: center;
+    }
+    .earlier:before,
+    .earlier:after {
+      content: '';
+      height: 1px;
+      flex: 1;
+      background: var(--line);
+    }
+    .composer {
+      background: rgba(8, 11, 14, 0.55);
+      border: 1px solid var(--strong);
+      border-radius: 9px;
+      padding: 7px 7px 6px;
+    }
+    .typing .composer {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--soft);
+    }
+    .field {
+      color: var(--muted);
+      padding: 0 3px;
+      line-height: 20px;
+    }
+    .draft {
+      color: var(--text);
+    }
+    .tools {
+      gap: 2px;
+      margin-top: 6px;
+    }
+    .send {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #0e1113;
+      justify-content: center;
+    }
+    .empty {
+      background: #243237;
+      color: #90a6aa;
+    }
+    .tool {
+      color: #b9c6d2;
+      background: #1c242c;
+      font-weight: 500;
+      height: 27px;
+    }
+    .tool.active,
+    .active {
+      background: var(--soft);
+      color: var(--bright);
+    }
+    .attachments {
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .attachment {
+      border: 1px solid var(--strong);
+      background: #1c2229;
+      border-radius: 5px;
+      padding: 3px 5px 3px 3px;
+      gap: 5px;
+      font-size: 11.5px;
+    }
+    .attachment .thumb {
+      width: 34px;
+      height: 23px;
+      border-radius: 2px;
+    }
+    .attachment .icon {
+      width: 16px;
+      height: 19px;
+    }
+    .attachment .icon svg {
+      width: 13px;
+    }
+    .rail .chat {
+      padding-left: 54px;
+    }
+    .rail .composer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .rail .attachments {
+      width: 100%;
+    }
+    .rail .field {
+      font-size: 12.5px;
+    }
+    .rail .draft {
+      max-width: 257px;
+    }
+    aside {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      bottom: 10px;
+      width: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 3px 0;
+      background: #1a2128;
+      border-radius: 8px;
+    }
+    aside .icon {
+      height: 31px;
+    }
+    .menu {
+      position: absolute;
+      bottom: 53px;
+      left: 52px;
+      width: 177px;
+      padding: 6px;
+      border: 1px solid #41515b;
+      border-radius: 9px;
+      background: #1c242c;
+      box-shadow: 0 8px 30px #0009;
+      z-index: 2;
+    }
+    .toolbar .menu {
+      left: 74px;
+    }
+    .thread .menu {
+      left: 19px;
+    }
+    .rail .menu {
+      bottom: 10px;
+      left: 49px;
+    }
+    .chat:has(.grab) .messages {
+      visibility: hidden;
+    }
+    .chat:has(.grab) .composer {
+      position: relative;
+    }
+    .menu.grab {
+      display: flex;
+      width: auto;
+      left: 12px;
+      right: 12px;
+      bottom: 87px;
+      padding: 5px;
+      gap: 3px;
+    }
+    .rail .menu.grab {
+      left: 54px;
+      bottom: 63px;
+    }
+    .menu.grab button {
+      flex: 1;
+      flex-direction: column;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .menu.grab strong {
+      display: none;
+    }
+    .menu.grab button:first-of-type {
+      background: var(--soft);
+      color: var(--bright);
+    }
+    .attached .menu.grab {
+      margin-bottom: 34px;
+    }
+    .panel:not(.tall, .toolbar, .attached) .chat:has(.grab) .messages {
+      visibility: visible;
+      padding-bottom: 74px;
+    }
+    .panel:not(.tall, .toolbar, .attached) .chat:has(.grab) .messages > :not(:last-child) {
+      display: none;
+    }
+    .tall .chat:has(.grab) .messages {
+      visibility: visible;
+      padding-bottom: 90px;
+    }
+    .tall .chat:has(.grab) .messages > :nth-last-child(n + 3) {
+      display: none;
+    }
+    .menu strong {
+      display: block;
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 4px 8px;
+    }
+    .menu button {
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: 5px;
+      gap: 9px;
+    }
+    .menu svg {
+      color: var(--bright);
+    }
+    .hint {
+      position: absolute;
+      z-index: 3;
+      background: #303b47;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .sheet {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 380px);
+      width: max-content;
+      gap: 24px;
+    }
+    .single {
+      display: block;
+      padding: 0;
+      width: max-content;
+    }
+  </style>
+  <nav>
+    <h1>Sanas · Overlay studies</h1>
+    <div class="group" id="states"></div>
+    <div class="group" id="sizes"></div>
+  </nav>
+  <main></main>
+  <script>
+    const paths = {
+      ghost: 'M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3z M9 10v2m6-2v2',
+      prefs: 'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9 M9 4h4v4H9zM14 10h4v4h-4zM7 16h4v4H7z',
+      alert: 'M12 3 2 21h20z M12 10v4m0 3v.2',
+      spark: 'M10 3Q10 12 2 13q8 1 8 9 1-8 8-9-7-1-8-10zM19 2v6m-3-3h6',
+      chat: 'M4 4h16q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 1-2zM8 9h9m-9 4h6',
+      bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
+      prev: 'm15 6-6 6 6 6',
+      next: 'm9 6 6 6-6 6',
+      down: 'm6 9 6 6 6-6',
+      up: 'M12 20V4m-7 7 7-7 7 7',
+      x: 'M6 6l12 12M6 18 18 6',
+      plus: 'M12 4v16M4 12h16',
+      steer: 'M3 12h6q4 0 4-4V3m-4 4 4-4 4 4M9 12q4 0 4 4v4m-4-4 4 4 4-4',
+      people: 'M10 4a3.5 3.5 0 1 0 .1 0M2 20q0-6 8-6t8 6M16 4q6 3 0 7m2 3q4 1 4 6',
+      image: 'M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 5M14 7a1.5 1.5 0 1 0 .1 0',
+      paste: 'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h6',
+      screen: 'M2 4h20v13H2zM12 17v4m-5 0h10',
+      window: 'M2 4h20v16H2zM2 9h20M6 6.5h.2',
+      region: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12h8m-4-4v8',
+      note: 'M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8m-8 4h4',
+      pin: 'M14 2l8 8-3 1-4 5v4L4 9h4l5-4zM9 15l-7 7',
+      doc: 'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6',
+      slides: 'M2 4h20M4 4v12h16V4M12 16v3m-4 3 4-3 4 3M8 12l3-3 3 2 3-3',
+      layers: 'm2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+    }
+    const svg = (
+      name,
+    ) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
-const icon = (name,label,cls='') => `<button class="icon ${cls}" aria-label="${label}" data-icon="${name}">${svg(name)}</button>`
-const context = { image:'Attach image', paste:'Paste image', screen:'Take screen grab', note:'Add note',
-  pin:'Pin text', doc:'Attach document', slides:'Attach slide' }
-const capture = { screen:'Whole screen', window:'Window', region:'Region' }
-const variants = { toolbar:'Suggestion first', thread:'Chat first', rail:'Side rail' }
-const states = { idle:'Idle', typing:'Typing', updating:'Updating', attached:'Attached', capture:'Screen grab' }
-const instruction = 'conversation shifting, be more proactive'
-const main = document.querySelector('main')
-let state = 'updating', size = 460
+    const icon = (name, label, cls = '') =>
+      `<button class="icon ${cls}" aria-label="${label}" data-icon="${name}">${svg(name)}</button>`
+    const context = {
+      image: 'Attach image',
+      paste: 'Paste image',
+      screen: 'Take screen grab',
+      note: 'Add note',
+      pin: 'Pin text',
+      doc: 'Attach document',
+      slides: 'Attach slide',
+    }
+    const capture = { screen: 'Whole screen', window: 'Window', region: 'Region' }
+    const variants = { toolbar: 'Suggestion first', thread: 'Chat first', rail: 'Side rail' }
+    const states = {
+      idle: 'Idle',
+      typing: 'Typing',
+      updating: 'Updating',
+      attached: 'Attached',
+      capture: 'Screen grab',
+    }
+    const instruction = 'conversation shifting, be more proactive'
+    const main = document.querySelector('main')
+    let state = 'updating',
+      size = 460
 
-function menu(grab) {
-  const items = grab ? capture : context
-  return `<div class="menu ${grab?'grab':''}"><strong>${grab?'Take screen grab':'Add context'}</strong>
-    ${Object.entries(items).map(([key,label])=>`<button class="row" data-option="${key}">${svg(key)}${label}</button>`).join('')}
+    function menu(grab) {
+      const items = grab ? capture : context
+      return `<div class="menu ${grab ? 'grab' : ''}"><strong>${grab ? 'Take screen grab' : 'Add context'}</strong>
+    ${Object.entries(items)
+      .map(
+        ([key, label]) => `<button class="row" data-option="${key}">${svg(key)}${label}</button>`,
+      )
+      .join('')}
     </div>`
-}
+    }
 
-function attachments() {
-  const previews = [
-    ['Pilot.png','<rect width="34" height="23" fill="#f0f4f7"/><path stroke="#3c727b" stroke-width="2" d="M4 5h12M5 19v-6m5 6v-8m5 8v-5m5 5V9m5 10V6"/>'],
-    ['Screen grab','<rect width="34" height="23" fill="#d3d9e7"/><path fill="#465576" d="M0 0h34v4H6v19H0z"/><path stroke="#5b71c3" stroke-width="3" d="M9 8h11m-6 5h10m-5 5h12"/>']
-  ]
-  return `<div class="row attachments">${previews.map(([name,art])=>`<div class="attachment">
-    <svg class="thumb" viewBox="0 0 34 23">${art}</svg>${name}${icon('x','Remove '+name)}</div>`).join('')}</div>`
-}
+    function attachments() {
+      const previews = [
+        [
+          'Pilot.png',
+          '<rect width="34" height="23" fill="#f0f4f7"/><path stroke="#3c727b" stroke-width="2" d="M4 5h12M5 19v-6m5 6v-8m5 8v-5m5 5V9m5 10V6"/>',
+        ],
+        [
+          'Screen grab',
+          '<rect width="34" height="23" fill="#d3d9e7"/><path fill="#465576" d="M0 0h34v4H6v19H0z"/><path stroke="#5b71c3" stroke-width="3" d="M9 8h11m-6 5h10m-5 5h12"/>',
+        ],
+      ]
+      return `<div class="row attachments">${previews
+        .map(
+          ([name, art]) => `<div class="attachment">
+    <svg class="thumb" viewBox="0 0 34 23">${art}</svg>${name}${icon('x', 'Remove ' + name)}</div>`,
+        )
+        .join('')}</div>`
+    }
 
-function panel(v,s,h) {
-  const tall = h===700, rail = v==='rail', thread = v==='thread'
-  const updating = s==='updating', attached = s==='attached', typing = s==='typing', grab = s==='capture'
-  const guided = updating || attached
-  const chip = guided ? `<div class="chip">${svg('steer')}<b>Steering</b> Be more proactive${icon('x','Clear steering')}</div>` : ''
-  const history = `<div class="row history">${icon('prev','Previous suggestion')}3 / 3${icon('next','Next suggestion')}</div>`
-  const answer = `<button class="row answer">${svg('bolt')}Answer now</button>`
-  const status = updating ? '<span class="row loading">Updating</span>' : ''
-  const lead = guided ? 'Let’s start with ten seats on Monday. Can we review the results together on Friday?' :
-    'Which part of the rollout feels riskiest for your team right now?'
-  const detail = guided ? 'I’ll send a one-page pilot plan this afternoon.' :
-    'Give them room to explain what’s holding up approval.'
-  const mine = msg => `<div class="mine">${msg}</div>`
-  const agent = msg => `<div class="agent">${svg('spark')}<span>${msg}</span></div>`
-  const buttons = Object.entries(context).map(([key,label])=>
-    key==='screen' && !rail ? `<button class="tool ${grab?'active':''}" data-icon="screen">${svg(key)}Grab${svg('down')}</button>` :
-      icon(key,label,grab && key==='screen'?'active':'')).join('')
-  const send = `<button class="send push ${typing||attached?'':'empty'}" aria-label="Send">${svg('up')}</button>`
-  return `<article class="panel ${v} ${s} ${tall?'tall':''}">
+    function panel(v, s, h) {
+      const tall = h === 700,
+        rail = v === 'rail',
+        thread = v === 'thread'
+      const updating = s === 'updating',
+        attached = s === 'attached',
+        typing = s === 'typing',
+        grab = s === 'capture'
+      const guided = updating || attached
+      const chip = guided
+        ? `<div class="chip">${svg('steer')}<b>Steering</b> Be more proactive${icon('x', 'Clear steering')}</div>`
+        : ''
+      const history = `<div class="row history">${icon('prev', 'Previous suggestion')}3 / 3${icon('next', 'Next suggestion')}</div>`
+      const answer = `<button class="row answer">${svg('bolt')}Answer now</button>`
+      const status = updating ? '<span class="row loading">Updating</span>' : ''
+      const lead = guided
+        ? 'Let’s start with ten seats on Monday. Can we review the results together on Friday?'
+        : 'Which part of the rollout feels riskiest for your team right now?'
+      const detail = guided
+        ? 'I’ll send a one-page pilot plan this afternoon.'
+        : 'Give them room to explain what’s holding up approval.'
+      const mine = (msg) => `<div class="mine">${msg}</div>`
+      const agent = (msg) => `<div class="agent">${svg('spark')}<span>${msg}</span></div>`
+      const buttons = Object.entries(context)
+        .map(([key, label]) =>
+          key === 'screen' && !rail
+            ? `<button class="tool ${grab ? 'active' : ''}" data-icon="screen">${svg(key)}Grab${svg('down')}</button>`
+            : icon(key, label, grab && key === 'screen' ? 'active' : ''),
+        )
+        .join('')
+      const send = `<button class="send push ${typing || attached ? '' : 'empty'}" aria-label="Send">${svg('up')}</button>`
+      return `<article class="panel ${v} ${s} ${tall ? 'tall' : ''}">
     <header class="row"><div class="brand">SANAS</div>Live · 18:42<div class="grip"></div>
-      <div class="row actions">${icon('alert','Warnings')}${icon('ghost','Ghost mode')}${icon('prefs','Preferences')}</div>
+      <div class="row actions">${icon('alert', 'Warnings')}${icon('ghost', 'Ghost mode')}${icon('prefs', 'Preferences')}</div>
     </header>
     <section class="suggest">
       <div class="bar row"><h2 class="row">${svg('spark')}Suggestions</h2>${status}
-        <div class="push"></div>${thread?answer:history}</div>
-      ${!rail && !thread && guided?chip:''}
+        <div class="push"></div>${thread ? answer : history}</div>
+      ${!rail && !thread && guided ? chip : ''}
       <div class="copy">
-        <div class="lead ${updating && thread && !tall?'streaming':''}">${lead}</div>
-        ${!thread || tall?`<div class="detail ${updating?'streaming':''}">${detail}</div>`:''}
-        ${tall && !thread?`<div class="follow"><strong>Follow up</strong>${guided?
-          'Who should join us on Friday to make the rollout decision?' : 'What would you need to see in a pilot to feel comfortable expanding it?'}</div>`:''}
+        <div class="lead ${updating && thread && !tall ? 'streaming' : ''}">${lead}</div>
+        ${!thread || tall ? `<div class="detail ${updating ? 'streaming' : ''}">${detail}</div>` : ''}
+        ${
+          tall && !thread
+            ? `<div class="follow"><strong>Follow up</strong>${
+                guided
+                  ? 'Who should join us on Friday to make the rollout decision?'
+                  : 'What would you need to see in a pilot to feel comfortable expanding it?'
+              }</div>`
+            : ''
+        }
       </div>
       <div class="row">
-        ${thread||rail?chip:''}
-        ${!guided || (!thread && !rail)?`<button class="tool">${svg('people')}Ask audience</button>`:''}
-        <div class="push"></div>${thread?history:answer}
+        ${thread || rail ? chip : ''}
+        ${!guided || (!thread && !rail) ? `<button class="tool">${svg('people')}Ask audience</button>` : ''}
+        <div class="push"></div>${thread ? history : answer}
       </div>
     </section>
     <section class="chat">
       <div class="row bar"><h2 class="row">${svg('chat')}Agent chat</h2><div class="push"></div>
-        ${guided && (thread||rail)?icon('people','Ask audience'):''}
-        ${icon('layers','Meeting context')}${icon('slides','Slides')}</div>
-      ${rail?`<aside>${buttons}</aside>`:''}
+        ${guided && (thread || rail) ? icon('people', 'Ask audience') : ''}
+        ${icon('layers', 'Meeting context')}${icon('slides', 'Slides')}</div>
+      ${rail ? `<aside>${buttons}</aside>` : ''}
       <div class="messages">
-        ${tall?`<div class="earlier row">18:36</div>${mine('What did we agree to last time?')}
-          ${agent('A small pilot first. They want to check support volume before adding more seats.')}`:''}
-        ${(tall && (thread||rail)) || (thread && !attached) ?
-          mine('Who signs off?')+agent('Maya owns the rollout decision.'):''}
-        ${mine(guided?instruction:'What should I ask Maya?')}
-        ${agent(guided?'I’ll lead with a pilot and ask for a date.':'Ask what’s blocking a wider rollout.')}
+        ${
+          tall
+            ? `<div class="earlier row">18:36</div>${mine('What did we agree to last time?')}
+          ${agent('A small pilot first. They want to check support volume before adding more seats.')}`
+            : ''
+        }
+        ${
+          (tall && (thread || rail)) || (thread && !attached)
+            ? mine('Who signs off?') + agent('Maya owns the rollout decision.')
+            : ''
+        }
+        ${mine(guided ? instruction : 'What should I ask Maya?')}
+        ${agent(guided ? 'I’ll lead with a pilot and ask for a date.' : 'Ask what’s blocking a wider rollout.')}
       </div>
       <div class="composer">
-        ${attached?attachments():''}
-        <div class="field ${typing?'draft':''}">${typing?instruction:attached?'Compare these two plans':'Ask or steer suggestions…'}</div>
-        ${rail?send:`<div class="row tools">${thread?
-          icon('plus','Add context')+`<button class="tool ${grab?'active':''}" data-icon="screen">${svg('screen')}Screen grab${svg('down')}</button>`:buttons}${send}</div>`}
+        ${attached ? attachments() : ''}
+        <div class="field ${typing ? 'draft' : ''}">${typing ? instruction : attached ? 'Compare these two plans' : 'Ask or steer suggestions…'}</div>
+        ${
+          rail
+            ? send
+            : `<div class="row tools">${
+                thread
+                  ? icon('plus', 'Add context') +
+                    `<button class="tool ${grab ? 'active' : ''}" data-icon="screen">${svg('screen')}Screen grab${svg('down')}</button>`
+                  : buttons
+              }${send}</div>`
+        }
       </div>
-      ${grab?menu(true):''}
+      ${grab ? menu(true) : ''}
     </section>
   </article>`
-}
+    }
 
-function render(mode='review',variant) {
-  const single = mode==='single', sheet = mode==='sheet'
-  document.querySelector('nav').style.display = mode==='review'?'flex':'none'
-  main.className = mode==='review'?'':mode
-  if (single) { main.innerHTML = panel(variant,state,size); return }
-  for (const [id,entries,value] of [['states',states,state],['sizes',{460:'380 × 460',700:'380 × 700'},size]]) {
-    document.getElementById(id).innerHTML = Object.entries(entries).map(([key,label])=>
-      `<button data-key="${key}" aria-pressed="${key==value}">${label}</button>`).join('')
-  }
-  main.innerHTML = (sheet?[460,700]:[size]).map(h=>Object.entries(variants).map(([key,label],i)=>
-    `<figure><figcaption><span>0${i+1}</span>${label}<small>${['Toolbar','+ Menu','Vertical tools'][i]} · 380 × ${h}</small></figcaption>
-      ${panel(key,state,h)}</figure>`).join('')).join('')
-}
-document.addEventListener('click',e=>{
-  const btn = e.target.closest('button')
-  if (btn?.dataset.key) {
-    if (btn.parentElement.id==='states') state=btn.dataset.key
-    else size=Number(btn.dataset.key)
+    function render(mode = 'review', variant) {
+      const single = mode === 'single',
+        sheet = mode === 'sheet'
+      document.querySelector('nav').style.display = mode === 'review' ? 'flex' : 'none'
+      main.className = mode === 'review' ? '' : mode
+      if (single) {
+        main.innerHTML = panel(variant, state, size)
+        return
+      }
+      for (const [id, entries, value] of [
+        ['states', states, state],
+        ['sizes', { 460: '380 × 460', 700: '380 × 700' }, size],
+      ]) {
+        document.getElementById(id).innerHTML = Object.entries(entries)
+          .map(
+            ([key, label]) =>
+              `<button data-key="${key}" aria-pressed="${key == value}">${label}</button>`,
+          )
+          .join('')
+      }
+      main.innerHTML = (sheet ? [460, 700] : [size])
+        .map((h) =>
+          Object.entries(variants)
+            .map(
+              ([key, label], i) =>
+                `<figure><figcaption><span>0${i + 1}</span>${label}<small>${['Toolbar', '+ Menu', 'Vertical tools'][i]} · 380 × ${h}</small></figcaption>
+      ${panel(key, state, h)}</figure>`,
+            )
+            .join(''),
+        )
+        .join('')
+    }
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button')
+      if (btn?.dataset.key) {
+        if (btn.parentElement.id === 'states') state = btn.dataset.key
+        else size = Number(btn.dataset.key)
+        render()
+        document.querySelector(`[data-key="${btn.dataset.key}"]`).focus()
+        return
+      }
+      const chat = btn?.closest('.chat')
+      const open = chat?.querySelector('.menu')
+      const add = btn?.dataset.icon === 'plus'
+      const grab =
+        btn?.dataset.icon === 'screen' ||
+        (btn?.dataset.option === 'screen' && open?.textContent.includes('Add context'))
+      const close =
+        open &&
+        (add
+          ? open.textContent.includes('Add context')
+          : open.textContent.includes('Take screen grab'))
+      document.querySelectorAll('.menu,.hint').forEach((el) => el.remove())
+      if (chat && !close && (add || grab)) chat.insertAdjacentHTML('beforeend', menu(grab))
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') document.querySelectorAll('.menu,.hint').forEach((el) => el.remove())
+    })
+    main.addEventListener('mouseover', (e) => {
+      const btn = e.target.closest('.icon')
+      document.querySelector('.hint')?.remove()
+      if (!btn) return
+      const panel = btn.closest('.panel'),
+        box = panel.getBoundingClientRect(),
+        b = btn.getBoundingClientRect()
+      const tip = document.createElement('div')
+      tip.className = 'hint'
+      tip.textContent = btn.getAttribute('aria-label')
+      panel.append(tip)
+      tip.style.left = Math.max(4, Math.min(b.left - box.left, 370 - tip.offsetWidth)) + 'px'
+      tip.style.top = (b.top - box.top < 34 ? b.bottom - box.top : b.top - box.top - 29) + 'px'
+    })
+    main.onmouseleave = () => document.querySelector('.hint')?.remove()
     render()
-    document.querySelector(`[data-key="${btn.dataset.key}"]`).focus()
-    return
-  }
-  const chat = btn?.closest('.chat')
-  const open = chat?.querySelector('.menu')
-  const add = btn?.dataset.icon==='plus'
-  const grab = btn?.dataset.icon==='screen' || btn?.dataset.option==='screen' && open?.textContent.includes('Add context')
-  const close = open && (add ? open.textContent.includes('Add context') : open.textContent.includes('Take screen grab'))
-  document.querySelectorAll('.menu,.hint').forEach(el=>el.remove())
-  if (chat && !close && (add||grab)) chat.insertAdjacentHTML('beforeend',menu(grab))
-})
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape') document.querySelectorAll('.menu,.hint').forEach(el=>el.remove())
-})
-main.addEventListener('mouseover',e=>{
-  const btn=e.target.closest('.icon')
-  document.querySelector('.hint')?.remove()
-  if(!btn) return
-  const panel=btn.closest('.panel'), box=panel.getBoundingClientRect(), b=btn.getBoundingClientRect()
-  const tip=document.createElement('div')
-  tip.className='hint'
-  tip.textContent=btn.getAttribute('aria-label')
-  panel.append(tip)
-  tip.style.left=Math.max(4,Math.min(b.left-box.left,370-tip.offsetWidth))+'px'
-  tip.style.top=(b.top-box.top<34?b.bottom-box.top:b.top-box.top-29)+'px'
-})
-main.onmouseleave=()=>document.querySelector('.hint')?.remove()
-render()
-</script>
+  </script>
 </html>

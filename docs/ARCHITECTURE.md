@@ -355,12 +355,12 @@ segments_fts  FTS5 over segments.text (v4)      -- external-content index, porte
 
 ### External interfaces
 
-| Service       | Purpose                | Data sent                                                  |
-| ------------- | ---------------------- | ---------------------------------------------------------- |
-| Deepgram WS   | streaming STT          | live audio, glossary terms                                 |
-| Anthropic API | suggestions, summaries | transcript excerpts, job context pack                      |
-| SMTP (user's) | summary email          | summary + action items (no transcript)                     |
-| Anthropic API | ask-your-history       | the question + retrieved transcript excerpts (≤ 12k chars) |
+| Service       | Purpose                | Data sent                                                                                                                     |
+| ------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Deepgram WS   | streaming STT          | live audio, glossary terms                                                                                                    |
+| Anthropic API | suggestions, summaries | transcript excerpts, job context pack; Agent Chat message, recent exchanges and steering (sent via `suggestion/run-input.ts`) |
+| SMTP (user's) | summary email          | summary + action items (no transcript)                                                                                        |
+| Anthropic API | ask-your-history       | the question + retrieved transcript excerpts (≤ 12k chars)                                                                    |
 
 Keys and the SMTP password stored locally in the app config. The summary email goes only
 to the address set on the meeting's job; nothing else leaves the machine.

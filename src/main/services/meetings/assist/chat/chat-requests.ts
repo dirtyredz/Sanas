@@ -23,7 +23,7 @@ import type { MeetingChat } from './meeting-chat'
 // requested card, the reply streams into the thread. The turn ends from the run's settled
 // outcome, because a provider failure never reaches the split's `finish`.
 
-export interface ChatRequestDeps {
+interface ChatRequestDeps {
   chat: MeetingChat
   /** Requested-lane admission (LiveSession → admitManual). May throw when the meeting ended. */
   admit(input: ChatInput, run: ManualRun): Admission
