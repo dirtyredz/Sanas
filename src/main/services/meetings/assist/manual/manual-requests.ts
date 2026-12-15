@@ -72,6 +72,9 @@ export function manualRequest(
       throw new Error('This answer cannot be expanded.')
     return {
       ...base,
+      // historical detail replays durable grounding only: no current steering
+      steeringRevision: undefined,
+      privateInput: undefined,
       system: source.system,
       cacheableContext: source.cacheableContext,
       groundingContextId: source.groundingContextId,

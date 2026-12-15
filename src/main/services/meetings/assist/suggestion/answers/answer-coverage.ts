@@ -61,6 +61,13 @@ export class AnswerCoverage {
     return settledAt === undefined || this.now() - settledAt <= withinMs
   }
 
+  /** True unless the shown card was produced under a different steering revision (a card with
+   *  no revision tag counts as revision 0; no card yet has nothing to contradict). */
+  steeringMatches(reservation: AnswerReservation, revision: number): boolean {
+    const card = inner(reservation).card
+    return !card || (card.steeringRevision ?? 0) === revision
+  }
+
   reserve(
     meeting: number,
     questions: readonly AnswerOccurrence[],
