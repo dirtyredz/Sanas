@@ -84,6 +84,7 @@ async function steer() {
     enteredAt,
     pendingAckMs: r.ackAt === null ? null : r.ackAt - r.t0,
     firstSuggestionMs: r.sugAt === null ? null : r.sugAt - r.t0,
+    answerId: r.sugAt === null ? null : r.answerId,
     replyOk: r.replyAt !== null,
     replyLength: r.replyLen,
     timedOut: !done,
@@ -125,7 +126,7 @@ async function main() {
     runs.push(r)
     chipShown.push(await waitFor(chipOn, 3000))
     say(
-      `Run ${i}: ack ${r.pendingAckMs} ms, first suggestion ${r.firstSuggestionMs} ms, reply ${r.replyOk ? 'ok' : 'MISSING'}${r.timedOut ? ' (timed out)' : ''}`,
+      `Run ${i}: ack ${r.pendingAckMs} ms, first suggestion ${r.firstSuggestionMs} ms (answer ${r.answerId ?? 'none'}), reply ${r.replyOk ? 'ok' : 'MISSING'}${r.timedOut ? ' (timed out)' : ''}`,
     )
     await shot(`run${i}-after`)
   }

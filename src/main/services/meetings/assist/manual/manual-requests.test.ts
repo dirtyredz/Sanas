@@ -8,6 +8,7 @@ import {
 import {
   answerNowRequest,
   answerRequest,
+  automaticAnswerRequest,
   coachRequest,
   type AssistSettings,
   type AssistSnapshot,
@@ -41,7 +42,7 @@ it('supports typed requests without speech with the full answer profile', () => 
     purpose: 'answer',
     model: 'answer',
     maxTokens: 1200,
-    effort: 'medium',
+    effort: 'low',
     timeoutMs: 60000,
     requestText: 'Explain this',
     contextRevision: 2,
@@ -232,6 +233,55 @@ it('expands a capture answer from its saved text and says the screenshot was not
   expect(req.image).toBeUndefined()
   expect(req.userContent).toContain('screenshot that was not kept')
 })
+it('initial live answers run at low effort on the answer model; detail and image answers keep medium', () => {
+  const full = { ...settings, whisperMode: 'full' as const }
+  const chat = {
+    meetingId: 1,
+    kind: 'chat' as const,
+    text: 'what now?',
+    turnId: 1,
+    steering: { revision: 1, block: '' },
+    exchanges: [],
+  }
+  const image = { mediaType: 'image/png' as const, base64: 'x' }
+  const source: SuggestionGroundingRow = {
+    id: 9,
+    meetingId: 1,
+    tMs: 0,
+    trigger: 'hotkey',
+    purpose: 'answer',
+    text: 'old answer',
+    system: 'job',
+    cacheableContext: '',
+    promptWindow: 'old prompt',
+    groundingContextId: 4,
+    contextRevision: 1,
+  }
+  const turn = { id: 1, channel: 1, speaker: 2, role: 'other', text: 'Q?' } as never
+  const routed = {
+    chat: manualRequest(snap, full, chat),
+    answerNow: answerNowRequest(snap, full, null),
+    automaticFull: automaticAnswerRequest(snap, full, turn, [turn]),
+    chatImage: manualRequest(snap, full, { ...chat, image }),
+    capture: manualRequest(snap, full, { meetingId: 1, kind: 'capture', image }),
+    detail: manualRequest(
+      snap,
+      full,
+      { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 },
+      source,
+    ),
+  }
+  for (const k of ['chat', 'answerNow', 'automaticFull'] as const)
+    expect(routed[k], k).toMatchObject({ model: 'answer', effort: 'low' })
+  for (const k of ['chatImage', 'capture', 'detail'] as const)
+    expect(routed[k], k).toMatchObject({ model: 'answer', effort: 'medium' })
+  expect(routed.chat.maxTokens).toBe(2400)
+  expect(routed.answerNow.maxTokens).toBe(1200)
+  expect(routed.automaticFull).toMatchObject({ profile: 'full', maxTokens: 1200 })
+  const smart = automaticAnswerRequest(snap, settings, turn, [turn])
+  expect(smart).toMatchObject({ model: 'nudge', profile: 'smart', effort: 'low', maxTokens: 500 })
+})
+
 it('audience prompts request one question and use their bounded profile', () => {
   const req = manualRequest(snap, settings, { meetingId: 1, kind: 'audience' })
   expect(req).toMatchObject({ maxTokens: 200, effort: 'low', timeoutMs: 25000 })
