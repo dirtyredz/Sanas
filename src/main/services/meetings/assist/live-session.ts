@@ -17,7 +17,7 @@ import type { Admission, MeetingContext } from '@shared/live-controls/types'
 import type { AssistSnapshot, EvidenceHandle } from './suggestion/suggestion-requests'
 import { admitManual, type AssistInput, type ManualRun } from './manual/manual-requests'
 import { MeetingChat } from './chat/meeting-chat'
-import { sendChat } from './chat/chat-requests'
+import { sendChat, type ChatAttachment } from './chat/chat-requests'
 import type { ChatAdmission } from '@shared/live-controls/chat'
 import { getMeetingContext } from '../../../db/repos/meeting/meeting-context'
 import { detailSource, existingDetail } from '../../../db/repos/suggestion/suggestion-grounding'
@@ -216,11 +216,12 @@ export class LiveSession {
   }
 
   /** One Agent Chat message on the requested lane (chat/chat-requests.ts). */
-  sendChat(meetingId: number, text: string): ChatAdmission {
+  sendChat(meetingId: number, text: string, attachment?: ChatAttachment): ChatAdmission {
     return sendChat(
       { chat: this.chat, admit: (input, run) => this.request(input, run), now: () => Date.now() },
       meetingId,
       text,
+      attachment,
     )
   }
 

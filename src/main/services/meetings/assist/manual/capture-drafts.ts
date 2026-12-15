@@ -2,9 +2,9 @@ import { randomUUID } from 'crypto'
 import type { CaptureDraftView } from '@shared/live-controls/capture'
 import type { AssistImage } from '../../../assistant/types'
 
-// Composer attachments (Attach screen) held in main memory only: at most one per meeting,
-// addressed by a main-issued token. Nothing is written to disk; dropping the draft drops the
-// only copy of the image.
+// Composer attachments (a grabbed screen or window, an image file, a pasted image) held in
+// main memory only: at most one per meeting, addressed by a main-issued token. Nothing is
+// written to disk; dropping the draft drops the only copy of the image.
 
 export interface CaptureDraft {
   view: CaptureDraftView

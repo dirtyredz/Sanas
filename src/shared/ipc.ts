@@ -42,6 +42,11 @@ export const IPC = {
   ScreenCapture: 'screen-capture:capture',
   ScreenCaptureAttach: 'screen-capture:attach',
   ScreenCaptureDiscard: 'screen-capture:discard',
+  ScreenCaptureDisplays: 'screen-capture:displays',
+  ScreenCaptureWindows: 'screen-capture:windows',
+  ScreenCaptureAttachWindow: 'screen-capture:attach-window',
+  ScreenCaptureAttachFile: 'screen-capture:attach-file',
+  ScreenCaptureAttachClipboard: 'screen-capture:attach-clipboard',
   ScreenCaptureStatusGet: 'screen-capture:status-get',
   ScreenCaptureStatus: 'screen-capture:status',
   /** Read-only slide markers of meetings recorded before presentation mode was retired. */

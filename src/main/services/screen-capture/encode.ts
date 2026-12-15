@@ -1,4 +1,5 @@
 import type { AssistImage } from '../assistant/types'
+import type { AttachmentSource } from '@shared/live-controls/capture'
 
 // Sizing and encoding of one captured screen: what is sent to the assistant, and the bounded
 // thumbnail the overlay may show. Pure apart from the image methods it is handed, so it is
@@ -103,4 +104,33 @@ export function thumbnailDataUrl<T extends EncodableImage>(source: T): string {
     if (jpeg.length <= THUMB_BYTES) return `data:image/jpeg;base64,${jpeg.toString('base64')}`
   }
   throw new Error('Could not build a preview of the captured screen.')
+}
+
+/** One image ready to attach or send: the encoded copy for the assistant and the overlay's
+ *  preview. The source image is dropped by the caller once this exists. */
+export interface AcquiredCapture {
+  image: AssistImage
+  thumbnail: string
+  source: AttachmentSource
+  /** The screen, window or file name, or "Pasted image". */
+  label: string
+  width: number
+  height: number
+}
+
+/** Encodes `source` for the assistant and derives its preview. */
+export function acquired<T extends EncodableImage>(
+  source: T,
+  from: AttachmentSource,
+  label: string,
+): AcquiredCapture {
+  const encoded = encodeForAssistant(source)
+  return {
+    image: encoded.image,
+    thumbnail: thumbnailDataUrl(source),
+    source: from,
+    label,
+    width: encoded.width,
+    height: encoded.height,
+  }
 }

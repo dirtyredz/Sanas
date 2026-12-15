@@ -122,7 +122,7 @@ const liveControls = createLiveControls({
   serialize: serialized,
   clockMs: () => audioMsReceived,
   live,
-  captures: capture.typedQuestions,
+  captures: capture.drafts,
 })
 
 export function currentState(): MeetingState {
@@ -550,6 +550,11 @@ export function answerNow(): AnswerNowOutcome {
 export const captureScreen = capture.captureScreen
 export const attachScreen = capture.attachScreen
 export const discardScreen = capture.discardScreen
+export const listCaptureDisplays = capture.listDisplays
+export const listCaptureWindows = capture.listWindows
+export const attachWindow = capture.attachWindow
+export const attachImageFile = capture.attachFile
+export const attachClipboardImage = capture.attachClipboard
 export const captureStatus = capture.captureStatus
 export const screenRendererGone = capture.screenRendererGone
 

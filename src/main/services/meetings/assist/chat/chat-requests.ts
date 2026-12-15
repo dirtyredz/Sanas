@@ -1,4 +1,10 @@
-import type { ChatAdmission, ChatTurn } from '@shared/live-controls/chat'
+import type { AttachmentSource } from '@shared/live-controls/capture'
+import {
+  ATTACHMENT_DEFAULT_REQUEST,
+  type ChatAdmission,
+  type ChatTurn,
+} from '@shared/live-controls/chat'
+import type { AssistImage } from '../../../assistant/types'
 import type { Admission } from '@shared/live-controls/types'
 import type { SuggestionEvent } from '@shared/types'
 import { ChatResponseParser, type ChatResponse } from '../../../assistant/contracts/chat-response'
@@ -25,11 +31,26 @@ export interface ChatRequestDeps {
   now(): number
 }
 
-export function sendChat(deps: ChatRequestDeps, meetingId: number, text: string): ChatAdmission {
+/** An image sent with one message: it rides that message's single provider call and is never
+ *  kept, so later turns carry only the metadata. */
+export interface ChatAttachment {
+  image: AssistImage
+  source: AttachmentSource
+  label: string
+}
+
+export function sendChat(
+  deps: ChatRequestDeps,
+  meetingId: number,
+  message: string,
+  attachment?: ChatAttachment,
+): ChatAdmission {
   const { chat } = deps
   if (chat.activeMeeting() !== meetingId)
     return { accepted: false, reason: 'unavailable', message: 'This meeting is no longer active.' }
+  const text = message.trim() || (attachment ? ATTACHMENT_DEFAULT_REQUEST : '')
   const turn = chat.propose(text, deps.now())
+  if (attachment) turn.attachment = { source: attachment.source, label: attachment.label }
   const run = new ChatRun(chat, meetingId, turn)
   let admission: Admission
   try {
@@ -41,6 +62,7 @@ export function sendChat(deps: ChatRequestDeps, meetingId: number, text: string)
         turnId: turn.id,
         steering: chat.steering.preview(),
         exchanges: chat.promptExchanges(),
+        ...(attachment ? { image: attachment.image } : {}),
       },
       { split: run, lifecycle: run, dropped: () => run.dropped() },
     )
