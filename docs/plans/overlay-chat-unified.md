@@ -325,7 +325,7 @@ Independent `validator` agent only, following `agents/validator.md` in the orche
 - Method: On Windows Electron, use `npm run build` and launch the built application with an isolated profile. Start an authorized real meeting using the owner's normal job configuration. Inspect the overlay at 380×460 and 280×230 DIP. Send a question, inspect a reply, navigate suggestions, attach context and return to typing. Capture the overlay through CDP and inspect keyboard accessibility.
 - Runs: 1 deterministic workflow per SHA at each size.
 - Target: Exactly two visible primary panes, zero transcript surfaces, zero workspace switches and zero unreachable required actions.
-- Baseline: pending
+- Baseline: 2ca19be: panes 1 (Answer) / 2 (other workspaces); overlay transcript surfaces 1; workspace switches 3 (5 with Context text); unreachable required actions 0 by code at 380x460 and 280x230. Method: static inspection (no app launch; clipping unverified). Validator, 2026-12-14.
 
 ### B. Steering responsiveness
 
@@ -334,7 +334,7 @@ Independent `validator` agent only, following `agents/validator.md` in the orche
 - Method: Use the same Windows machine, configured answer model, network and authorized real meeting material on both SHAs. Replay an owner-recorded conversation through actual audio capture and production STT, or use matched live discussion segments. At a genuine topic transition send “hey conversation shifting I need to be more proactive what do I say”. Measure Enter and the first readable newly selected card using renderer timestamps and frame-aligned CDP observation. Check the suggestion proposes a concrete proactive contribution relevant to the discussion. On the old SHA, use the corresponding typed Ask workflow. Record missing chat capability explicitly.
 - Runs: 3 per SHA after one warm-up, with independent meeting state.
 - Target: Median first readable suggestion ≤3,000 ms, local pending acknowledgement ≤150 ms, and three of three submissions produce both a relevant suggestion and a distinct agent reply without a second action.
-- Baseline: pending
+- Baseline: 2ca19be: capability absent (no steering chat; typed Ask is the only comparable path); no timing measured. Validator, 2026-12-14.
 
 ### C. Continuing steering and expiry
 
@@ -343,7 +343,7 @@ Independent `validator` agent only, following `agents/validator.md` in the orche
 - Method: Use a real client discussion containing an unresolved decision. Ask the agent to prioritize an actual identified risk. Continue the discussion through another eligible question, change direction, clear it, then repeat with expiry after 120 seconds. Inspect the chip and resulting advice throughout. Start a second meeting and inspect its initial state.
 - Runs: 3 per SHA.
 - Target: All supported instruction changes are visible and reflected in the relevant advice. Zero stale active instructions after Clear, expiry or meeting change.
-- Baseline: pending
+- Baseline: 2ca19be: capability absent (no steering state, chip, Clear or expiry; stale-carryover n/a). Validator, 2026-12-14.
 
 ### D. Attachment fidelity and privacy
 
@@ -352,7 +352,7 @@ Independent `validator` agent only, following `agents/validator.md` in the orche
 - Method: Use an authorized real PNG/JPEG, clipboard image, document, presentation slide, whole display, application window and selected region. Choose material with distinguishable details. Ask about each detail, verify the preview and answer, cancel one selection, then Stop. Inspect actual provider attempt counts through content-free diagnostics, disposable database records, logs and exports. Observe the overlay from a separate screen-share participant.
 - Runs: 1 complete deterministic workflow per SHA.
 - Target: Seven of seven sources usable, zero unintended captures, at most one image transmission per accepted image action, zero retained raw private inputs and no visible overlay content on the shared display.
-- Baseline: pending
+- Baseline: 2ca19be: capability absent from chat; the Ask composer offers 1 of 7 source types (whole display); privacy counts not measured. Validator, 2026-12-14.
 
 ## 6. Docs
 
