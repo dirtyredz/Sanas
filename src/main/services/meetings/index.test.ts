@@ -126,10 +126,12 @@ vi.mock('../../db/repos/transcript/segments', () => ({
 vi.mock('../../windows/broadcast', () => ({ broadcast: fakes.broadcast }))
 vi.mock('../platform/live-priority', () => ({ setLivePriority: fakes.priority }))
 vi.mock('../screen-capture', () => ({
-  createScreenCapture: () => ({ target: vi.fn(), acquire: vi.fn() }),
+  createScreenCapture: () => ({ target: vi.fn(), acquire: vi.fn(), clearWindows: vi.fn() }),
+  createImageAttachments: () => ({}),
 }))
 vi.mock('../../windows/overlay-window', () => ({
   overlayBounds: vi.fn(() => null),
+  overlayDialogParent: vi.fn(() => null),
 }))
 
 import {

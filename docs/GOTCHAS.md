@@ -530,7 +530,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   divider, Agent chat (thread + composer) below. Both panes are always mounted and visible;
   there are no workspaces or tabs to hide them. Context, pins, preferences, status and the
   capture menu are popovers over the split.
-- **Overlay controllers live in `OverlaySession`, not in views.** Drafts, the screen attachment,
+- **Overlay controllers live in `OverlaySession`, not in views.** Drafts, the image attachment,
   history selection and capture status are composed once above both panes, so a popover or a
   pane re-render never drops them. Meeting-owned state resets on a meeting change, and async
   replies (chat send, attach, More detail, audience) are dropped when they land after the
@@ -585,6 +585,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - Typed requests work without capture or transcript and while paused. Busy/rejected admission must retain the draft. Current-window finalized speech is required for audience questions.
 - Composer activation may precede renderer startup: retain the intent until readiness. Passive reveals and streaming/context/navigation events never focus the window. Native Windows focus behavior still requires owner acceptance.
 - Screen capture: bounds are DIP (negative on monitors left/above the primary); encoding limits apply to the returned image's actual pixels, since Electron does not guarantee the requested thumbnail size. Match displays by `display_id`, never by source order. Windows can return an empty or black capture (locked desktop, protected content, remote session) while reporting access as granted: surface the failure, never disable overlay content protection as a workaround.
+- Image attachments: the OS file picker is an ordinary window, so it CAN appear in a screen share (warn first, `IMAGE_PICKER_SHARE_WARNING`). Window tokens live 60 s and only until the next list; an expired token or a closed window fails with "That window is no longer available", never a capture of something else. Files are checked from the header (PNG/JPEG, 20 MiB, 50 MP) before decoding. The image is never persisted: it rides one provider call (`maxRetries: 0`) and the draft is consumed only once that send is accepted. The attachment channels are overlay-only; Capture screen and capture status stay callable from any window (the hotkey path).
 - Dense 4K screens can be unreadable at the 1,568 px limit; the prompt asks the owner to enlarge and recapture instead of guessing.
 - A screen answer is stored as `manual_kind = 'typed'` with a `[Screen capture]` request-text marker (no schema change). Only `db/repos/` encodes/decodes it via `db/repos/suggestion/manual-kind.ts`; a raw SQL reader sees "typed". The composer message sent with an attached screen is private chat text: it reaches the provider as `privateInput` and is never in `request_text`, `prompt_window` or an export (the stored marker has no text after it).
 - Capture admission is checked before acquisition only. A requested answer that starts while a capture is being taken wins; the capture then reports busy. A composer send with a stale draft token is refused (`attachment-expired`), never sent as text alone.

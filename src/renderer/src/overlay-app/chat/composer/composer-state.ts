@@ -1,5 +1,4 @@
 import type { ChatAdmission, ChatSendRequest } from '@shared/live-controls/chat'
-import type { Admission, ManualRequest } from '@shared/live-controls/types'
 
 // The typed composer's pure state: draft text, admission pending/error, and the rules for what
 // a send, a refusal or a key press does to them. The hook in useOverlayComposer.ts owns lifetime.
@@ -13,7 +12,7 @@ export interface ComposerState {
 export type ComposerEvent =
   | { type: 'begin' | 'reset' }
   | { type: 'edit'; text: string }
-  | { type: 'result'; result: Admission }
+  | { type: 'result'; result: ChatAdmission }
   | { type: 'failure'; message: string }
 
 export const EMPTY_COMPOSER: ComposerState = { draft: '', pending: false, error: '' }
@@ -33,7 +32,11 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         ...state,
         pending: false,
         draft: event.result.accepted ? '' : state.draft,
-        error: event.result.accepted ? '' : event.result.message,
+        error: event.result.accepted
+          ? ''
+          : event.result.reason === 'attachment-expired'
+            ? 'Attachment expired — attach it again'
+            : event.result.message,
       }
   }
 }
@@ -46,37 +49,43 @@ export function composerAction(key: string, shift: boolean, composing: boolean):
 
 /** After a send: an accepted request consumed the attachment; an expired one is gone in main.
  *  Any other refusal keeps both the text and the attachment for another try. */
-export function attachmentAfterSend(result: Admission): 'keep' | 'clear' {
+export function attachmentAfterSend(result: ChatAdmission): 'keep' | 'clear' {
   return result.accepted || result.reason === 'attachment-expired' ? 'clear' : 'keep'
 }
 
 export type SubmitOutcome =
   | { type: 'stale' }
-  | { type: 'result'; result: Admission; clearAttachment: boolean }
+  | { type: 'result'; result: ChatAdmission; clearAttachment: boolean }
   | { type: 'failure'; message: string }
 
-/** Sends one typed question. A reply that lands after the meeting changed is `stale`: it must
+/** Sends a message with optional image, or an image alone. A reply that lands after the meeting changed is `stale`: it must
  *  not clear or refill the next meeting's draft. */
 export async function submitComposer(
-  input: { meetingId: number; text: string; captureToken?: string },
+  input: ChatSendRequest,
   deps: {
     send: (request: ChatSendRequest) => Promise<ChatAdmission>
-    request: (request: ManualRequest) => Promise<Admission>
     isCurrent: (meetingId: number) => boolean
   },
 ): Promise<SubmitOutcome> {
   try {
-    const result = input.captureToken
-      ? await deps.request({ ...input, kind: 'typed' })
-      : await deps.send({ meetingId: input.meetingId, text: input.text })
+    const result = await deps.send(input)
     if (!deps.isCurrent(input.meetingId)) return { type: 'stale' }
     return {
       type: 'result',
       result,
-      clearAttachment: !!input.captureToken && attachmentAfterSend(result) === 'clear',
+      clearAttachment: attachmentAfterSend(result) === 'clear',
     }
   } catch {
     if (!deps.isCurrent(input.meetingId)) return { type: 'stale' }
     return { type: 'failure', message: 'Send failed. Check the meeting and try again.' }
   }
+}
+
+export function pasteImage(
+  event: { clipboardData: { items: ArrayLike<{ type: string }> }; preventDefault(): void },
+  attach: () => void,
+) {
+  if (!Array.from(event.clipboardData.items).some((item) => item.type.startsWith('image/'))) return
+  event.preventDefault()
+  attach()
 }

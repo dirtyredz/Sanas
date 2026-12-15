@@ -43,3 +43,9 @@ owner should capture the screen again.`
 
 /** Requested-answer budget for image answers: room for prose plus one fix block. */
 export const CAPTURE_MAX_TOKENS = 2400
+
+/** Added to an Agent Chat prompt when the owner's message carries an image (a grabbed screen or
+ *  window, an image file or a pasted image). The message leads; the image is evidence. */
+export const CHAT_IMAGE_RULES = `The owner attached an image to this message (a screenshot, a window, a file or a pasted image).
+Use it as evidence for the message.
+${EVIDENCE_RULES}`
