@@ -49,6 +49,8 @@ describe.skipIf(!isWindows)('profile-guard.ps1', { timeout: 120_000 }, () => {
       'powershell.exe',
       [
         '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
         '-Command',
         `$ErrorActionPreference='Stop'; . '${guard}'; Assert-NotRealProfile '${path}' '${real}'; 'ok'`,
       ],
