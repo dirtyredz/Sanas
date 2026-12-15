@@ -6,7 +6,8 @@ const view = (token: string): CaptureDraftView => ({
   meetingId: 1,
   token,
   thumbnail: 'data:image/png;base64,AA==',
-  display: 'Laptop (2560×1440)',
+  source: 'screen',
+  label: 'Laptop (2560×1440)',
   width: 1568,
   height: 882,
 })
@@ -62,4 +63,22 @@ it('resets for a new meeting and ignores an acquisition that finishes afterwards
   // the same meeting id again (a re-render) keeps the attachment
   const attached = { meetingId: 2, draft: view('a'), attaching: false, error: '' }
   expect(captureDraftReducer(attached, { type: 'meeting', meetingId: 2 })).toBe(attached)
+})
+
+it('keeps a previous image silently when the file picker is cancelled', () => {
+  const draft = { ...view('file'), source: 'file' as const }
+  expect(
+    captureDraftReducer(
+      { ...meeting1, draft, attaching: true },
+      { type: 'attached', meetingId: 1, result: { ok: false, cancelled: true, message: 'cancel' } },
+    ),
+  ).toEqual({ ...meeting1, draft })
+})
+
+it('drops the image on a meeting change even after a failed replacement', () => {
+  const state = { ...meeting1, draft: view('first'), error: 'Try again' }
+  expect(captureDraftReducer(state, { type: 'meeting', meetingId: 2 })).toEqual({
+    ...EMPTY_CAPTURE_DRAFT,
+    meetingId: 2,
+  })
 })

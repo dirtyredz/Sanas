@@ -17,7 +17,12 @@ import type {
   ManualRequest,
   MeetingContext,
 } from '../shared/live-controls/types'
-import type { CaptureAttachResult, CaptureStatus } from '../shared/live-controls/capture'
+import type {
+  CaptureAttachResult,
+  CaptureStatus,
+  DisplayChoice,
+  WindowChoice,
+} from '../shared/live-controls/capture'
 import type {
   ChatAdmission,
   ChatEvent,
@@ -120,9 +125,26 @@ const api = {
     /** Capture screen: captures the display under the overlay and asks for an answer. */
     capture: (meetingId: number): Promise<Admission> =>
       ipcRenderer.invoke(IPC.ScreenCapture, meetingId),
-    /** Attach screen: a main-owned draft for the composer; resolves with its thumbnail. */
-    attach: (meetingId: number): Promise<CaptureAttachResult> =>
-      ipcRenderer.invoke(IPC.ScreenCaptureAttach, meetingId),
+    // The composer attachment (overlay only): each attach replaces the meeting's single
+    // main-owned draft and resolves with its bounded preview; a failure keeps the old draft.
+    // Send it with chat.send({ ..., attachmentToken: draft.token }).
+    /** Grab a screen: the one under the overlay, or `displayId` from `displays`. */
+    attach: (meetingId: number, displayId?: number): Promise<CaptureAttachResult> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureAttach, meetingId, displayId),
+    displays: (meetingId: number): Promise<DisplayChoice[]> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureDisplays, meetingId),
+    /** Capturable windows (never Sanas's); each token names one window for a short time. */
+    windows: (meetingId: number): Promise<WindowChoice[]> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureWindows, meetingId),
+    attachWindow: (meetingId: number, windowToken: string): Promise<CaptureAttachResult> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureAttachWindow, meetingId, windowToken),
+    /** Opens main's PNG/JPEG picker (warn first: IMAGE_PICKER_SHARE_WARNING); cancelling
+     *  resolves `{ ok: false, cancelled: true }`. */
+    attachFile: (meetingId: number): Promise<CaptureAttachResult> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureAttachFile, meetingId),
+    /** Attach the clipboard's image (call on an explicit paste of an image only). */
+    attachClipboard: (meetingId: number): Promise<CaptureAttachResult> =>
+      ipcRenderer.invoke(IPC.ScreenCaptureAttachClipboard, meetingId),
     discard: (meetingId: number, token: string): Promise<void> =>
       ipcRenderer.invoke(IPC.ScreenCaptureDiscard, meetingId, token),
     getStatus: (): Promise<CaptureStatus> => ipcRenderer.invoke(IPC.ScreenCaptureStatusGet),

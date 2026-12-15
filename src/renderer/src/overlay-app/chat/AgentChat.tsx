@@ -32,7 +32,7 @@ export function AgentChat({
       <ChatThread
         key={composer.meetingId}
         turns={chat.snapshot?.turns ?? []}
-        error={composer.state.error || composer.screen.state.error || chat.error}
+        error={composer.state.error || composer.attachment.state.error || chat.error}
       />
       <OverlayComposer model={composer} navigation={navigation} chat={chat} selection={selection} />
     </section>

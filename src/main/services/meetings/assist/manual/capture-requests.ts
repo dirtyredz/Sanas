@@ -6,7 +6,8 @@ import type {
 } from '@shared/live-controls/capture'
 import { CaptureStatusBroadcaster } from './capture-status'
 import type { AcquiredCapture } from '../../../screen-capture'
-import type { CaptureDrafts } from './capture-drafts'
+import type { CaptureDraft, CaptureDrafts } from './capture-drafts'
+import type { DraftRefusal } from './capture-ports'
 import type { AssistInput } from './manual-requests'
 
 // Coordinates screen captures for the running meeting: Capture screen (capture → one
@@ -35,11 +36,11 @@ export interface CaptureRequestDeps<Target> {
 }
 
 const BUSY = 'A requested answer is already running.'
-const PREPARING = 'A screen capture is already in progress.'
+const PREPARING = 'An attachment is already being prepared.'
 const ENDED = 'This meeting is no longer active.'
 const NO_MEETING = 'Start a meeting to capture the screen.'
 const NO_KEY = 'No Anthropic API key set — add it in Settings.'
-const EXPIRED = 'The attached screen is no longer available — attach it again or remove it.'
+const EXPIRED = 'The attachment is no longer available — attach it again or remove it.'
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -86,11 +87,7 @@ export class CaptureRequests<Target> {
         return this.deps.request({ meetingId, kind: 'capture', image: captured.image })
       })
       if (result.accepted)
-        this.feedback.set(
-          meetingId,
-          'analyzing',
-          `Screen captured: ${captured.display} — analyzing…`,
-        )
+        this.feedback.set(meetingId, 'analyzing', `Screen captured: ${captured.label} — analyzing…`)
       else if (this.deps.liveMeetingId() !== meetingId)
         this.feedback.set(null, 'idle') // Stopped
       else this.feedback.set(meetingId, 'failed', result.message)
@@ -102,19 +99,26 @@ export class CaptureRequests<Target> {
     }
   }
 
-  /** Attach screen: capture into the meeting's composer draft, replacing any previous one.
-   *  A failed replacement leaves the previous draft in place. */
-  async attach(meetingId: number): Promise<CaptureAttachResult> {
+  /** Attach an image to the meeting's composer draft, replacing any previous one: by default
+   *  the screen under the overlay, otherwise whatever `acquire` yields (another display, a
+   *  window, a file, the clipboard). A failed or cancelled replacement leaves the previous
+   *  draft in place. */
+  async attach(
+    meetingId: number,
+    acquire: () => Promise<AcquiredCapture | null> = () => this.deps.acquire(this.deps.target()),
+  ): Promise<CaptureAttachResult> {
     if (meetingId !== this.deps.liveMeetingId()) return { ok: false, message: ENDED }
     if (this.preparing) return { ok: false, message: PREPARING }
     this.preparing = true
     try {
-      const captured = await this.deps.acquire(this.deps.target())
+      const captured = await acquire()
+      if (!captured) return { ok: false, message: '', cancelled: true }
       return await this.deps.serialize(async (): Promise<CaptureAttachResult> => {
         if (this.deps.liveMeetingId() !== meetingId) return { ok: false, message: ENDED }
         const draft: CaptureDraftView = this.deps.drafts.put(meetingId, captured.image, {
+          source: captured.source,
+          label: captured.label,
           thumbnail: captured.thumbnail,
-          display: captured.display,
           width: captured.width,
           height: captured.height,
         })
@@ -131,19 +135,31 @@ export class CaptureRequests<Target> {
     this.deps.drafts.discard(meetingId, token)
   }
 
-  /** A typed question naming a composer draft. Called inside the lifecycle queue. The draft is
-   *  consumed only when the answer is admitted; a stale token is refused, never sent as text. */
+  /** A typed question naming a composer draft. Called inside the lifecycle queue. */
   sendWithDraft(input: Extract<ManualRequest, { kind: 'typed' }>, token: string): Admission {
-    const draft = this.deps.drafts.get(input.meetingId, token)
+    return this.withDraft(input.meetingId, token, (draft) =>
+      this.deps.request({
+        meetingId: input.meetingId,
+        kind: 'capture',
+        text: input.text,
+        image: draft.image,
+      }),
+    )
+  }
+
+  /** Sends the meeting's draft through `send` (one provider call carries its image). Called
+   *  inside the lifecycle queue. The draft is consumed only when `send` is accepted; a refusal
+   *  keeps it, and a stale token is refused outright: never sent as text alone. */
+  withDraft<R extends { accepted: boolean }>(
+    meetingId: number,
+    token: string,
+    send: (draft: CaptureDraft) => R,
+  ): R | DraftRefusal {
+    const draft = this.deps.drafts.get(meetingId, token)
     if (!draft) return { accepted: false, reason: 'attachment-expired', message: EXPIRED }
     if (this.preparing) return { accepted: false, reason: 'busy', message: PREPARING }
-    const result = this.deps.request({
-      meetingId: input.meetingId,
-      kind: 'capture',
-      text: input.text,
-      image: draft.image,
-    })
-    if (result.accepted) this.deps.drafts.discard(input.meetingId, token)
+    const result = send(draft)
+    if (result.accepted) this.deps.drafts.discard(meetingId, token)
     return result
   }
 

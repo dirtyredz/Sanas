@@ -100,6 +100,12 @@ export function overlayBounds(): Rectangle | null {
   return overlay && !overlay.isDestroyed() ? overlay.getBounds() : null
 }
 
+/** The overlay as the owner of a modal dialog (the image picker), so the dialog is not
+ *  hidden behind the always-on-top overlay; null when it has no window. */
+export function overlayDialogParent(): BrowserWindow | null {
+  return overlay && !overlay.isDestroyed() ? overlay : null
+}
+
 /** True only for the overlay's own renderer: overlay-only commands (Agent Chat) refuse every
  *  other window. */
 export function isOverlaySender(sender: WebContents): boolean {

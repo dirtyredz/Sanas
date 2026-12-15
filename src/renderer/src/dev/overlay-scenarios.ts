@@ -53,6 +53,30 @@ async function live(status: 'live' | 'paused' | 'error' = 'live', extra = {}): P
   await new Promise((resolve) => setTimeout(resolve, 150))
 }
 
+async function click(selector: string) {
+  const button = document.querySelector<HTMLButtonElement>(selector)
+  if (!button || button.disabled) throw Error('Unavailable preview control ' + selector)
+  button.click()
+  await new Promise(requestAnimationFrame)
+}
+async function previewImage() {
+  await live()
+  answer(ANSWER)
+  await click('[aria-label="Attach image"]')
+  await click('#ov-image .ov-btn--primary')
+  const deadline = performance.now() + 2000
+  while (!document.querySelector('.composer-attachment')) {
+    if (performance.now() > deadline) throw Error('Preview image did not attach')
+    await new Promise(requestAnimationFrame)
+  }
+}
+async function previewWindows() {
+  await live()
+  answer(ANSWER)
+  await click('.grab')
+  await click('[aria-controls="ov-windows"]')
+}
+
 const SCENARIOS: Record<string, () => void | Promise<void>> = {
   idle: () => {},
   listening: () => live(),
@@ -70,6 +94,35 @@ const SCENARIOS: Record<string, () => void | Promise<void>> = {
     await live()
     answer(ANSWER)
     await mockDriver.api.overlay.activateComposer()
+  },
+  'image-warning': async () => {
+    await live()
+    answer(ANSWER)
+    await click('[aria-label="Attach image"]')
+  },
+  'image-attached': previewImage,
+  'image-expired': async () => {
+    await previewImage()
+    const api = mockDriver.api.chat
+    const send = api.send
+    api.send = async (request) => {
+      api.send = send
+      if (request.attachmentToken)
+        await mockDriver.api.screenCapture.discard(MEETING, request.attachmentToken)
+      return send(request)
+    }
+    await click('.composer-send')
+  },
+  'window-list': previewWindows,
+  'window-gone': async () => {
+    await previewWindows()
+    const api = mockDriver.api.screenCapture
+    const attach = api.attachWindow
+    api.attachWindow = (id) => {
+      api.attachWindow = attach
+      return attach(id, 'gone')
+    }
+    await click('.grab-choice')
   },
   'capture-picker': async () => {
     await live()

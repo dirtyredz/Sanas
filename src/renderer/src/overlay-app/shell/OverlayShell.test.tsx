@@ -84,14 +84,16 @@ function session(over: Partial<OverlaySessionModel> = {}): OverlaySessionModel {
     composer: {
       meetingId: 7,
       state: { draft: 'What should we verify?', pending: false, error: '' },
-      screen: {
+      attachment: {
         state: { meetingId: 7, draft: null, attaching: false, error: '' },
         attach: async () => {},
         remove: async () => {},
         cleared: noop,
       },
-      busy: false,
+
       canSend: true,
+      canAttach: true,
+      attach: noop,
       edit: noop,
       submit: async () => {},
       inputRef: { current: null },
@@ -128,7 +130,7 @@ describe('permanent split', () => {
   it('offers both screen actions without replacing either pane', () => {
     const html = render({ navigation: { ...session().navigation, popover: 'capture' } })
     expect(html).toMatch(/aria-label="Chat tools".*aria-label="Meeting context"/)
-    expect(html).toContain('Attach screen')
+    expect(html).toContain('Whole screen')
     expect(html).toContain('Capture screen')
     expect(html).toContain('What should we verify?')
   })

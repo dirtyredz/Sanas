@@ -67,6 +67,8 @@ export function IconMore(): React.JSX.Element {
 }
 
 const paths = {
+  window: 'M1 3h14v10H1zM1 6h14M3 4.5h1',
+  region: 'M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M5 8h6M8 5v6',
   warning: 'M8 2 15 14H1Z M8 6v3m0 2v.2',
   preferences: 'M2 4h3m3 0h6M2 8h7m3 0h2M2 12h2m3 0h7M5 2.5h3v3H5zM9 6.5h3v3H9zM4 10.5h3v3H4z',
   layers: 'M1 5 8 2l7 3-7 3zM1 8l7 3 7-3M1 11l7 3 7-3',

@@ -48,3 +48,24 @@ it('bounds pinned notes and requires positive meeting and pin ids', () => {
   for (const raw of [{ meetingId: 2 }, { meetingId: 2, pinId: 0 }, { meetingId: null, pinId: 1 }])
     expect(() => requireChatPinRemove(raw)).toThrow()
 })
+
+it('accepts an attachment with empty text and validates its token', () => {
+  const token = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b'
+  const kept = { meetingId: 3, text: '', attachmentToken: token }
+  expect(requireChatSend({ meetingId: 3, text: '', attachmentToken: token })).toEqual(kept)
+  expect(requireChatSend({ meetingId: 3, text: '  ', attachmentToken: token })).toEqual(kept)
+  expect(requireChatSend({ meetingId: 3, text: '  look  ', attachmentToken: token })).toEqual({
+    ...kept,
+    text: 'look',
+  })
+  expect(() => requireChatSend({ meetingId: 3, text: 'hi', attachmentToken: 'nope' })).toThrow(
+    'Invalid screen attachment reference.',
+  )
+  expect(() => requireChatSend({ meetingId: 3, text: '', attachmentToken: 'nope' })).toThrow(
+    'Invalid screen attachment reference.',
+  )
+  expect(() =>
+    requireChatSend({ meetingId: 3, text: 'x'.repeat(4001), attachmentToken: token }),
+  ).toThrow()
+  expect(() => requireChatSend({ meetingId: 3, text: '' })).toThrow()
+})

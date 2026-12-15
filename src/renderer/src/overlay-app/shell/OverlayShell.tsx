@@ -105,14 +105,16 @@ export function OverlayShell({ session }: { session: OverlaySessionModel }): Rea
       {popover === 'pins' && (
         <PinPopover key={meetingId} chat={session.chat} close={navigation.close} />
       )}
-      {popover === 'capture' && (
+      {(popover === 'capture' || popover === 'windows' || popover === 'image') && (
         <CaptureMenu
+          key={popover}
+          panel={popover}
+          navigation={navigation}
           composer={composer}
           active={active}
           answering={suggestions.requestedInFlight}
           capture={capture}
           shortcut={windowState.shortcuts.capture}
-          close={navigation.close}
         />
       )}
       <OverlayResizeHandles />

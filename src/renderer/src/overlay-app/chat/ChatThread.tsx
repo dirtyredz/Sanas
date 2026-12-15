@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { ChatTurn } from '@shared/live-controls/chat'
-import { IconAnswer } from '../controls/overlay-icons'
+import { IconAnswer, Glyph, IconScreen } from '../controls/overlay-icons'
+
+const sourceGlyph = { file: 'image', clipboard: 'paste', window: 'window' } as const
 
 export function ChatThread({ turns, error }: { turns: ChatTurn[]; error: string }) {
   const log = useRef<HTMLDivElement>(null)
@@ -29,7 +31,19 @@ export function ChatThread({ turns, error }: { turns: ChatTurn[]; error: string 
       )}
       {turns.map((turn) => (
         <div key={turn.id} className="chat-turn">
-          <div className="chat-owner">{turn.ownerText}</div>
+          <div className="chat-owner">
+            {turn.attachment && (
+              <div className="sent-attachment" aria-label={turn.attachment.source}>
+                {turn.attachment.source === 'screen' ? (
+                  <IconScreen />
+                ) : (
+                  <Glyph name={sourceGlyph[turn.attachment.source]} />
+                )}
+                <span>{turn.attachment.label}</span>
+              </div>
+            )}
+            {turn.ownerText}
+          </div>
           <div className="chat-reply">
             <IconAnswer />
             <div>

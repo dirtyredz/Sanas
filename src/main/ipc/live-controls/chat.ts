@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain } from 'electron'
 import { IPC } from '@shared/ipc'
 import {
   addChatPin,
@@ -8,22 +8,16 @@ import {
   sendChat,
   subscribeChat,
 } from '../../services/meetings'
-import { isOverlaySender, sendToOverlay } from '../../windows/overlay-window'
+import { sendToOverlay } from '../../windows/overlay-window'
+import { overlayOnly as overlayOnlyFor } from '../overlay-only'
 import { requireId } from '../validate'
 import { requireChatPin, requireChatPinRemove, requireChatSend } from './chat-validation'
 
 // Agent Chat: overlay-only commands and events. Handlers check the sender, validate and
 // delegate to the meetings facade; chat text never leaves main except back to the overlay.
 
-function overlayOnly<T>(
-  handler: (raw: unknown) => T,
-): (event: IpcMainInvokeEvent, raw: unknown) => T {
-  return (event, raw) => {
-    if (!isOverlaySender(event.sender))
-      throw new Error('Agent Chat is only available in the overlay.')
-    return handler(raw)
-  }
-}
+const overlayOnly = <T>(handler: (raw: unknown) => T) =>
+  overlayOnlyFor('Agent Chat is only available in the overlay.', handler)
 
 /** Registers the chat handlers and forwards chat events to the overlay for the app's lifetime;
  *  returns the unsubscribe for teardown. */
