@@ -1,5 +1,5 @@
 import type { ChatAdmission, ChatSendRequest } from '@shared/live-controls/chat'
-import type { Admission, ManualRequest } from '@shared/live-controls/types'
+import type { Admission } from '@shared/live-controls/types'
 
 // The typed composer's pure state: draft text, admission pending/error, and the rules for what
 // a send, a refusal or a key press does to them. The hook in useOverlayComposer.ts owns lifetime.
@@ -33,7 +33,11 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         ...state,
         pending: false,
         draft: event.result.accepted ? '' : state.draft,
-        error: event.result.accepted ? '' : event.result.message,
+        error: event.result.accepted
+          ? ''
+          : event.result.reason === 'attachment-expired'
+            ? 'Attachment expired ? attach it again'
+            : event.result.message,
       }
   }
 }
@@ -58,22 +62,19 @@ export type SubmitOutcome =
 /** Sends one typed question. A reply that lands after the meeting changed is `stale`: it must
  *  not clear or refill the next meeting's draft. */
 export async function submitComposer(
-  input: { meetingId: number; text: string; captureToken?: string },
+  input: ChatSendRequest,
   deps: {
     send: (request: ChatSendRequest) => Promise<ChatAdmission>
-    request: (request: ManualRequest) => Promise<Admission>
     isCurrent: (meetingId: number) => boolean
   },
 ): Promise<SubmitOutcome> {
   try {
-    const result = input.captureToken
-      ? await deps.request({ ...input, kind: 'typed' })
-      : await deps.send({ meetingId: input.meetingId, text: input.text })
+    const result = await deps.send(input)
     if (!deps.isCurrent(input.meetingId)) return { type: 'stale' }
     return {
       type: 'result',
       result,
-      clearAttachment: !!input.captureToken && attachmentAfterSend(result) === 'clear',
+      clearAttachment: !!input.attachmentToken && attachmentAfterSend(result) === 'clear',
     }
   } catch {
     if (!deps.isCurrent(input.meetingId)) return { type: 'stale' }

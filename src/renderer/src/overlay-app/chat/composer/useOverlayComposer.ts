@@ -19,7 +19,7 @@ export interface OverlayComposerModel {
   inputRef: React.RefObject<HTMLTextAreaElement | null>
 }
 
-/** Owns the typed draft and its screen attachment for one meeting. */
+/** Owns the typed draft and its image attachment for one meeting. */
 export function useOverlayComposer(meetingId: number | null, busy: boolean): OverlayComposerModel {
   const [state, dispatch] = useReducer(composerReducer, EMPTY_COMPOSER)
   const screen = useCaptureDraft(meetingId)
@@ -33,17 +33,16 @@ export function useOverlayComposer(meetingId: number | null, busy: boolean): Ove
     meetingId !== null &&
     (!attached || !busy) &&
     !state.pending &&
-    !!state.draft.trim() &&
+    (!!attached || !!state.draft.trim()) &&
     !screen.state.attaching
   const { cleared } = screen
   const submit = useCallback(async (): Promise<void> => {
     if (!canSend || meetingId === null) return
     dispatch({ type: 'begin' })
     const outcome = await submitComposer(
-      { meetingId, text: state.draft, ...(attached ? { captureToken: attached.token } : {}) },
+      { meetingId, text: state.draft, ...(attached ? { attachmentToken: attached.token } : {}) },
       {
         send: (request) => window.sanas.chat.send(request),
-        request: (request) => window.sanas.assist.request(request),
         isCurrent: (id) => meetingRef.current === id,
       },
     )

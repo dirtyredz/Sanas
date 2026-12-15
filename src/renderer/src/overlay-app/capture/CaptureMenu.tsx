@@ -34,7 +34,7 @@ export function CaptureMenu({
           disabled={state.pending || meetingId === null}
           onClick={() => {
             close()
-            void screen.attach()
+            void screen.attach({ source: 'screen' })
             composer.inputRef.current?.focus()
           }}
         >
