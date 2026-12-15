@@ -250,10 +250,12 @@ const EVIDENCE = '\n\nHistorical same-job evidence\n[transcript: Kickoff · 2026
 
 it('a typed request waits for its past-meeting evidence, then starts with it and records it', () => {
   let dispatch: (evidence: string) => void = () => undefined
-  const typedEvidence = vi.fn((_text: string, d: (evidence: string) => void) => {
-    dispatch = d
-    return true
-  })
+  const typedEvidence = vi.fn(
+    (_text: string, d: (evidence: string, start: ManualAdmissionDeps['start']) => void) => {
+      dispatch = (evidence) => d(evidence, deps.start)
+      return true
+    },
+  )
   const deps = manualDeps({ typedEvidence })
   expect(admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'about AS9' })).toEqual({
     accepted: true,

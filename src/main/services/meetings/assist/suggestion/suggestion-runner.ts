@@ -32,6 +32,10 @@ import { canStartSuggestion, type SuggestionInFlight } from './suggestion-in-fli
 // `cancel()` discards it silently, whatever the provider already returned, and a provider
 // failure or timeout ends it with nothing shown. Once promoted it is an ordinary streamed
 // answer and, once visible, can no longer be withdrawn.
+//
+// A request still gathering its input (a typed or chat request waiting on past-meeting
+// evidence) holds its lane with `reserve()`, so every other caller reads it busy until the
+// held request starts with the hold (which hands the lane over) or releases it.
 
 /** Divides one provider stream into the suggestion and whatever else it carries (an Agent Chat
  *  reply). Only the suggestion part is shown, judged and stored by the runner. */
@@ -131,10 +135,17 @@ export interface SuggestionRunnerDeps {
   now?: () => number
 }
 
+/** A lane held for a request that has not started yet. Releasing after the lane was handed to
+ *  a run (or freed) is a no-op. */
+export interface LaneHold {
+  release(): void
+}
+
 const NO_KEY = 'No Anthropic API key set — add it in Settings.'
 
 export class SuggestionRunner {
   private lanes: Record<SuggestionTrigger, symbol | null> = { ambient: null, hotkey: null }
+  private readonly holds = new WeakMap<LaneHold, { trigger: SuggestionTrigger; token: symbol }>()
   private seq = 0
 
   private readonly now: () => number
@@ -151,9 +162,28 @@ export class SuggestionRunner {
     return canStartSuggestion(this.inFlight(), trigger)
   }
 
-  /** Starts a request, or returns null when its lane is taken or there is no API key. */
-  start(request: SuggestionRequest, lifecycle?: SuggestionLifecycle): SuggestionHandle | null {
-    return this.launch(request, false, lifecycle)
+  /** Holds `trigger`'s lane for a request that starts later, or null when the lane is taken. */
+  reserve(trigger: SuggestionTrigger): LaneHold | null {
+    if (!this.canStart(trigger)) return null
+    const token = Symbol('reserved')
+    this.lanes[trigger] = token
+    const hold: LaneHold = {
+      release: () => {
+        if (this.lanes[trigger] === token) this.lanes[trigger] = null
+      },
+    }
+    this.holds.set(hold, { trigger, token })
+    return hold
+  }
+
+  /** Starts a request, or returns null when its lane is taken (by anyone but `hold`) or there
+   *  is no API key. A started run takes the lane over from `hold`. */
+  start(
+    request: SuggestionRequest,
+    lifecycle?: SuggestionLifecycle,
+    hold?: LaneHold,
+  ): SuggestionHandle | null {
+    return this.launch(request, false, lifecycle, hold)
   }
 
   /** Starts a streamed automatic answer unpublished, or returns null when the ambient lane is
@@ -168,9 +198,12 @@ export class SuggestionRunner {
     request: SuggestionRequest,
     speculative: boolean,
     lifecycle?: SuggestionLifecycle,
+    hold?: LaneHold,
   ): SpeculativeHandle | null {
     const req = { ...request } // the snapshot this run uses, whatever the caller does next
-    if (!this.canStart(req.trigger) || (lifecycle && !lifecycle.valid())) return null
+    const held = hold && this.holds.get(hold)
+    const owned = held?.trigger === req.trigger && this.lanes[req.trigger] === held.token
+    if ((!owned && !this.canStart(req.trigger)) || (lifecycle && !lifecycle.valid())) return null
     const sid = ++this.seq
     let storedSuggestionId: number | undefined
     const metadata = runMetadata(req)

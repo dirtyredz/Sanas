@@ -76,9 +76,14 @@ export interface ManualAdmissionDeps {
   admitted(): void
   start(request: SuggestionRequest, lifecycle?: SuggestionLifecycle): SuggestionHandle | null
   /** A typed or chat request's past-meeting evidence: the caller searches, holds the lane and
-   *  calls `dispatch` once the evidence is frozen, or `dropped` when the request went stale.
-   *  False when nothing is searched, so the request starts at once. */
-  typedEvidence?(text: string, dispatch: (evidence: string) => void, dropped?: () => void): boolean
+   *  calls `dispatch` once the evidence is frozen, with a `start` that runs on the held lane,
+   *  or `dropped` when the request went stale. False when nothing is searched, so the request
+   *  starts at once. */
+  typedEvidence?(
+    text: string,
+    dispatch: (evidence: string, start: ManualAdmissionDeps['start']) => void,
+    dropped?: () => void,
+  ): boolean
 }
 
 /** A detail request may expand a screenshot answer, so it gets at least the capture budget
@@ -237,8 +242,8 @@ export function admitManual(
     (input.kind === 'typed' || input.kind === 'chat') &&
     deps.typedEvidence?.(
       input.text,
-      (evidence) => {
-        if (!deps.start(build(evidence), run.lifecycle)) run.dropped?.()
+      (evidence, start) => {
+        if (!start(build(evidence), run.lifecycle)) run.dropped?.()
       },
       run.dropped,
     )
