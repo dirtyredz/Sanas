@@ -4,14 +4,14 @@ import { DIVIDER_HEIGHT, answerRatioFromHeight } from './overlay-split'
 interface SplitSession {
   pointerId: number
   screenY: number
-  previewHeight: number
+  answerHeight: number
   containerHeight: number
 }
 
-/** Pointer handlers for the divider: dragging down grows the answer preview above it. */
+/** Pointer handlers for the divider: dragging down grows the answer above it. */
 export function useSplitDrag(
   contentHeight: number,
-  previewHeight: number,
+  answerHeight: number,
   setRatio: (value: number) => void,
   persistRatio: (value: number) => void,
 ) {
@@ -23,7 +23,7 @@ export function useSplitDrag(
     splitRef.current = {
       pointerId: event.pointerId,
       screenY: event.screenY,
-      previewHeight,
+      answerHeight,
       containerHeight: contentHeight,
     }
   }
@@ -34,7 +34,7 @@ export function useSplitDrag(
     if (Math.abs(session.screenY - event.screenY) < 3) return
     const ratio = answerRatioFromHeight(
       session.containerHeight,
-      session.previewHeight + event.screenY - session.screenY,
+      session.answerHeight + event.screenY - session.screenY,
     )
     setRatio(ratio)
     persistRatio(ratio)

@@ -1,3 +1,4 @@
+import { Glyph } from '../controls/overlay-icons'
 import { OverlayButton } from '../controls/OverlayButton'
 import type { ManualRequestsModel } from './useManualRequests'
 import { OverlayTip } from '../controls/OverlayTip'
@@ -22,7 +23,8 @@ export function AudienceButton({
         disabled={!active || requestBusy}
         onClick={() => void manual.request('audience')}
       >
-        Ask the audience
+        <Glyph name="audience" />
+        Ask audience
       </OverlayButton>
     </OverlayTip>
   )

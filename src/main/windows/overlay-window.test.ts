@@ -9,6 +9,7 @@ const f = vi.hoisted(() => ({
   blur: vi.fn(),
   ready: null as (() => void) | null,
   closed: null as (() => void) | null,
+  contents: null as unknown,
 }))
 vi.mock('electron', () => ({
   app: { getAppPath: () => '/app.asar' },
@@ -19,7 +20,7 @@ vi.mock('electron', () => ({
     removeListener() {},
   },
   BrowserWindow: class {
-    webContents = { send: f.send }
+    webContents = (f.contents = { send: f.send })
     setContentProtection = f.protect
     setAlwaysOnTop() {}
     setOpacity() {}
@@ -52,6 +53,8 @@ vi.mock('@shared/ipc', () => ({ IPC: { ComposeFocus: 'compose', OverlayGhostStat
 import {
   activateComposer,
   composerReady,
+  isOverlaySender,
+  sendToOverlay,
   releaseOverlayFocus,
   setClickThrough,
   showOverlay,
@@ -83,4 +86,21 @@ it('explicit activation clears ghost, focuses, and retains first-load intent unt
   expect(f.send.mock.calls.filter((c) => c[0] === 'compose')).toHaveLength(1)
   releaseOverlayFocus()
   expect(f.blur).toHaveBeenCalledOnce()
+})
+it('targets chat traffic at the overlay alone without revealing it', () => {
+  sendToOverlay('chat', { seq: 1 })
+  expect(f.send).not.toHaveBeenCalled()
+  expect(isOverlaySender({} as never)).toBe(false)
+  showOverlay()
+  f.inactive.mockClear()
+  sendToOverlay('chat', { seq: 2 })
+  expect(f.send).toHaveBeenCalledWith('chat', { seq: 2 })
+  expect(f.inactive).not.toHaveBeenCalled()
+  expect(f.focus).not.toHaveBeenCalled()
+  expect(isOverlaySender({ send: f.send } as never)).toBe(false)
+  expect(isOverlaySender(f.contents as never)).toBe(true)
+  f.send.mockImplementationOnce(() => {
+    throw new Error('frame disposed')
+  })
+  expect(() => sendToOverlay('chat', {})).not.toThrow()
 })

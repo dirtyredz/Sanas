@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { SuggestionView } from '../../lib/suggestions/whisper-history'
-import type { Workspace } from '../../lib/overlay-workspaces'
 import type { OverlaySessionModel } from './OverlaySession'
 import { OverlayShell } from './OverlayShell'
 
@@ -11,6 +10,10 @@ vi.mock(
   () => import('../../../../shared/suggestion/suggestion-label'),
 )
 
+vi.mock(
+  '@shared/meeting/meeting-context',
+  () => import('../../../../shared/meeting/meeting-context'),
+)
 const noop = (): void => {}
 const answer: SuggestionView = {
   suggestionId: 1,
@@ -23,10 +26,7 @@ const answer: SuggestionView = {
   finishedAt: 1,
 }
 
-function session(
-  workspace: Workspace,
-  over: Partial<OverlaySessionModel> = {},
-): OverlaySessionModel {
+function session(over: Partial<OverlaySessionModel> = {}): OverlaySessionModel {
   return {
     meeting: {
       meetingId: 7,
@@ -35,13 +35,11 @@ function session(
     },
     meetingId: 7,
     active: true,
-    lines: [
-      { speaker: 0, isUser: false, text: 'What blocks the pilot?', tStartMs: 0, interim: false },
-    ],
+
     settings: {
       overlayOpacity: 0.9,
       changeOpacity: noop,
-      answerRatio: 0.27,
+      answerRatio: 0.46,
       setAnswerRatio: noop,
       persistAnswerRatio: noop,
     },
@@ -50,12 +48,14 @@ function session(
       shortcuts: { overlay: 'Ctrl+Shift+Space', capture: '', compose: '' },
     },
     navigation: {
-      workspace,
-      preferencesOpen: false,
-      select: noop,
-      openAsk: noop,
-      setPreferencesOpen: noop,
-      preferencesTriggerRef: { current: null },
+      popover: null,
+      close: noop,
+      trigger: (name: string) => ({
+        'aria-haspopup': 'dialog',
+        'aria-controls': 'ov-' + name,
+        'aria-expanded': false,
+        onClick: noop,
+      }),
     },
     suggestions: {
       items: [answer],
@@ -70,6 +70,17 @@ function session(
       onScroll: noop,
     },
     manual: { pending: false, notice: '', request: async () => {}, answerNow: async () => {} },
+    chat: {
+      snapshot: null,
+      failed: false,
+      retry: noop,
+      error: '',
+      pending: false,
+      remaining: 2000,
+      add: async () => true,
+      remove: async () => true,
+      clear: async () => true,
+    },
     composer: {
       meetingId: 7,
       state: { draft: 'What should we verify?', pending: false, error: '' },
@@ -91,111 +102,119 @@ function session(
   } as OverlaySessionModel
 }
 
-const render = (workspace: Workspace, over?: Partial<OverlaySessionModel>): string =>
-  renderToStaticMarkup(<OverlayShell session={session(workspace, over)} />)
-
-function panel(html: string, id: string): string {
-  const start = html.indexOf(`id="ov-panel-${id}"`)
-  const open = html.lastIndexOf('<', start)
-  return html.slice(open, html.indexOf('>', start) + 1)
-}
-
-describe('overlay shell', () => {
-  it('puts the answer headline before any secondary tool, with status outside workspaces', () => {
-    const html = render('answer')
-    const headline = html.indexOf('Ship the pilot')
-    expect(headline).toBeGreaterThan(0)
-    expect(html.indexOf('What should we verify?')).toBeGreaterThan(headline)
-    expect(html.indexOf('No system audio detected')).toBeLessThan(headline)
-    expect(html).toContain('Answer now')
+const render = (over?: Partial<OverlaySessionModel>) =>
+  renderToStaticMarkup(<OverlayShell session={session(over)} />)
+describe('permanent split', () => {
+  it('keeps both panes and divider visible with no transcript or rail', () => {
+    const html = render()
+    expect(html.match(/<section /g)).toHaveLength(2)
+    expect(html).toMatch(
+      /aria-label="Suggestions".*Ship the pilot.*role="separator".*aria-label="Agent chat".*What should we verify/,
+    )
+    expect(html).not.toMatch(/transcript|tablist|tabpanel|inert|steering-chip/i)
+    for (const label of [
+      'Previous answer',
+      'Next answer',
+      'Answer now',
+      'Ask audience',
+      'Grab',
+      'Meeting context',
+      'Send',
+      'Meeting warnings',
+      'No system audio detected',
+    ])
+      expect(html).toContain(label)
   })
-
-  it('names every workspace in the rail and marks the selected one', () => {
-    const html = render('transcript')
-    for (const name of ['Answer', 'Ask', 'Screen', 'Transcript', 'Context'])
-      expect(html).toMatch(new RegExp(`role="tab"[^>]*>.*?${name}</span>`))
-    expect(html).not.toContain('ov-tab-slide')
-    expect(html).not.toContain('ov-panel-slide')
-    expect(html).toMatch(/id="ov-tab-transcript"[^>]*aria-selected="true"/)
-    expect(html).toMatch(/id="ov-tab-answer"[^>]*aria-selected="false"/)
-  })
-
-  it('keeps every workspace mounted but makes the hidden ones inert', () => {
-    const html = render('ask')
-    expect(panel(html, 'ask')).not.toContain('inert')
-    for (const id of ['screen', 'transcript', 'context'])
-      expect(panel(html, id)).toContain('inert=""')
-    // the Ask draft and the transcript are both present: switching never unmounts them
+  it('offers both screen actions without replacing either pane', () => {
+    const html = render({ navigation: { ...session().navigation, popover: 'capture' } })
+    expect(html).toMatch(/aria-label="Chat tools".*aria-label="Meeting context"/)
+    expect(html).toContain('Attach screen')
+    expect(html).toContain('Capture screen')
     expect(html).toContain('What should we verify?')
-    expect(html).toContain('What blocks the pilot?')
   })
-
-  it('shows the divider and a preview in a secondary workspace, and hides both in Answer', () => {
-    const ask = render('ask')
-    expect(ask).toContain('role="separator"')
-    expect(ask).toContain('is-preview')
-    expect(ask).toMatch(/class="workspace-region"(?![^>]*inert)/)
-    const full = render('answer')
-    expect(full).toMatch(/role="separator"[^>]*hidden=""/)
-    expect(full).toMatch(/class="workspace-region"[^>]*inert=""/)
-    expect(full).not.toContain('is-preview')
-  })
-
-  it('shows capture progress outside the workspaces', () => {
-    const html = render('transcript', {
-      capture: {
-        notice: { text: 'Screen captured: Display 2 — analyzing…', failed: false },
-        capturing: false,
-      },
+  it('keeps capture progress in the header', () => {
+    const html = render({
+      capture: { notice: { text: 'Capturing display', failed: false }, capturing: true },
     })
-    expect(html.indexOf('Display 2')).toBeLessThan(html.indexOf('overlay-frame'))
+    expect(html.slice(0, html.indexOf('</header>'))).toContain('Capturing display')
   })
-})
-
-describe('overlay shell, focused workspaces', () => {
-  it('Context is a text-only editor with no slide or deck controls', () => {
-    const html = render('context')
-    expect(html).not.toContain('Meeting slides')
-    expect(html).not.toContain('Restore meeting-start')
-    expect(html).not.toContain('Continue from slide')
+  it('shows all local shortcuts without the retired bindings', () => {
+    const html = render({ navigation: { ...session().navigation, popover: 'preferences' } })
+    expect(html).toContain('Focus Suggestions')
+    expect(html).toContain('Focus Agent chat')
+    expect(html).not.toMatch(/Ctrl\+[45]|Transcript/)
   })
-
-  it('offers Ask the audience in Ask', () => {
-    const html = render('ask')
-    expect(html).toContain('Ask the audience')
-  })
-
   it('idle offers Open Sanas instead of meeting actions', () => {
-    const html = render('answer', {
+    const html = render({
       meeting: { meetingId: null, status: 'idle' },
       meetingId: null,
       active: false,
-      suggestions: { ...session('answer').suggestions, items: [], selected: null, latest: null },
+      suggestions: { ...session().suggestions, items: [], selected: null, latest: null },
     })
     expect(html).toContain('Start a meeting in Sanas.')
     expect(html).toContain('Open Sanas')
     expect(html).toMatch(/class="[^"]*answer-now[^"]*"[^>]*disabled=""/)
   })
 
-  it('a meeting error keeps an Open Sanas action outside the workspaces', () => {
-    const html = render('transcript', {
+  it('a meeting error keeps an Open Sanas action in status', () => {
+    const html = render({
       meeting: {
         meetingId: 7,
         status: 'error',
         error: 'Deepgram rejected the key. Check Settings.',
       },
     })
-    const status = html.slice(0, html.indexOf('overlay-frame'))
+    const status = html.slice(0, html.indexOf('overlay-main'))
     expect(status).toContain('Deepgram rejected the key')
     expect(status).toContain('Open Sanas')
   })
 })
 
 it('keeps Answer now enabled during a requested stream so main can reselect its existing card', () => {
-  const model = session('answer')
+  const model = session()
   model.suggestions.requestedInFlight = true
   const html = renderToStaticMarkup(<OverlayShell session={model} />)
   const button = html.match(/<button[^>]*class="[^"]*answer-now[^>]*>/)?.[0]
   expect(button).toBeDefined()
   expect(button).not.toContain('disabled')
+})
+
+it('shows bounded steering with pin count and hides it after expiry or clear', () => {
+  const chat = session().chat
+  const instruction = {
+    text: 'Be more proactive',
+    expiresAt: Date.now() + 120000,
+    shortened: false,
+  }
+  chat.snapshot = {
+    meetingId: 7,
+    seq: 1,
+    turns: [],
+    steering: { revision: 1, instruction, pins: [{ id: 1, text: 'Pilot' }] },
+  }
+  const navigation = { ...session().navigation, popover: 'steering' as const }
+  const html = render({ chat, navigation })
+  expect(html).toContain('Be more proactive')
+  expect(html).toContain('Clear steering')
+  expect(html).toMatch(/1(?:19|20)s left · 1 pinned/)
+  instruction.expiresAt = Date.now() - 1
+  expect(render({ chat })).not.toContain('steering-chip')
+  chat.snapshot.steering.instruction = null
+  expect(render({ chat })).not.toContain('steering-chip')
+})
+
+it('shows pending, partial and failed replies without inventing content', () => {
+  const chat = session().chat
+  const turn = { id: 1, sentAt: 0, ownerText: 'Why?', reply: '', steeringRevision: 1 }
+  chat.snapshot = {
+    meetingId: 7,
+    seq: 1,
+    steering: { revision: 1, instruction: null, pins: [] },
+    turns: [
+      { ...turn, status: 'failed', notice: 'Failed to answer' },
+      { ...turn, id: 2, status: 'partial', reply: 'Because', notice: 'Interrupted' },
+      { ...turn, id: 3, status: 'streaming' },
+    ],
+  }
+  expect(render({ chat })).toMatch(/Failed to answer.*Because.*Interrupted.*Thinking…/)
 })

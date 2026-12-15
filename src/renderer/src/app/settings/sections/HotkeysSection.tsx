@@ -2,7 +2,7 @@ import type { SettingsView } from '@shared/types'
 import { useEffect, useState } from 'react'
 import type { HotkeyAction, HotkeyStatus } from '@shared/hotkeys/types'
 import { hotkeyLabel } from '../../../lib/format/hotkey-label'
-import { LOCAL_SHORTCUTS } from '../../../lib/overlay-workspaces'
+import { LOCAL_SHORTCUTS } from '../../../lib/overlay-shortcuts'
 import { Badge } from '../../controls/Badge'
 import { FieldRow } from '../../controls/FieldRow'
 import { SettingsSection } from '../frame/SettingsSection'
@@ -31,7 +31,7 @@ const GLOBAL_HOTKEYS: { action: HotkeyAction; label: string; help: string }[] = 
   },
   {
     action: 'composeHotkey',
-    label: 'Ask composer',
+    label: 'Agent chat composer',
     help: 'Opens the overlay ready to type a question.',
   },
 ]

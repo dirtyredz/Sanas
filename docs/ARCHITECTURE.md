@@ -46,27 +46,19 @@ Electron desktop app, single-device, local-first. Three window roles:
 
 1. **Main window** — library UI: jobs, meetings, transcripts, context packs, settings. Native title bar hidden; the app header is the title bar (titleBarOverlay, `main/windows/window-chrome.ts`).
 2. **Overlay window** — small frameless always-on-top panel shown during a live meeting;
-   answer-first: the selected suggestion, plus one secondary workspace (Ask, Screen,
-   Transcript, Context) chosen from a rail. Summoned/dismissed by global hotkey.
+   Suggestions above Agent chat with a draggable divider. Summoned/dismissed by global hotkey.
 
 3. **Interviewer window** — separate normal window for mock sessions; full-window shared fixture above captions and controls.
 
 ### Overlay composition
 
 `overlay-app/shell/OverlaySession.tsx` composes every controller once for the window's
-lifetime — transcript/meeting state, settings, ghost/shortcut labels,
-navigation, suggestion history, manual requests, the composer (draft + screen attachment),
-capture status and Answer every question — and hands view models to `OverlayShell`. Views
-own no subscriptions or request policy. All workspaces stay mounted (hidden ones are `inert`),
-so switching never resets a draft, attachment, history selection or scroll position; a new
-meeting does. The compose listener and `composerReady` handshake live in the session, above
-conditional rendering: a cold-start Ask intent opens Ask and focuses the textarea once it is
-available. Navigation is a pure reducer (`shell/navigation/overlay-navigation.ts`) whose only
-inputs are the owner's actions and a meeting change — no answer or context event can
-switch the workspace, and every meeting opens on Answer. Local shortcuts (Ctrl+1–3, 5, 6; Ctrl+4 unbound; Ctrl+,
-and Escape) are a window keydown listener; global shortcuts stay in main. In a secondary
-workspace the answer is a preview above a draggable divider whose ratio persists as
-`overlayWhisperRatio`; Answer gives it the whole column.
+lifetime. It uses `useMeetingState` and leaves transcript events to the main Live page.
+`OverlayShell` keeps both panes and the meeting context editor mounted so focus changes
+preserve reading position, drafts and screen attachments. The divider saves the suggestion
+share as `overlayWhisperRatio`. Double-click resets it to 46%. Local shortcuts focus a pane
+or open a popover. Global shortcuts stay in main and the `composerReady` handshake delivers
+cold-start compose intents when the textarea becomes available. Text sends use Agent Chat. Only a question with an attached screen uses the manual typed request path; main resolves the draft into a capture request whose message rides `privateInput`, so it is never stored or exported.
 
 **Main-window reveal.** The overlay's Open Sanas invokes the parameterless typed channel
 `MainWindowShow` (`app.showMain()` in preload; handler in `ipc/shell/windows.ts`), which calls the
@@ -116,7 +108,7 @@ Mic (getUserMedia, renderer)
   mic and loopback transcribe independently.
 - The active job's **glossary terms are sent as keyterm boosts** — the same data that
   feeds the AI also improves STT accuracy on jargon. (This is the _sanas_ double meaning.)
-- Interim results update the overlay live; only finals are persisted.
+- Interim results update the main Live page; only finals are persisted.
 - Turn signals: `endpointing=600`, `utterance_end_ms=1000`, `vad_events=true`.
   `stt/deepgram/deepgram-events.ts` normalizes messages into finals plus `SttSignal`s (boundary:
   endpoint | utterance-end; activity; reset) via the optional `onSignal` callback. A stereo
@@ -473,6 +465,42 @@ meeting and returns only a bounded thumbnail data URL and a UUID token; a typed 
 token sends that exact image and consumes the draft on acceptance. Drafts drop on meeting start/stop
 and renderer destruction. Status (`capturing`/`analyzing`/`failed`) is broadcast and also fetched on
 overlay mount. Screen answers persist as typed answers with a request-text marker (no schema change).
+
+### Agent Chat and steering (memory only)
+
+The overlay's Agent Chat lets the owner talk to the agent mid-meeting. Each message refreshes the
+suggestion card and steers later assistance for a while. Nothing of it is persisted.
+
+**IPC.** `ipc/live-controls/chat.ts` serves `chat.get/send/clearSteering/addPin/removePin` to
+the overlay window only (`isOverlaySender`); `chat-validation.ts` rebuilds each payload (positive
+ids, trimmed non-empty text, message at most 4,000 characters, a pin at most 2,000). Chat events
+(`ChatEvent`) go to the overlay alone through `sendToOverlay`, never `broadcast`, and never
+reveal or focus it. The overlay subscribes, then fetches the snapshot, and applies only events
+of the same meeting with a higher `seq` (`shared/live-controls/chat.ts`).
+
+**Send, one call, two outputs.** `assist/chat/chat-requests.ts` proposes a turn, then admits
+it on the requested lane like a typed question (busy and refused sends change nothing). Only an
+admitted message joins the thread and becomes the active instruction. One provider completion
+returns the compact suggestion, a separator line, then the conversational reply
+(`assistant/live-controls/chat-prompts.ts`); `contracts/chat-response.ts` splits the stream as it
+arrives, so the runner shows and stores only the suggestion as an ordinary requested card while
+the reply streams into the thread. Text counts as the suggestion only once the separator has
+arrived; output without it goes to the thread alone. While past-meeting evidence is searched the
+Send holds the hotkey lane in the runner (`SuggestionRunner.reserve`). The turn settles from the run's outcome: done, partial (one
+half missing) or failed.
+
+**Steering.** `assist/chat/steering.ts` holds the active instruction (the latest message, bounded
+to 600 characters, for 120 s unless replaced or cleared) and pinned notes (2,000 characters
+together). Its revision advances on every set, Clear, expiry and pin change. Later answers and
+next points carry the `<owner-steering>` block (`steering-prompts.ts`) as private input; a chat
+request's own block holds the pins only, because the message itself leads. A revision change
+cancels buffered coaching, and Answer-now reuse requires a matching revision.
+
+**Private input.** `suggestion/run-input.ts` keeps the message, earlier exchanges, the output
+contract and the steering block out of `promptWindow`, `requestText` and logs. A chat card is
+stored as `manual_kind = 'typed'` with no request text and the neutral `CHAT_INSTRUCTION` as its
+prompt, so More detail replays without the chat. Stop, a failed Start or a new meeting ends the
+chat (`LiveSession.endChat`) and the overlay receives `reset`.
 
 ## Release and update boundary
 

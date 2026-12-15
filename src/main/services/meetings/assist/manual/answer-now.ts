@@ -5,6 +5,7 @@ import type { AnswerNowOutcome } from '@shared/live-controls/types'
 import type { SuggestionHandle, SuggestionRunner } from '../suggestion/suggestion-runner'
 import {
   answerNowRequest,
+  steeringRevision,
   type AssistSettings,
   type AssistSnapshot,
   type EvidenceHandle,
@@ -54,7 +55,10 @@ export class AnswerNow {
     if (!snap || snap.window.length === 0) return 'no-transcript'
     const question = host.question()
     const existing = question ? host.coverage.find(snap.meetingId, question) : undefined
-    const fresh = !existing || host.coverage.reusable(existing, ANSWER_NOW_REUSE_MS)
+    const fresh =
+      !existing ||
+      (host.coverage.reusable(existing, ANSWER_NOW_REUSE_MS) &&
+        host.coverage.steeringMatches(existing, steeringRevision(snap)))
     const reusedId = existing && fresh ? host.coverage.reuse(existing) : null
     if (existing && !fresh) host.coverage.release(existing)
     if (reusedId !== null) {

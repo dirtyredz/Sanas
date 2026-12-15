@@ -4,6 +4,15 @@ import type {
   ManualRequest,
   MeetingContext,
 } from '@shared/live-controls/types'
+import type {
+  ChatAdmission,
+  ChatEvent,
+  ChatPinRequest,
+  ChatPinRemoveRequest,
+  ChatSendRequest,
+  ChatSnapshot,
+  SteeringView,
+} from '@shared/live-controls/chat'
 import { IPC } from '@shared/ipc'
 import { getMeetingContext, saveMeetingContext } from '../../db/repos/meeting/meeting-context'
 import { broadcast } from '../../windows/broadcast'
@@ -25,7 +34,14 @@ export function createLiveControls(deps: LiveControlsDeps): {
   requestAssist(input: ManualRequest): Promise<Admission>
   answerEveryQuestionState(): { meetingId: number | null; enabled: boolean }
   setAnswerEveryQuestion(meetingId: number, enabled: boolean): Promise<void>
+  getChat(meetingId: number): ChatSnapshot
+  sendChat(request: ChatSendRequest): Promise<ChatAdmission>
+  clearSteering(meetingId: number): Promise<SteeringView>
+  addPin(request: ChatPinRequest): Promise<SteeringView>
+  removePin(request: ChatPinRemoveRequest): Promise<SteeringView>
+  subscribeChat(listener: (event: ChatEvent) => void): () => void
 } {
+  const chat = deps.live.chat
   const answerEveryQuestionState = (): { meetingId: number | null; enabled: boolean } => ({
     meetingId: liveMeetingId(),
     enabled: deps.live.assistance.answerEveryQuestionEnabled(),
@@ -61,5 +77,14 @@ export function createLiveControls(deps: LiveControlsDeps): {
         deps.live.assistance.setAnswerEveryQuestion(enabled)
         broadcast(IPC.AnswerEveryQuestionChanged, answerEveryQuestionState())
       }),
+    // Agent Chat: each call names its meeting and fails for any meeting but the live one
+    getChat: (meetingId) => chat.snapshot(meetingId),
+    sendChat: (request) =>
+      deps.serialize(async () => deps.live.sendChat(request.meetingId, request.text)),
+    clearSteering: (meetingId) => deps.serialize(async () => chat.clearSteering(meetingId)),
+    addPin: (request) => deps.serialize(async () => chat.addPin(request.meetingId, request.text)),
+    removePin: (request) =>
+      deps.serialize(async () => chat.removePin(request.meetingId, request.pinId)),
+    subscribeChat: (listener) => chat.subscribe(listener),
   }
 }

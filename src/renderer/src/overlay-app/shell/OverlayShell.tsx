@@ -1,115 +1,120 @@
-import { useCallback } from 'react'
-import { OverlayButton } from '../controls/OverlayButton'
-import { IconMore } from '../controls/overlay-icons'
 import { OverlayResizeHandles } from '../layout/OverlayResizeHandles'
 import { useOverlaySplit } from '../layout/useOverlaySplit'
 import { OverlaySuggestions } from '../suggestions/OverlaySuggestions'
-import { OverlayWorkspaces } from '../workspaces/OverlayWorkspaces'
-import { OverlayNavigation } from './navigation/OverlayNavigation'
-import { panelId, tabId } from '../../lib/overlay-workspaces'
+import { AgentChat } from '../chat/AgentChat'
 import { OverlayHeader } from './OverlayHeader'
 import { OverlayPreferences } from './OverlayPreferences'
 import type { OverlaySessionModel } from './OverlaySession'
 import { OverlayStatus } from './OverlayStatus'
 import { OverlayTip } from '../controls/OverlayTip'
+import { MeetingContextPopover } from '../chat/context/MeetingContextPopover'
+import { PinPopover } from '../chat/context/PinPopover'
+import { CaptureMenu } from '../capture/CaptureMenu'
 
-/** Window layout: header, persistent status, then the rail beside the answer surface. In a
- *  secondary workspace the answer becomes a preview above a draggable divider; Answer gives
- *  it the whole column. Workspace changes never resize or move the native window. */
 export function OverlayShell({ session }: { session: OverlaySessionModel }): React.JSX.Element {
-  const { meeting, settings, navigation, suggestions } = session
-  const fullAnswer = navigation.workspace === 'answer'
+  const {
+    meeting,
+    settings,
+    navigation,
+    suggestions,
+    manual,
+    active,
+    composer,
+    capture,
+    windowState,
+    meetingId,
+  } = session
   const split = useOverlaySplit(
     settings.answerRatio,
     settings.setAnswerRatio,
     settings.persistAnswerRatio,
-    fullAnswer,
   )
-  const { setPreferencesOpen, select } = navigation
-  const closePreferences = useCallback(() => setPreferencesOpen(false), [setPreferencesOpen])
+  const { popover } = navigation
   return (
     <div className="overlay-panel">
-      <OverlayHeader status={meeting.status} windowState={session.windowState}>
-        {session.answerEveryQuestion.enabled && (
-          <OverlayTip text="Answer every question is on">
-            <span className="ov-badge ov-badge--accent">Every question</span>
-          </OverlayTip>
-        )}
-        <OverlayTip text="Overlay preferences (Ctrl+,)">
-          <OverlayButton
-            ref={navigation.preferencesTriggerRef}
-            variant="icon"
-            aria-label="Overlay preferences"
-            aria-haspopup="dialog"
-            aria-expanded={navigation.preferencesOpen}
-            aria-controls={navigation.preferencesOpen ? 'overlay-preferences' : undefined}
-            onClick={() => setPreferencesOpen(!navigation.preferencesOpen)}
-          >
-            <IconMore />
-          </OverlayButton>
+      <OverlayHeader
+        meeting={meeting}
+        capture={capture}
+        windowState={windowState}
+        navigation={navigation}
+        every={session.answerEveryQuestion.enabled}
+      />
+      {popover === 'preferences' && (
+        <div
+          className="ov-popover"
+          role="dialog"
+          aria-label="Overlay preferences"
+          id="ov-preferences"
+        >
+          <OverlayPreferences
+            settings={settings}
+            answerEveryQuestion={session.answerEveryQuestion}
+          />
+        </div>
+      )}
+      <div
+        className="ov-popover"
+        role="dialog"
+        aria-label="Meeting status"
+        id="ov-status"
+        tabIndex={-1}
+        hidden={popover !== 'status'}
+      >
+        <OverlayStatus meeting={meeting} capture={capture} />
+      </div>
+      <div className="overlay-main" ref={split.contentRef} style={{ gridTemplateRows: split.rows }}>
+        <OverlaySuggestions
+          chat={session.chat}
+          model={suggestions}
+          manual={manual}
+          live={active}
+          status={meeting.status}
+          navigation={navigation}
+        />
+        <OverlayTip text="Drag or use arrow keys to resize. Double-click to reset.">
+          <div
+            className="overlay-divider"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize Suggestions and Agent chat"
+            tabIndex={0}
+            {...split.dividerProps}
+          />
         </OverlayTip>
-      </OverlayHeader>
-      {navigation.preferencesOpen && (
-        <OverlayPreferences
-          settings={settings}
-          answerEveryQuestion={session.answerEveryQuestion}
-          onClose={closePreferences}
-          trigger={navigation.preferencesTriggerRef}
+        <AgentChat
+          chat={session.chat}
+          selection={suggestions.selected?.meetingId === meetingId ? suggestions.selected.text : ''}
+          composer={composer}
+          navigation={navigation}
+        />
+      </div>
+      <div
+        className="ov-popover context-popover"
+        id="ov-context"
+        role="dialog"
+        aria-label="Meeting context"
+        tabIndex={-1}
+        hidden={popover !== 'context'}
+      >
+        {meetingId === null ? (
+          <p>Start a meeting to edit context.</p>
+        ) : (
+          <MeetingContextPopover meetingId={meetingId} />
+        )}
+      </div>
+      {popover === 'pins' && (
+        <PinPopover key={meetingId} chat={session.chat} close={navigation.close} />
+      )}
+      {popover === 'capture' && (
+        <CaptureMenu
+          composer={composer}
+          active={active}
+          answering={suggestions.requestedInFlight}
+          capture={capture}
+          shortcut={windowState.shortcuts.capture}
+          close={navigation.close}
         />
       )}
-      <OverlayStatus meeting={meeting} capture={session.capture} />
-      <div className="overlay-frame">
-        <OverlayNavigation workspace={navigation.workspace} onSelect={select} />
-        <div
-          className={`overlay-main ${fullAnswer ? 'is-answer' : 'is-split'}`}
-          ref={split.contentRef}
-          style={{ gridTemplateRows: split.rows }}
-        >
-          <div
-            className="answer-region"
-            id={panelId('answer')}
-            role="tabpanel"
-            aria-labelledby={tabId('answer')}
-          >
-            <OverlaySuggestions
-              model={suggestions}
-              manual={session.manual}
-              live={session.active}
-              status={meeting.status}
-              mode={fullAnswer ? 'full' : 'preview'}
-              onReadFull={() => select('answer')}
-            />
-          </div>
-          <OverlayTip text="Drag to resize the answer preview; double-click for the full answer">
-            <div
-              className="overlay-divider"
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize the answer preview"
-              tabIndex={fullAnswer ? -1 : 0}
-              hidden={fullAnswer}
-              onDoubleClick={() => select('answer')}
-              {...split.dividerProps}
-            />
-          </OverlayTip>
-          <div className="workspace-region" aria-hidden={fullAnswer} inert={fullAnswer}>
-            <OverlayWorkspaces
-              workspace={navigation.workspace}
-              meetingId={session.meetingId}
-              meetingStatus={meeting.status}
-              active={session.active}
-              answering={suggestions.requestedInFlight}
-              requestBusy={suggestions.requestedInFlight || session.manual.pending}
-              lines={session.lines}
-              composer={session.composer}
-              manual={session.manual}
-              capture={session.capture}
-              captureShortcut={session.windowState.shortcuts.capture}
-              onOpenAsk={() => select('ask')}
-            />
-          </div>
-        </div>
-      </div>
       <OverlayResizeHandles />
     </div>
   )

@@ -21,7 +21,7 @@ body.overlay-body {
   overflow: hidden;
   border: 1px solid rgba(90, 167, 160, 0.35);
   border-radius: 12px;
-  background: rgba(15, 19, 23, 0.93);
+  background: #0f1317;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
@@ -65,7 +65,10 @@ body.overlay-body {
   }
 }
 
-.title {
+.overlay-panel .title {
+  padding: 0;
+  min-height: 22px;
+  height: 22px;
   color: var(--accent);
   font-size: 13px;
   font-weight: 600;
@@ -84,8 +87,7 @@ body.overlay-body {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
-  margin-left: auto;
+  gap: 0;
   -webkit-app-region: no-drag;
 }
 
@@ -94,14 +96,10 @@ body.overlay-body {
     gap: 6px;
     padding-left: 9px;
   }
-
-  .overlay-header .ov-badge {
-    display: none;
-  }
 }
 
 /* ----- preferences popover ----- */
-.overlay-preferences {
+.ov-popover {
   position: absolute;
   top: 42px;
   right: 8px;
@@ -148,235 +146,68 @@ body.overlay-body {
   font: 11px var(--mono);
 }
 
-/* ----- persistent status (outside workspaces) ----- */
+/* ----- status details ----- */
 .overlay-status {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  max-height: 40vh;
-  overflow-y: auto;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.ov-status {
-  padding: 4px 12px;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.ov-status--warn,
-.ov-status--error {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.ov-status--info {
-  color: var(--muted);
-}
-
-.overlay-panel .ov-status summary {
-  min-height: 22px;
-  color: inherit;
-  font-weight: 500;
-}
-
-.overlay-panel .ov-status summary::before {
-  content: '!';
-  width: auto;
-  font-weight: 700;
-  transform: none;
-}
-
-.overlay-panel details.ov-status[open] > summary::before {
-  transform: none;
-}
-
-.ov-status-short {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ov-status-more {
-  flex: 0 0 auto;
-  font-size: 11px;
-  text-decoration: underline;
-  opacity: 0.85;
-}
-
-details.ov-status[open] .ov-status-more {
-  display: none;
-}
-
-details.ov-status > p {
-  padding: 2px 0 4px 14px;
-}
-
-.ov-status-action {
-  padding: 0 0 4px 14px;
-}
-
-/* ----- rail + main column ----- */
-.overlay-frame {
   display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: auto minmax(0, 1fr);
-  min-height: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
-
-.overlay-rail {
-  min-height: 0;
-  padding: 6px 4px;
-  overflow-y: auto;
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  scrollbar-width: none;
-  -webkit-app-region: no-drag;
-}
-
-.overlay-rail [role='tablist'] {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.overlay-panel .rail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 56px;
-  min-height: 42px;
-  padding: 5px 2px 4px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.overlay-panel .rail-item:hover {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-}
-
-.overlay-panel .rail-item[aria-selected='true'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.overlay-panel .rail-item svg {
-  width: 16px;
-  height: 16px;
-}
-
-.rail-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (max-height: 340px) {
-  .rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-
-  .overlay-panel .rail-item {
-    width: 32px;
-    min-height: 26px;
-    padding: 4px;
-  }
-}
-
 .overlay-main {
   display: grid;
-  min-width: 0;
+  flex: 1;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr) 0 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 46fr) 8px minmax(0, 54fr);
 }
-
-.answer-region,
-.workspace-region {
-  display: flex;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.answer-region > .overlay-suggestion {
-  flex: 1 1 auto;
-}
-
-/* ----- the divider between answer preview and workspace ----- */
 .overlay-divider {
-  position: relative;
-  z-index: 2;
-  background: rgba(255, 255, 255, 0.04);
-  outline-offset: -2px;
   cursor: ns-resize;
   touch-action: none;
-  -webkit-app-region: no-drag;
+  background: linear-gradient(#151a1e 3px, #344147 3px 4px, transparent 4px);
+  outline-offset: -2px;
 }
-
-.overlay-divider[hidden] {
+.overlay-divider:hover,
+.overlay-divider:focus-visible {
+  background: var(--accent-soft);
+}
+.ov-popover[hidden] {
   display: none;
 }
-
-.overlay-divider::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  right: 42%;
-  bottom: 2px;
-  left: 42%;
-  border-radius: 2px;
-  background: rgba(90, 167, 160, 0.55);
+.overlay-panel .warning {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.overlay-panel :is(.progress, .every-on) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.drag-dots {
+  margin: auto;
+  width: 28px;
+  height: 10px;
+  background: radial-gradient(#506270 1px, transparent 1.4px) 0 0/5px 5px;
 }
 
-.overlay-divider:hover::after,
-.overlay-divider:focus-visible::after {
-  right: 36%;
-  left: 36%;
-  background: var(--accent);
-}
-
-/* ----- workspaces: all mounted, one visible ----- */
-.workspaces {
-  display: grid;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-}
-
-.workspace {
+.pane-head {
   display: flex;
-  flex-direction: column;
-  grid-area: 1 / 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.is-answer .workspace-region {
-  visibility: hidden;
-}
-
-.workspace:not(.is-active) {
-  visibility: hidden;
-}
-
-.workspace-title {
-  flex: 0 0 auto;
-  padding: 8px 12px 2px;
-  color: var(--text);
-  font-family: var(--font-display);
+  align-items: center;
+  gap: 6px;
+  flex: none;
   font-size: 13px;
   font-weight: 600;
+  height: 28px;
+}
+.pane-head > svg {
+  color: var(--accent);
+}
+@media (max-height: 300px) {
+  .overlay-header {
+    min-height: 30px;
+    padding-block: 0;
+  }
+  .overlay-header .ov-btn {
+    min-height: 26px;
+    height: 26px;
+  }
 }
 /* ----- resize grips ----- */
 .resize-handle {
@@ -422,12 +253,18 @@ details.ov-status > p {
   border-radius: 0 0 2px;
 }
 
-@media (max-height: 300px) {
-  .overlay-rail {
-    padding-block: 2px;
+.every-label {
+  font-size: 11px;
+  color: var(--accent);
+}
+@media (max-width: 365px) {
+  .every-label {
+    display: none;
   }
-
-  .overlay-rail [role='tablist'] {
-    gap: 0;
-  }
+}
+.overlay-header:has([aria-pressed='true']) :is(.every-label, .drag-dots, .title) {
+  display: none;
+}
+.overlay-header:has([aria-pressed='true']) .overlay-status-text {
+  flex: 1;
 }

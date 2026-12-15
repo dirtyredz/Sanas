@@ -3,7 +3,7 @@ import type { CaptureAttachResult, CaptureDraftView } from '@shared/live-control
 
 // The composer's screen attachment. Main owns the image; this only tracks the thumbnail and
 // token main issued, so the composer can show, replace, remove and send it. The state lives for
-// one meeting: it is mounted above the workspaces, so a reply for an earlier meeting is ignored.
+// one meeting: a reply for an earlier meeting is ignored.
 
 export interface CaptureDraftState {
   meetingId: number | null
