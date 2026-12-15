@@ -2,7 +2,7 @@
 id: dk-576cfecb
 type: task
 created: 2026-12-14
-status: todo
+status: done
 since: 2026-12-14
 area: validation
 priority: P2
