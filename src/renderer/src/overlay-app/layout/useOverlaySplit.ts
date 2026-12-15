@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { DIVIDER_HEIGHT, DIVIDER_STEP, answerRatioFromHeight, overlaySplit } from './overlay-split'
+import {
+  DEFAULT_ANSWER_RATIO,
+  DIVIDER_HEIGHT,
+  DIVIDER_STEP,
+  answerRatioFromHeight,
+  overlaySplit,
+} from './overlay-split'
 import { useSplitDrag } from './useSplitDrag'
 
 /** Measures the content column and turns the persisted answer ratio into grid rows plus the
- *  divider's pointer and keyboard handlers. In Answer mode the answer takes the whole column. */
+ *  divider's pointer and keyboard handlers. */
 export function useOverlaySplit(
   answerRatio: number,
   setAnswerRatio: (ratio: number) => void,
   persistAnswerRatio: (ratio: number) => void,
-  fullAnswer: boolean,
 ) {
   const contentRef = useRef<HTMLDivElement>(null)
   const [contentHeight, setContentHeight] = useState(0)
@@ -22,19 +27,18 @@ export function useOverlaySplit(
     return () => observer.disconnect()
   }, [])
   const split = overlaySplit(contentHeight, answerRatio)
-  const rows = fullAnswer
-    ? 'minmax(0, 1fr) 0 0'
-    : contentHeight > 0
-      ? `${split.previewHeight}px ${DIVIDER_HEIGHT}px ${split.workspaceHeight}px`
+  const rows =
+    contentHeight > 0
+      ? `${split.answerHeight}px ${DIVIDER_HEIGHT}px ${split.chatHeight}px`
       : undefined
   const { startSplit, continueSplit, stopSplit } = useSplitDrag(
     contentHeight,
-    split.previewHeight,
+    split.answerHeight,
     setAnswerRatio,
     persistAnswerRatio,
   )
   const step = (delta: number): void => {
-    const ratio = answerRatioFromHeight(contentHeight, split.previewHeight + delta)
+    const ratio = answerRatioFromHeight(contentHeight, split.answerHeight + delta)
     setAnswerRatio(ratio)
     persistAnswerRatio(ratio)
   }
@@ -45,6 +49,10 @@ export function useOverlaySplit(
       'aria-valuenow': Math.round(split.ratio * 100),
       'aria-valuemin': 0,
       'aria-valuemax': 100,
+      onDoubleClick: () => {
+        setAnswerRatio(DEFAULT_ANSWER_RATIO)
+        persistAnswerRatio(DEFAULT_ANSWER_RATIO)
+      },
       onPointerDown: startSplit,
       onPointerMove: continueSplit,
       onPointerUp: stopSplit,

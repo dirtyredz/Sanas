@@ -13,7 +13,7 @@ export interface ManualRequestsModel {
 export const ANSWER_NOW_BUSY_NOTICE = 'Still answering, try again when it finishes'
 
 /** Admission feedback for More detail and Ask the audience — one handler for every view. An
- *  accepted request selects its answer card; it never changes the workspace or focus. */
+ *  accepted request selects its answer card; it never changes focus. */
 export function useManualRequests(
   meetingId: number | null,
   items: SuggestionView[],

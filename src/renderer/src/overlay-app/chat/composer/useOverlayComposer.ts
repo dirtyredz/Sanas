@@ -19,8 +19,7 @@ export interface OverlayComposerModel {
   inputRef: React.RefObject<HTMLTextAreaElement | null>
 }
 
-/** Owns the typed draft and its screen attachment for one meeting. Mounted above the
- *  workspaces, so switching views never resets it; a new meeting does. */
+/** Owns the typed draft and its screen attachment for one meeting. */
 export function useOverlayComposer(meetingId: number | null, busy: boolean): OverlayComposerModel {
   const [state, dispatch] = useReducer(composerReducer, EMPTY_COMPOSER)
   const screen = useCaptureDraft(meetingId)

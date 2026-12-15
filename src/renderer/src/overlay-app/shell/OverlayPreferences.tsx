@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react'
 import type { OverlaySettingsModel } from '../layout/useOverlaySettings'
 import { AnswerEveryQuestion, type AnswerEveryQuestionModel } from './AnswerEveryQuestion'
-import { LOCAL_SHORTCUTS } from '../../lib/overlay-workspaces'
+import { LOCAL_SHORTCUTS } from '../../lib/overlay-shortcuts'
 
 /** The preferences popover: whole-window opacity (Electron's, synced with Settings), this
  *  meeting's Answer every question, and the local shortcuts. It scrolls inside the window.
@@ -9,34 +8,13 @@ import { LOCAL_SHORTCUTS } from '../../lib/overlay-workspaces'
 export function OverlayPreferences({
   settings,
   answerEveryQuestion,
-  onClose,
-  trigger,
 }: {
   settings: OverlaySettingsModel
   answerEveryQuestion: AnswerEveryQuestionModel
-  onClose: () => void
-  trigger: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('input')?.focus()
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node
-      if (ref.current?.contains(target) || trigger.current?.contains(target)) return
-      onClose()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [onClose, trigger])
   const percent = Math.round(settings.overlayOpacity * 100)
   return (
-    <div
-      className="overlay-preferences"
-      role="dialog"
-      aria-label="Overlay preferences"
-      id="overlay-preferences"
-      ref={ref}
-    >
+    <>
       <label className="ov-range">
         <span className="ov-range-label">Opacity</span>
         <input
@@ -68,6 +46,6 @@ export function OverlayPreferences({
           ))}
         </dl>
       </div>
-    </div>
+    </>
   )
 }

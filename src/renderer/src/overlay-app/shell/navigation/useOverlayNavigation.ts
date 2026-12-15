@@ -1,56 +1,58 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
-import type { Workspace } from '../../../lib/overlay-workspaces'
-import {
-  escapeEffect,
-  initialNavigation,
-  navigationReducer,
-  type NavigationState,
-} from './overlay-navigation'
+import { useCallback, useEffect, useState } from 'react'
 import { overlayShortcut } from './overlay-shortcuts'
 
-export interface OverlayNavigationModel {
-  workspace: Workspace
-  preferencesOpen: boolean
-  select(workspace: Workspace): void
-  openAsk(): void
-  setPreferencesOpen(open: boolean): void
-  /** The preferences button: Escape returns focus here when it closes the popover. */
-  preferencesTriggerRef: React.RefObject<HTMLButtonElement | null>
-}
+export type Popover = 'preferences' | 'context' | 'capture' | 'status' | 'actions'
+export type OverlayNavigationModel = ReturnType<typeof useOverlayNavigation>
 
-/** Binds the pure navigation reducer to the meeting and to the overlay's local shortcuts. */
-export function useOverlayNavigation(meetingId: number | null): OverlayNavigationModel {
-  const [state, dispatch] = useReducer(navigationReducer, meetingId, initialNavigation)
-  const stateRef = useRef<NavigationState>(state)
-  stateRef.current = state
-  const preferencesTriggerRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => dispatch({ type: 'meeting', meetingId }), [meetingId])
-
+export function useOverlayNavigation(
+  meetingId: number | null,
+  suggestions: React.RefObject<HTMLDivElement | null>,
+  composer: React.RefObject<HTMLTextAreaElement | null>,
+) {
+  const [popover, setPopover] = useState<Popover | null>(null)
+  const close = useCallback(() => setPopover(null), [])
   useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const action = overlayShortcut(event)
-      if (!action) return
-      event.preventDefault()
-      if (action.type === 'workspace') dispatch({ type: 'select', workspace: action.workspace })
-      else if (action.type === 'preferences')
-        dispatch({ type: 'preferences', open: !stateRef.current.preferencesOpen })
-      else {
-        const effect = escapeEffect(stateRef.current)
-        dispatch({ type: 'escape' })
-        if (effect === 'restore-trigger') preferencesTriggerRef.current?.focus()
-        else void window.sanas.overlay.releaseFocus()
-      }
+    close()
+  }, [meetingId, close])
+  useEffect(() => {
+    const trigger = () =>
+      document.querySelector<HTMLButtonElement>('[aria-controls="ov-' + popover + '"]')
+    const panel = popover && document.getElementById('ov-' + popover)
+    if (panel) (panel.querySelector<HTMLElement>('input, textarea') ?? panel).focus()
+    const outside = (e: PointerEvent) => {
+      if (panel && !panel.contains(e.target as Node) && !trigger()?.contains(e.target as Node))
+        close()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
+    const key = (e: KeyboardEvent) => {
+      const action = overlayShortcut(e)
+      if (!action) return
+      e.preventDefault()
+      if (action === 'escape') {
+        if (popover) {
+          close()
+          trigger()?.focus()
+        } else void window.sanas.overlay.releaseFocus()
+      } else if (action === 'chat' || action === 'suggestions') {
+        close()
+        const target = action === 'chat' ? composer : suggestions
+        target.current?.focus()
+      } else setPopover(popover === action ? null : action)
+    }
+    window.addEventListener('keydown', key)
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      window.removeEventListener('keydown', key)
+      document.removeEventListener('pointerdown', outside)
+    }
+  }, [popover, close, composer, suggestions])
   return {
-    workspace: state.workspace,
-    preferencesOpen: state.preferencesOpen,
-    select: useCallback((workspace) => dispatch({ type: 'select', workspace }), []),
-    openAsk: useCallback(() => dispatch({ type: 'compose' }), []),
-    setPreferencesOpen: useCallback((open) => dispatch({ type: 'preferences', open }), []),
-    preferencesTriggerRef,
+    popover,
+    close,
+    trigger: (name: Popover) => ({
+      'aria-haspopup': 'dialog' as const,
+      'aria-controls': 'ov-' + name,
+      'aria-expanded': popover === name,
+      onClick: () => setPopover(popover === name ? null : name),
+    }),
   }
 }
