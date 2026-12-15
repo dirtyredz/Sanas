@@ -225,7 +225,7 @@ sanas/
 │   │   ├── scenarios/                      # scripted/audio JSON
 │   │   ├── trials/                         # matched-profile compare and copied-log latency summary
 │   │   └── fixtures/                       # standup.png only
-│   └── owner/                              # redacted owner operation dispatch/logging
+│   └── owner/                              # redacted owner operation dispatch/logging; seed-job7-glossary owner step
 │       └── anu-runner/                     # ANU self-hosted runner installer (setup-runner.ps1 + modules, toolchain.json, hooks/, own owner-run.ps1 copy, README)
 ├── .github/
 │   ├── workflows/                          # CI and manual release workflows
@@ -389,7 +389,6 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `scripts/` — repository tooling plus release and owner-operation entry points.
 - `scripts/release/publish/` — `repo.mjs` (the one derivation of the GitHub owner/repo from `electron-builder.yml`; `Get-ReleaseRepo` in `owner/owner-run.ps1` shells to it), versioning, asset inventory, GitHub client, publication, package check and the owner-run `start.ps1` dispatch.
 - `scripts/owner/constellation-notes-cleanup.{ps1,cjs}` — show-only owner step: reads a COPY of the live DB, writes `.tmp/a2/notes-cleanup-diff.md` + `notes-archive.md` for the job 3 always-on Notes/Talking points cleanup; `-Apply` (guarded, backs up first) is the only write path.
-- `scripts/owner/seed-job7-glossary.{ps1,cjs}` (+ test) — owner step: show (default) lists the CBC job 7 STT glossary terms that are missing, from a COPY of the live DB; `-Apply` refuses while Sanas runs, backs up first, inserts only the missing `glossary` rows and reads them back. The term list lives in the `.cjs`.
 - `scripts/release/install/` — owner-run `install-latest.ps1`/`install-version.ps1` and `validate-download.mjs` (imports `../publish/assets.mjs`).
 - `scripts/release/smoke/` — owner/CI-run packaged `smoke.ps1` and `smoke.test.ts` (guards against hardcoded schema versions), plus `profile-guard.ps1` (the only way a script isolates a packaged launch; refuses the real profile) and `profile-guard.test.ts` (fails on `--user-data-dir` or a `Sanas.exe` launch with no redirect). Contract: `diagnostics/smoke.ts` reports `expectedSchemaVersion` from `db/migrations`, and `smoke.ps1` compares `schemaVersion` against it, so the two change together.
 - `scripts/git-hooks/` — `install.mjs` (wired to `npm run prepare`; copies hook sources into git's hooks dir, runs from any cwd), `pre-commit.sh` (lint-staged + full typecheck gate) and `install.test.ts`.
@@ -401,7 +400,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `scripts/rehearsal/scenarios/` — versioned scripted/audio scenarios.
 - `scripts/rehearsal/trials/` — matched-profile and latency-summary owner tools: `compare.ps1`/`compare.mjs` (bundle and run `src/main/diagnostics/rehearsal/runner/comparison.ts`), `summarize.ps1`/`summarize.mjs` (copied-log stage percentiles) and `summarize.test.ts`, and `history-latency.ps1`/`history-latency.mjs` (live-history retrieval latency); each `.ps1` dot-sources `../owner-run.ps1` from `$PSScriptRoot` and runs from any cwd.
 - `scripts/rehearsal/fixtures/` — the rehearsal-only standup screen.
-- `scripts/owner/` — redacted logs and owner-only release operation dispatch.
+- `scripts/owner/` — redacted logs and owner-only release operation dispatch; owner data steps with `-Apply` guards: `seed-job7-glossary.{ps1,cjs}` (+ test; show lists the CBC job 7 STT glossary terms missing from a COPY of the live DB, `-Apply` refuses while Sanas runs, backs up first, inserts only the missing `glossary` rows; term list in the `.cjs`).
 - `vite.alias.ts` — root config module exporting the `@shared` alias map for `electron.vite.config.ts`, `vite.renderer.config.ts` and `vitest.config.ts` (tsconfig `paths` stay separate, as TypeScript needs).
 - `.github/workflows/` — CI and manual release workflows.
 - `.github/actions/node-setup/` — shared local workflow action: Node/download-cache setup.

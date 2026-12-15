@@ -1,6 +1,6 @@
 // Read-only answer-speed comparison on the installed app's real profile. It only copies the DB
-// (with -wal/-shm) and the main logs to .tmp, then reads the copies; it never writes the profile
-// and never launches Sanas. Usage: node answer-speed-compare.mjs [--dry-run] [--wait <minutes>] [--pool]
+// (with -wal/-shm) and, once a meeting qualifies, the main logs to one scratch folder under .tmp
+// (deleted on exit), then reads the copies; it never writes the profile and never launches Sanas. Usage: node answer-speed-compare.mjs [--dry-run] [--wait <minutes>] [--pool]
 //   [--profile <dir>] [--install-utc "YYYY-MM-DD HH:MM:SS"]
 import {
   copyFileSync,
@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -19,6 +20,7 @@ import {
   baselineFrom,
   endedSince,
   parseLatencyLines,
+  pickMeetings,
   renderReport,
   summarizeMeeting,
   verdict,
@@ -33,15 +35,24 @@ const installUtc = opt('--install-utc', INSTALL_UTC)
 const waitMinutes = Number(opt('--wait', 0))
 const log = (m) => console.log(`${new Date().toTimeString().slice(0, 8)} ${m}`)
 
-function copyProfile() {
-  const dest = join(root, '.tmp', 'answer-speed', new Date().toISOString().replace(/[:.]/g, '-'))
-  mkdirSync(dest, { recursive: true })
-  for (const f of ['sanas.db', 'sanas.db-wal', 'sanas.db-shm'])
-    if (existsSync(join(profile, f))) copyFileSync(join(profile, f), join(dest, f))
+const scratch = join(root, '.tmp', 'answer-speed', new Date().toISOString().replace(/[:.]/g, '-'))
+
+/** Copies the small DB files, replacing the previous copy in the one scratch folder. */
+function copyDb() {
+  mkdirSync(scratch, { recursive: true })
+  for (const f of ['sanas.db', 'sanas.db-wal', 'sanas.db-shm']) {
+    rmSync(join(scratch, f), { force: true })
+    if (existsSync(join(profile, f))) copyFileSync(join(profile, f), join(scratch, f))
+  }
+  return scratch
+}
+
+/** Copies the large main logs; called only once a meeting is worth measuring. */
+function copyLogs() {
   const logs = join(profile, 'logs')
   const names = existsSync(logs) ? readdirSync(logs).filter((n) => /\.log(\.\d+)?$/.test(n)) : []
-  for (const n of names) copyFileSync(join(logs, n), join(dest, n))
-  return { dest, names }
+  for (const n of names) copyFileSync(join(logs, n), join(scratch, n))
+  return names
 }
 
 function readMeetings(dest) {
@@ -56,11 +67,8 @@ function readMeetings(dest) {
   }
 }
 
-function measure(dest, names, meetings) {
+function measure(dest, names, chosen) {
   const records = names.flatMap((n) => parseLatencyLines(readFileSync(join(dest, n), 'utf8')))
-  const eligible = endedSince(meetings, installUtc)
-  if (!eligible.length) return null
-  const chosen = flag('--pool') ? eligible : [eligible[eligible.length - 1]]
   const ids = new Set(chosen.map((m) => m.id))
   const summary = summarizeMeeting(records.filter((r) => ids.has(r.meetingId)))
   const baseline = baselineFrom(records.filter((r) => r.meetingId === BASELINE_MEETING_ID))
@@ -68,47 +76,55 @@ function measure(dest, names, meetings) {
   return { meetings: chosen, summary, baseline, result, installUtc }
 }
 
-if (flag('--dry-run')) {
-  const { dest, names } = copyProfile()
-  const meetings = readMeetings(dest)
-  const records = names.flatMap((n) => parseLatencyLines(readFileSync(join(dest, n), 'utf8')))
-  const base = baselineFrom(records.filter((r) => r.meetingId === BASELINE_MEETING_ID))
-  log(
-    `Dry run: copied profile to ${dest} (${names.length} log file(s)); ${meetings.length} meetings; ${records.length} latency records.`,
-  )
-  log(
-    `Ended meetings after ${installUtc} UTC: ${
-      endedSince(meetings, installUtc)
-        .map((m) => m.id)
-        .join(', ') || 'none yet'
-    }.`,
-  )
-  log(
-    `Meeting ${BASELINE_MEETING_ID} baseline: n=${base.n}, median=${base.median} ms, p90=${base.p90} ms (reported ${base.reportedMs} ms).`,
-  )
-  log('Dry run wrote nothing outside .tmp and launched nothing.')
-} else {
-  const deadline = Date.now() + waitMinutes * 60_000
-  let outcome = null
-  for (;;) {
-    const { dest, names } = copyProfile()
-    outcome = measure(dest, names, readMeetings(dest))
-    if (outcome || !waitMinutes) break
-    if (Date.now() >= deadline) break
-    log('No ended meeting after the install yet; polling again in 30 s.')
-    await new Promise((r) => setTimeout(r, 30_000))
-  }
-  if (!outcome) {
+try {
+  if (flag('--dry-run')) {
+    const dest = copyDb()
+    const names = copyLogs()
+    const meetings = readMeetings(dest)
+    const records = names.flatMap((n) => parseLatencyLines(readFileSync(join(dest, n), 'utf8')))
+    const base = baselineFrom(records.filter((r) => r.meetingId === BASELINE_MEETING_ID))
     log(
-      `FAILED: no ended meeting started after ${installUtc} UTC${waitMinutes ? ` within ${waitMinutes} min` : ''}.`,
+      `Dry run: copied profile to ${dest} (${names.length} log file(s)); ${meetings.length} meetings; ${records.length} latency records.`,
     )
-    process.exitCode = 1
+    log(
+      `Ended meetings after ${installUtc} UTC: ${
+        endedSince(meetings, installUtc)
+          .map((m) => m.id)
+          .join(', ') || 'none yet'
+      }.`,
+    )
+    log(
+      `Meeting ${BASELINE_MEETING_ID} baseline: n=${base.n}, median=${base.median} ms, p90=${base.p90} ms (reported ${base.reportedMs} ms).`,
+    )
+    log('Dry run wrote nothing outside .tmp and launched nothing; the scratch copy is deleted.')
   } else {
-    const report = renderReport(outcome)
-    const file = join(root, '.tmp', 'answer-speed', 'answer-speed-installed.md')
-    writeFileSync(file, report)
-    log(`Report: ${resolve(file)}`)
-    log(`VERDICT: ${outcome.result.result} (${outcome.result.reason})`)
-    if (outcome.result.result === 'FAIL') process.exitCode = 2
+    const deadline = Date.now() + waitMinutes * 60_000
+    let outcome = null
+    for (;;) {
+      const dest = copyDb()
+      const chosen = pickMeetings(readMeetings(dest), installUtc, flag('--pool'))
+      if (chosen.length) {
+        outcome = measure(dest, copyLogs(), chosen)
+        break
+      }
+      if (!waitMinutes || Date.now() >= deadline) break
+      log('No ended meeting after the install yet; polling again in 30 s.')
+      await new Promise((r) => setTimeout(r, 30_000))
+    }
+    if (!outcome) {
+      log(
+        `FAILED: no ended meeting started after ${installUtc} UTC${waitMinutes ? ` within ${waitMinutes} min` : ''}.`,
+      )
+      process.exitCode = 1
+    } else {
+      const report = renderReport(outcome)
+      const file = join(root, '.tmp', 'answer-speed', 'answer-speed-installed.md')
+      writeFileSync(file, report)
+      log(`Report: ${resolve(file)}`)
+      log(`VERDICT: ${outcome.result.result} (${outcome.result.reason})`)
+      if (outcome.result.result === 'FAIL') process.exitCode = 2
+    }
   }
+} finally {
+  rmSync(scratch, { recursive: true, force: true })
 }
