@@ -590,6 +590,20 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - Capture admission is checked before acquisition only. A requested answer that starts while a capture is being taken wins; the capture then reports busy. A composer send with a stale draft token is refused (`attachment-expired`), never sent as text alone.
 - v7 migration and repository behavior need disposable Electron-ABI checks; mocked unit tests do not establish SQLite foreign-key/rollback guarantees. See the live-controls plan for native acceptance assertions.
 
+## Agent Chat
+
+- **Private chat text must never reach `requestText`, `promptWindow` or a log.** The message,
+  earlier exchanges, the output contract and the steering block ride `privateInput`
+  (`suggestion/run-input.ts`), which the provider sees and the database never does. Validation
+  errors in `ipc/live-controls/chat-validation.ts` never echo the text. A new chat path that
+  builds a prompt must go through `run-input.ts`, not string-concatenate into `userContent`.
+- **The steering revision never resets,** not even between meetings (one `LiveSession`, and so one
+  `Steering`, lives for the whole app run; the browser mock matches). Code that compares revisions may assume a
+  higher one is newer; resetting it to 0 would let a stale card pass as current.
+- **Chat events are overlay-only.** Use `sendToOverlay`, never `broadcast`: the library and
+  interviewer windows must not receive private chat. `sendToOverlay` never creates or shows the
+  window, so content protection and passive reveal are untouched.
+
 ## Releases, upgrades and recovery
 
 - Vitest runs on Linux in CI, so PowerShell-dependent tests must be Windows-guarded; the Windows build job still runs the packaged smoke.
