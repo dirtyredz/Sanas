@@ -46,27 +46,20 @@ Electron desktop app, single-device, local-first. Three window roles:
 
 1. **Main window** — library UI: jobs, meetings, transcripts, context packs, settings. Native title bar hidden; the app header is the title bar (titleBarOverlay, `main/windows/window-chrome.ts`).
 2. **Overlay window** — small frameless always-on-top panel shown during a live meeting;
-   answer-first: the selected suggestion, plus one secondary workspace (Ask, Screen,
-   Transcript, Context) chosen from a rail. Summoned/dismissed by global hotkey.
+   Suggestions above Agent chat with a draggable divider. Summoned/dismissed by global hotkey.
 
 3. **Interviewer window** — separate normal window for mock sessions; full-window shared fixture above captions and controls.
 
 ### Overlay composition
 
 `overlay-app/shell/OverlaySession.tsx` composes every controller once for the window's
-lifetime — transcript/meeting state, settings, ghost/shortcut labels,
-navigation, suggestion history, manual requests, the composer (draft + screen attachment),
-capture status and Answer every question — and hands view models to `OverlayShell`. Views
-own no subscriptions or request policy. All workspaces stay mounted (hidden ones are `inert`),
-so switching never resets a draft, attachment, history selection or scroll position; a new
-meeting does. The compose listener and `composerReady` handshake live in the session, above
-conditional rendering: a cold-start Ask intent opens Ask and focuses the textarea once it is
-available. Navigation is a pure reducer (`shell/navigation/overlay-navigation.ts`) whose only
-inputs are the owner's actions and a meeting change — no answer or context event can
-switch the workspace, and every meeting opens on Answer. Local shortcuts (Ctrl+1–3, 5, 6; Ctrl+4 unbound; Ctrl+,
-and Escape) are a window keydown listener; global shortcuts stay in main. In a secondary
-workspace the answer is a preview above a draggable divider whose ratio persists as
-`overlayWhisperRatio`; Answer gives it the whole column.
+lifetime. It uses `useMeetingState` and leaves transcript events to the main Live page.
+`OverlayShell` keeps both panes and the meeting context editor mounted so focus changes
+preserve reading position, drafts and screen attachments. The divider saves the suggestion
+share as `overlayWhisperRatio`. Double-click resets it to 46%. Local shortcuts focus a pane
+or open a popover. Global shortcuts stay in main and the `composerReady` handshake delivers
+cold-start compose intents when the textarea becomes available. Typed requests still use
+the manual answer path and display results in Suggestions.
 
 **Main-window reveal.** The overlay's Open Sanas invokes the parameterless typed channel
 `MainWindowShow` (`app.showMain()` in preload; handler in `ipc/shell/windows.ts`), which calls the
@@ -116,7 +109,7 @@ Mic (getUserMedia, renderer)
   mic and loopback transcribe independently.
 - The active job's **glossary terms are sent as keyterm boosts** — the same data that
   feeds the AI also improves STT accuracy on jargon. (This is the _sanas_ double meaning.)
-- Interim results update the overlay live; only finals are persisted.
+- Interim results update the main Live page; only finals are persisted.
 - Turn signals: `endpointing=600`, `utterance_end_ms=1000`, `vad_events=true`.
   `stt/deepgram/deepgram-events.ts` normalizes messages into finals plus `SttSignal`s (boundary:
   endpoint | utterance-end; activity; reset) via the optional `onSignal` callback. A stereo

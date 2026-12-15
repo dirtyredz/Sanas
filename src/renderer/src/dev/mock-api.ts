@@ -10,7 +10,6 @@ import type {
   SearchMatch,
   Settings,
   SettingsView,
-  TranscriptEvent,
 } from '@shared/types'
 import {
   glossary,
@@ -26,7 +25,6 @@ import { mockJobDeletion } from './jobs/mock-job-deletion'
 import { mockLiveControls } from './mock-live-controls'
 import { mockChat } from './mock-chat'
 import {
-  emit,
   getMeetingState,
   haltScript,
   on,
@@ -374,7 +372,6 @@ export const mockDriver = {
     haltScript()
     setState(next)
   },
-  transcript: (event: TranscriptEvent): void => emit(event),
   suggestion: emitSuggestion,
   reset: (meetingId: number): void => {
     chat.reset()

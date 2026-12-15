@@ -232,7 +232,7 @@ export const sampleSettings: SettingsView = {
   meetingSource: 'elsewhere',
   overlayOpacity: 0.95,
   overlayBounds: null,
-  overlayWhisperRatio: 0.27,
+  overlayWhisperRatio: 0.46,
   summaryEmailAuto: false,
   smtpHost: 'smtp.gmail.com',
   smtpPort: 465,

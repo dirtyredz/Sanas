@@ -23,6 +23,13 @@ Context: the overlay gains an Agent Chat (plan `docs/plans/overlay-chat-unified.
   private message; the card cannot recover what the owner asked, by design.
 - **Chat IPC answers the overlay window only,** and chat events go to the overlay alone.
 
+## 2026-12-14 — Keep Suggestions and Agent chat visible together
+
+The owner chose variant 01, Suggestion first, superseding the November 1 rail.
+The owner reads the transcript in the main Live page. The overlay subscribes to meeting
+state and keeps its two panes visible while the owner types, browses suggestions or uses Grab.
+Meeting context and preferences open inside the protected window.
+
 ## 2026-12-10 — CI and release run on the ANU self-hosted runner (dk-fd1e51a5)
 
 Owner ruling 2026-11-25: CI runs on ANU, not GitHub-hosted runners. `ci.yml` and `release.yml` use

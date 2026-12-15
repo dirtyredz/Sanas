@@ -11,7 +11,7 @@ export interface OverlaySettingsModel {
   persistAnswerRatio(ratio: number): void
 }
 
-/** Overlay opacity and the persisted answer-preview ratio (the divider): load, debounced save, and Settings sync. */
+/** Overlay opacity and the persisted suggestion ratio (the divider): load, debounced save, and Settings sync. */
 export function useOverlaySettings(): OverlaySettingsModel {
   const [overlayOpacity, setOverlayOpacity] = useState(1)
   const [answerRatio, setAnswerRatio] = useState(DEFAULT_ANSWER_RATIO)
