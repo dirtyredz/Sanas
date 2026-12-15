@@ -2,6 +2,13 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-14 — Keep Suggestions and Agent chat visible together
+
+The owner chose variant 01, Suggestion first, superseding the November 1 rail.
+The owner reads the transcript in the main Live page. The overlay subscribes to meeting
+state and keeps its two panes visible while the owner types, browses suggestions or uses Grab.
+Meeting context and preferences open inside the protected window.
+
 ## 2026-12-10 — CI and release run on the ANU self-hosted runner (dk-fd1e51a5)
 
 Owner ruling 2026-11-25: CI runs on ANU, not GitHub-hosted runners. `ci.yml` and `release.yml` use
