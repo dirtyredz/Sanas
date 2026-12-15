@@ -1,10 +1,10 @@
-import { useTranscript } from '../../lib/meeting/useTranscript'
+import { useMeetingState } from '../../lib/meeting/useMeetingState'
 import { useCaptureStatus } from '../capture/useCaptureStatus'
 import { useOverlaySettings } from '../layout/useOverlaySettings'
 import { useManualRequests } from '../suggestions/useManualRequests'
 import { useOverlaySuggestions } from '../suggestions/useOverlaySuggestions'
 import { useSuggestionVisibilityAck } from '../suggestions/useSuggestionVisibilityAck'
-import { useOverlayComposer } from '../workspaces/composer/useOverlayComposer'
+import { useOverlayComposer } from '../chat/composer/useOverlayComposer'
 import { useAnswerEveryQuestion } from './AnswerEveryQuestion'
 import { useComposerActivation } from './navigation/useComposerActivation'
 import { useOverlayNavigation } from './navigation/useOverlayNavigation'
@@ -16,12 +16,12 @@ export type OverlaySessionModel = ReturnType<typeof useOverlaySessionModel>
 /** Every overlay controller, composed once and kept mounted for the window's lifetime. Views
  *  below receive these models as props and own no subscriptions or request policy. */
 function useOverlaySessionModel() {
-  const { lines, state } = useTranscript()
+  const state = useMeetingState()
   const meetingId = state.meetingId
   const active = state.status === 'live' || state.status === 'paused'
   const settings = useOverlaySettings()
   const windowState = useOverlayWindowState()
-  const navigation = useOverlayNavigation(meetingId)
+
   const suggestions = useOverlaySuggestions(meetingId)
   useSuggestionVisibilityAck(suggestions.items, suggestions.selected)
   const manual = useManualRequests(
@@ -33,12 +33,16 @@ function useOverlaySessionModel() {
   const composer = useOverlayComposer(meetingId, suggestions.requestedInFlight || manual.pending)
   const capture = useCaptureStatus(meetingId, suggestions.requestedInFlight)
   const answerEveryQuestion = useAnswerEveryQuestion(meetingId)
-  useComposerActivation(navigation.openAsk, composer.inputRef, navigation.workspace === 'ask')
+  const navigation = useOverlayNavigation(meetingId, suggestions.scrollRef, composer.inputRef)
+  useComposerActivation(
+    navigation.close,
+    composer.inputRef,
+    meetingId !== null && !composer.state.pending,
+  )
   return {
     meeting: state,
     meetingId,
     active,
-    lines,
     settings,
     windowState,
     navigation,

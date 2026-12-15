@@ -23,8 +23,7 @@ export interface OverlaySuggestionsModel {
   onScroll(event: React.UIEvent<HTMLDivElement>): void
 }
 
-/** History selection and reading position for the overlay's answer surface. Mounted above
- *  the workspaces so switching views keeps the selected card and its scroll lock. */
+/** History selection and reading position for the overlay's answer surface. */
 export function useOverlaySuggestions(meetingId: number | null): OverlaySuggestionsModel {
   const readingRef = useRef<WhisperReadingState>({ scrolled: false })
   const scrollRef = useRef<HTMLDivElement>(null)

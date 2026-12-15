@@ -3,25 +3,13 @@ import { mockDriver } from './mock-api'
 import { setMockCaptureStatus } from './mock-screen-capture'
 
 // Deterministic overlay preview states: open overlay.html?scenario=<name> under
-// `npm run dev:web`. Each scenario sets the meeting, transcript, answers and capture
+// `npm run dev:web`. Each scenario sets the meeting, answers and capture
 // status directly — no timers — so screenshots and reviews see the same overlay every time.
 
 const MEETING = 99
 
-const LINES = [
-  { speaker: 0, isUser: false, text: 'What blocks the pilot at Beaverton?' },
-  { speaker: -1, isUser: true, text: 'The audit-log check. It runs tonight.' },
-  { speaker: 1, isUser: false, text: 'Can we finish the rollout today if it passes?' },
-  {
-    speaker: 0,
-    isUser: false,
-    text: 'And who signs off on the clinic admin accounts',
-    interim: true,
-  },
-]
-
 const ANSWER =
-  '**Ship the pilot after the audit-log check passes.**\nThen confirm the date with Dana.'
+  '**Which part of the rollout feels riskiest for your team right now?**\nGive them room to explain what’s holding up approval.'
 const CODE_ANSWER =
   '**Guard `user` before `load()` reads it.**\n```ts\n' +
   Array.from(
@@ -61,20 +49,8 @@ function answer(text: string, over: Partial<SuggestionEvent> = {}, streaming = f
 async function live(status: 'live' | 'paused' | 'error' = 'live', extra = {}): Promise<void> {
   mockDriver.reset(MEETING)
   mockDriver.meeting({ meetingId: MEETING, status, ...extra })
-  // the overlay clears its transcript and history for a new meeting once it renders it
+  // the overlay clears its history for a new meeting once it renders it
   await new Promise((resolve) => setTimeout(resolve, 150))
-  LINES.forEach((line, i) =>
-    mockDriver.transcript({
-      meetingId: MEETING,
-      speaker: line.speaker,
-      isUser: line.isUser,
-      text: line.text,
-      isFinal: !line.interim,
-      tStartMs: i * 4000,
-      tEndMs: i * 4000 + 3000,
-    }),
-  )
-  await new Promise((resolve) => setTimeout(resolve, 50))
 }
 
 const SCENARIOS: Record<string, () => void | Promise<void>> = {
@@ -88,6 +64,23 @@ const SCENARIOS: Record<string, () => void | Promise<void>> = {
     await live()
     answer('**Offer the printed fallback.**')
     answer('**Two weeks of training per clinic.**')
+    answer(ANSWER, { trigger: 'hotkey' })
+  },
+  'chat-active': async () => {
+    await live()
+    answer(ANSWER)
+    await mockDriver.api.overlay.activateComposer()
+  },
+  'capture-picker': async () => {
+    await live()
+    answer(ANSWER)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', ctrlKey: true }))
+  },
+  'compact-warning': async () => {
+    await live('live', {
+      captureWarning: WARNING,
+      automaticAnswerWarning: 'Automatic answers are paused.',
+    })
     answer(ANSWER)
   },
   code: async () => {

@@ -1,137 +1,174 @@
-/* ---------- overlay panels ---------- */
-/* Workspace content: Ask composer, Screen, Transcript and Context. Each panel's own
-   content scrolls; chrome stays put. */
-
-/* ----- shared workspace body ----- */
-.workspace-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 0;
-  padding: 6px 12px 12px;
-  overflow-y: auto;
-  -webkit-app-region: no-drag;
-}
-
-.workspace-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.capture-panel > p:first-child {
-  font-size: 13px;
-}
-
-.capture-panel .capture-screen {
-  align-self: flex-start;
-}
-
-.capture-panel .ov-message .ov-btn:not(.open-sanas) {
-  height: 22px;
-  padding: 0 6px;
-  color: var(--accent);
-}
-
-/* ----- transcript ----- */
-.overlay-transcript {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 8px 12px;
-  overflow-y: auto;
-  font-size: 13.5px;
-  user-select: text;
-  -webkit-app-region: no-drag;
-}
-
-.line {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: baseline;
-  padding: 3px 0;
-  line-height: 1.4;
-}
-
-.line .who {
-  overflow: hidden;
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.line .who.me {
-  color: var(--me);
-}
-
-.line .text {
-  overflow-wrap: anywhere;
-}
-
-.line.interim .text {
-  color: var(--muted);
-  font-style: italic;
-}
-
-/* ----- ask composer ----- */
-.overlay-composer {
+.agent-chat {
+  position: relative;
+  container: chat / size;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  -webkit-app-region: no-drag;
+  min-height: 0;
 }
-
-.composer-attachment {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+.agent-chat .pane-head {
+  margin: 2px 12px 0;
 }
-
-.composer-attachment img {
-  max-width: 96px;
-  max-height: 60px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-}
-
-.composer-attachment figcaption {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-}
-
-.composer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
 .composer-send {
   margin-left: auto;
 }
+.chat-thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 14px;
+  align-content: safe center;
+}
+.overlay-composer {
+  margin: 4px 11px 10px;
+  border: 1px solid #344147;
+  border-radius: 10px;
+  background: #0b0f12;
+  padding: 5px 6px 6px;
+}
+.overlay-composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.overlay-panel .overlay-composer textarea,
+.overlay-panel .overlay-composer textarea:focus {
+  padding: 2px 4px 3px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  line-height: 20px;
+}
 
-/* ----- context (text-only) ----- */
-.context-head {
+.composer-actions,
+.composer-attachment,
+.context-actions,
+.context-head,
+.capture-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: 2px;
 }
-
-.overlay-context .ov-textarea {
-  min-height: 96px;
+.composer-actions {
+  margin-top: 3px;
 }
-
-.ov-empty .open-sanas,
-.ov-message .open-sanas {
+.overlay-panel .composer-actions button {
+  height: 28px;
+  min-height: 28px;
+}
+.overlay-panel .composer-actions button:disabled {
+  opacity: 0.9;
+}
+.overlay-panel .composer-send {
+  width: 28px;
+  padding: 0;
+}
+.overlay-panel .composer-send:disabled {
+  background: #233236;
+  color: var(--muted);
+  border: none;
+}
+.overlay-panel .grab {
+  padding: 0 7px;
+  border: 0;
+  background: #1d242c;
+}
+.composer-attachment {
+  background: #1d242c;
+  border-radius: 5px;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  padding-left: 4px;
+}
+.composer-attachment img {
+  width: 36px;
   height: 22px;
-  padding: 0 6px;
+  object-fit: cover;
+}
+.composer-attachment figcaption {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overlay-context {
+  display: grid;
+  gap: 8px;
+}
+.context-actions,
+.context-head,
+.capture-actions {
+  gap: 6px;
+  justify-content: space-between;
+}
+.ov-popover.capture-menu {
+  top: auto;
+  bottom: min(88px, 36vh);
+  left: 12px;
+  right: 12px;
+  width: auto;
+  padding: 8px;
+  gap: 5px;
+}
+@container chat (width < 340px) or (height < 155px) {
+  .agent-chat .pane-head {
+    height: 23px;
+    margin: 0 8px;
+  }
+  .composer-actions .ov-btn--icon {
+    width: 21px;
+  }
+  .overlay-composer {
+    margin: 1px 9px 7px;
+    padding: 1px 3px;
+    border-radius: 6px;
+  }
+  .overlay-panel .composer-actions button,
+  .overlay-panel .composer-attachment button {
+    height: 22px;
+    min-height: 22px;
+  }
+  .composer-actions {
+    margin: 0;
+    gap: 0;
+  }
+  .overlay-panel .grab {
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .grab span {
+    display: none;
+  }
+  .overlay-panel .overlay-composer textarea,
+  .overlay-panel .overlay-composer textarea:focus {
+    line-height: 18px;
+    padding: 1px 3px;
+  }
+  .chat-thread {
+    padding: 0 9px;
+    line-height: 16px;
+  }
+  .composer-attachment {
+    position: absolute;
+    top: 1px;
+    width: 118px;
+    right: 10px;
+  }
+  .composer-attachment img {
+    width: 21px;
+    height: 16px;
+  }
+}
+
+.overlay-composer textarea::placeholder {
+  opacity: 1;
+  color: #aabaca;
+}
+.overlay-panel .ov-popover .ov-tip {
+  display: none;
+}
+.composer-actions [aria-controls='ov-context'] {
   color: var(--accent);
+}
+.overlay-panel .ov-popover .ov-btn:focus-visible {
+  outline-offset: 0;
 }

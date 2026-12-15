@@ -1,4 +1,4 @@
-// Inline 16px stroke glyphs for the overlay rail and header. Local assets only: the overlay
+// Inline 16px stroke glyphs for the overlay tools and header. Local assets only: the overlay
 // bundle stays small and works offline.
 
 const base = {
@@ -7,7 +7,7 @@ const base = {
   height: 16,
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.5,
+  strokeWidth: 1.2,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -40,14 +40,6 @@ export function IconScreen(): React.JSX.Element {
   )
 }
 
-export function IconTranscript(): React.JSX.Element {
-  return (
-    <svg {...base}>
-      <path d="M2.5 4h2M6.5 4h7M2.5 8h2M6.5 8h5.5M2.5 12h2M6.5 12h6.5" />
-    </svg>
-  )
-}
-
 export function IconContext(): React.JSX.Element {
   return (
     <svg {...base}>
@@ -74,10 +66,23 @@ export function IconMore(): React.JSX.Element {
   )
 }
 
-export function IconExpand(): React.JSX.Element {
+const paths = {
+  warning: 'M8 2 15 14H1Z M8 6v3m0 2v.2',
+  preferences: 'M2 4h3m3 0h6M2 8h7m3 0h2M2 12h2m3 0h7M5 2.5h3v3H5zM9 6.5h3v3H9zM4 10.5h3v3H4z',
+  layers: 'M1 5 8 2l7 3-7 3zM1 8l7 3 7-3M1 11l7 3 7-3',
+  image: 'M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3M10 5h1v1h-1z',
+  paste: 'M5 3H3v11h10V3h-2M5 2h6v3H5zM6 8h4m-4 3h4',
+  note: 'M3 2h10v8l-4 4H3zM9 14v-4h4M5 5h6M5 8h2',
+  pin: 'M9 1l6 6-3 1-3 4-5-5 4-3zM6 10l-5 5',
+  slide: 'M1 3h14M3 3v8h10V3M5 9l2-2 2 1 2-3M8 11v1l-3 2M8 12l3 2',
+  send: 'M8 14V2M3 7l5-5 5 5',
+  audience: 'M1 13a5 5 0 0 1 10 0M4 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M11 4a2 2 0 0 1 0 4m1 1q3 1 3 4',
+  bolt: 'M9 1 3 9h4l-1 6 7-9H9Z',
+}
+export function Glyph({ name }: { name: keyof typeof paths }) {
   return (
     <svg {...base}>
-      <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" />
+      <path d={paths[name]} />
     </svg>
   )
 }

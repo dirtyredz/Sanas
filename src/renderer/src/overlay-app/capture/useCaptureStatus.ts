@@ -7,8 +7,7 @@ export interface CaptureStatusModel {
   capturing: boolean
 }
 
-/** Capture feedback for the current meeting. Window-lifetime: mounted above the workspaces so
- *  a shortcut capture reports even while another view is shown. */
+/** Capture feedback for the current meeting. */
 export function useCaptureStatus(meetingId: number | null, answering: boolean): CaptureStatusModel {
   const [status, setStatus] = useState<CaptureStatus | null>(null)
   useEffect(() => {
