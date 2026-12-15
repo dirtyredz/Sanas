@@ -1,4 +1,4 @@
-import type { SuggestionMetadata } from './live-controls/types'
+import type { LiveSuggestionTags, SuggestionMetadata } from './live-controls/types'
 
 // Domain types shared between main and renderer.
 
@@ -117,7 +117,7 @@ export interface TranscriptEvent {
 }
 
 /** Streaming suggestion event pushed from main to windows. */
-export interface SuggestionEvent extends SuggestionMetadata {
+export interface SuggestionEvent extends SuggestionMetadata, LiveSuggestionTags {
   suggestionId: number
   meetingId: number
   trigger: SuggestionTrigger

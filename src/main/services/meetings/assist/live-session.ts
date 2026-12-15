@@ -15,7 +15,10 @@ import {
 import { LiveEvidence } from '../../history/live/live-evidence'
 import type { Admission, MeetingContext } from '@shared/live-controls/types'
 import type { AssistSnapshot, EvidenceHandle } from './suggestion/suggestion-requests'
-import { admitManual, type AssistInput } from './manual/manual-requests'
+import { admitManual, type AssistInput, type ManualRun } from './manual/manual-requests'
+import { MeetingChat } from './chat/meeting-chat'
+import { sendChat } from './chat/chat-requests'
+import type { ChatAdmission } from '@shared/live-controls/chat'
 import { getMeetingContext } from '../../../db/repos/meeting/meeting-context'
 import { detailSource, existingDetail } from '../../../db/repos/suggestion/suggestion-grounding'
 import { IPC } from '@shared/ipc'
@@ -65,8 +68,11 @@ export class LiveSession {
     vocab: PastMeetingVocabulary
     evidence: LiveEvidence
   } | null = null
-  /** A typed request waiting on past-meeting evidence: the hotkey lane reads busy meanwhile. */
-  private typedPending: EvidenceHandle | null = null
+  /** A typed or chat request waiting on past-meeting evidence: the hotkey lane reads busy
+   *  meanwhile. `dropped` tells its owner when it is cancelled instead of dispatched. */
+  private typedPending: { handle: EvidenceHandle; dropped?: () => void } | null = null
+  /** The meeting's Agent Chat thread and steering; its snapshot steers every later request. */
+  readonly chat: MeetingChat
 
   /** `clockMs` is the meeting's audio clock, so suggestions line up with the transcript. */
   constructor(
@@ -88,6 +94,14 @@ export class LiveSession {
       now: () => performance.now(),
     }))
     observeLatency((record) => console.warn(`[sanas] latency ${JSON.stringify(record)}`))
+    this.chat = new MeetingChat(
+      {
+        now: () => Date.now(),
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+      () => this.assistance.steeringChanged(),
+    )
     this.assistance = new LiveAssistance({
       coverage: this.answers,
       now: () => performance.now(),
@@ -116,6 +130,7 @@ export class LiveSession {
           window: [...this.window],
           names,
           ...this.shown.snapshot(),
+          steering: this.chat.steering.snapshot(),
         }
       }),
       log: (message) => console.warn(`[sanas] ${message}`),
@@ -128,6 +143,7 @@ export class LiveSession {
     this.historyScope?.evidence.clear()
     this.historyScope = null
     this.cancelTyped()
+    this.chat.begin(liveMeetingId()!)
     this.answers.reset()
     this.finals.length = 0
     this.window.length = 0
@@ -181,7 +197,7 @@ export class LiveSession {
     return !this.typedPending && this.runner.canStart('hotkey')
   }
 
-  request(input: AssistInput): Admission {
+  request(input: AssistInput, run?: ManualRun): Admission {
     return admitManual(
       {
         canStart: () => this.canRequest(),
@@ -189,35 +205,56 @@ export class LiveSession {
         detailSource,
         existingDetail,
         admitted: () => this.assistance.manualAdmitted(),
-        start: (request) => this.runner.start(request),
-        typedEvidence: (text, dispatch) => this.typedEvidence(input.meetingId, text, dispatch),
+        start: (request, lifecycle) => this.runner.start(request, lifecycle),
+        typedEvidence: (text, dispatch, dropped) =>
+          this.typedEvidence(input.meetingId, text, dispatch, dropped),
       },
       this.snapshot(),
       input,
+      run,
     )
   }
 
-  /** Searches past meetings for a typed request (25 ms) and holds the lane until `dispatch`
-   *  runs, if the meeting and the lane are still the request's. False when nothing is searched. */
+  /** One Agent Chat message on the requested lane (chat/chat-requests.ts). */
+  sendChat(meetingId: number, text: string): ChatAdmission {
+    return sendChat(
+      { chat: this.chat, admit: (input, run) => this.request(input, run), now: () => Date.now() },
+      meetingId,
+      text,
+    )
+  }
+
+  /** The meeting ended (Stop, or a Start that never connected): its chat goes with it. */
+  endChat(): void {
+    this.cancelTyped()
+    this.chat.end()
+  }
+
+  /** Searches past meetings for a typed or chat request (25 ms) and holds the lane until
+   *  `dispatch` runs, if the meeting and the lane are still the request's; otherwise `dropped`
+   *  runs. False when nothing is searched. */
   private typedEvidence(
     meetingId: number,
     text: string,
     dispatch: (evidence: string) => void,
+    dropped?: () => void,
   ): boolean {
-    const pending = this.retrieve(meetingId, text, false)
-    if (!pending) return false
-    this.typedPending = pending
-    void pending.ready.then((evidence) => {
+    const handle = this.retrieve(meetingId, text, false)
+    if (!handle) return false
+    const pending = (this.typedPending = { handle, dropped })
+    void handle.ready.then((evidence) => {
       if (this.typedPending !== pending) return
       this.typedPending = null
       if (liveMeetingId() !== meetingId || !this.runner.canStart('hotkey')) {
         console.warn('[sanas] typed request dropped: the meeting or the lane changed')
+        dropped?.()
         return
       }
       try {
         dispatch(evidence)
       } catch (e) {
         console.warn('[sanas] typed request failed to start:', e)
+        dropped?.()
       }
     })
     return true
@@ -226,7 +263,8 @@ export class LiveSession {
   private cancelTyped(): void {
     const pending = this.typedPending
     this.typedPending = null
-    pending?.cancel()
+    pending?.handle.cancel()
+    pending?.dropped?.()
   }
 
   /** Past-meeting evidence for one request, frozen at 10 ms (automatic, next point) or 25 ms

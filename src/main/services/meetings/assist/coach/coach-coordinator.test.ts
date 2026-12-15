@@ -237,4 +237,56 @@ describe('next point: pending past-meeting retrieval', () => {
     expect(t.generations).toHaveLength(0)
     t.assist.halt()
   })
+
+  it('drops evidence that arrives after the steering revision changed', async () => {
+    const { t, handles } = rig()
+    explain(t)
+    t.setSteering({ revision: 1, block: 'Be brief.' })
+    handles[0].ready.resolve(EVIDENCE)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.generations).toHaveLength(0)
+    t.assist.halt()
+  })
+})
+
+describe('next point under steering', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000_000)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const explain = (t: ReturnType<typeof setup>): void => {
+    t.assist.final(me(words(25), 0, 10_000))
+    t.assist.final(me(words(25), 10_000, 21_000))
+  }
+
+  it('sends the steering block privately and tags the published card', async () => {
+    const t = setup({ coachWhileTalking: true })
+    t.setSteering({ revision: 2, block: 'STEER: be brief' })
+    explain(t)
+    expect(t.generations[0].req.userContent.startsWith('STEER: be brief\n\n')).toBe(true)
+    t.generations[0].d.resolve('**Mention the status endpoint.**')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.events.map((e) => e.steeringRevision)).toEqual([2, 2])
+    expect(JSON.stringify(t.stored)).not.toContain('STEER')
+  })
+
+  it('never publishes a buffered next point built under an older steering revision', async () => {
+    const t = setup({ coachWhileTalking: true })
+    explain(t)
+    t.setSteering({ revision: 1, block: 'Be brief.' })
+    t.generations[0].d.resolve('**Mention the status endpoint.**')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.events).toEqual([])
+    expect(t.stored).toEqual([])
+  })
+
+  it('steeringChanged cancels the buffered next point at once', () => {
+    const t = setup({ coachWhileTalking: true })
+    explain(t)
+    t.assist.steeringChanged()
+    expect(t.generations[0].req.signal?.aborted).toBe(true)
+    t.assist.halt()
+  })
 })

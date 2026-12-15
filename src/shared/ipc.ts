@@ -31,6 +31,13 @@ export const IPC = {
   ComposeReady: 'live-controls:ComposeReady',
   ComposeRelease: 'live-controls:ComposeRelease',
   ComposeFocus: 'live-controls:ComposeFocus',
+  // Agent Chat (overlay only; renderer → main, plus ChatEvent main → overlay)
+  ChatGet: 'chat:get',
+  ChatSend: 'chat:send',
+  ChatSteeringClear: 'chat:steering-clear',
+  ChatPinAdd: 'chat:pin-add',
+  ChatPinRemove: 'chat:pin-remove',
+  ChatEvent: 'chat:event',
   // screen capture (renderer → main; images stay in main, renderer gets bounded previews)
   ScreenCapture: 'screen-capture:capture',
   ScreenCaptureAttach: 'screen-capture:attach',

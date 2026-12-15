@@ -125,6 +125,15 @@ meeting context (nonempty initial text or any applied revision, a later clear in
 merged meeting keeps that context history, placed at that part's time on the merged timeline.
 Two or more meetings with context are refused with a readable message.
 
+**Agent Chat (backend; the overlay UI lands in S5).** During a live or paused meeting the owner
+can message the agent from the overlay. One answer comes back in two parts: a refreshed
+suggestion card and a conversational reply in the chat thread. The message then steers later
+suggestions for 120 s (shown with its expiry; Clear ends it early; a new message replaces it).
+Pinned notes (up to 2,000 characters together) steer until removed. A send while another
+requested answer runs is refused as busy and the composer keeps its text. Nothing of the chat is
+saved: it ends with the meeting. The browser preview (`npm run dev:web`, `dev/mock-chat.ts`) fakes
+the whole flow deterministically.
+
 ## Releases and updates
 
 Windows x64 one-click NSIS installers are built by manual GitHub Actions dispatch. Packaged Sanas

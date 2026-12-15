@@ -6,7 +6,7 @@ import type { TurnFinal } from '../../../turns/types'
 import { CONTINUATION_GRACE_MS } from '../../../turns/turn-assembler'
 import { LiveAssistance, type LiveAssistanceDeps } from './live-assistance'
 import { SuggestionRunner } from '../suggestion/suggestion-runner'
-import type { AssistSettings } from '../suggestion/suggestion-requests'
+import type { AssistSettings, SnapshotSteering } from '../suggestion/suggestion-requests'
 import type { ToldStory } from '../../../assistant/answer-context/told-stories'
 import type { AssistanceMode } from '@shared/meeting/assistance-mode'
 
@@ -60,6 +60,7 @@ export function setup(
   let holds = 0
   let availabilityChanges = 0
   let snapshotAvailable = true
+  let steering: SnapshotSteering | undefined
   const runner = new SuggestionRunner({
     provider: {
       complete: (req) => {
@@ -113,6 +114,7 @@ export function setup(
             names: undefined,
             recent,
             told,
+            ...(steering ? { steering } : {}),
           }
         : null,
     log: (m) => logs.push(m),
@@ -127,6 +129,9 @@ export function setup(
   const none: ClassifierOutcome = { status: 'classified', kind: 'none' }
   return {
     assist,
+    setSteering: (next: SnapshotSteering | undefined) => {
+      steering = next
+    },
     setSnapshotAvailable: (available: boolean) => {
       snapshotAvailable = available
     },

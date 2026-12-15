@@ -6,6 +6,7 @@ import {
   assistReady,
   coachExchange,
   coachRequest,
+  steeringRevision,
   type AssistSettings,
   type AssistSnapshot,
   type EvidenceHandle,
@@ -156,7 +157,8 @@ export class CoachCoordinator {
           !this.host.settings().coachWhileTalking ||
           this.host.candidatePending() ||
           !this.laneFree() ||
-          current?.contextRevision !== snap.contextRevision
+          current?.contextRevision !== snap.contextRevision ||
+          steeringRevision(current) !== steeringRevision(snap)
         )
           return
         this.start(snap, s, input, epoch, evidence)
@@ -182,7 +184,11 @@ export class CoachCoordinator {
       if (epoch !== this.host.epoch() || this.run !== handle || this.host.candidatePending())
         return false
       const current = this.host.snapshot()
-      return !!current && current.contextRevision === snap.contextRevision
+      return (
+        !!current &&
+        current.contextRevision === snap.contextRevision &&
+        steeringRevision(current) === steeringRevision(snap)
+      )
     }
     handle = runner.start(coachRequest(snap, s, input, accept, evidence))
     if (!handle) return
