@@ -1,9 +1,16 @@
 import { effectiveProfile, observeRun } from '../../observation/run-observation'
-import type { SuggestionMetadata } from '@shared/live-controls/types'
+import type { LiveSuggestionTags, SuggestionMetadata } from '@shared/live-controls/types'
 import type { SuggestionEvent, SuggestionPurpose, SuggestionTrigger } from '@shared/types'
 import type { AssistantProvider, AssistImage } from '../../../assistant/types'
 import { hasReadableText, isNoSuggestion } from '@shared/live-controls/readable-suggestion'
 import { RunPublication } from './run-publication'
+import {
+  providerInput,
+  runMetadata,
+  runTags,
+  storedSuggestion,
+  type PrivateInput,
+} from './run-input'
 import type { SourcePull } from './source-pull'
 import { canStartSuggestion, type SuggestionInFlight } from './suggestion-in-flight'
 
@@ -26,7 +33,17 @@ import { canStartSuggestion, type SuggestionInFlight } from './suggestion-in-fli
 // failure or timeout ends it with nothing shown. Once promoted it is an ordinary streamed
 // answer and, once visible, can no longer be withdrawn.
 
-export interface SuggestionRequest extends SuggestionMetadata {
+/** Divides one provider stream into the suggestion and whatever else it carries (an Agent Chat
+ *  reply). Only the suggestion part is shown, judged and stored by the runner. */
+export interface SuggestionSplit {
+  /** One provider delta in; the new suggestion text it makes safe to show out. */
+  push(delta: string): string
+  /** The provider's complete text in; the whole suggestion text out. */
+  finish(raw: string): string
+}
+
+/** `steeringRevision` and `chatTurnId` tag events only; they are never stored. */
+export interface SuggestionRequest extends SuggestionMetadata, LiveSuggestionTags {
   profile?: 'full' | 'smart' | 'points'
   diagnosticTurns?: readonly { startMs: number; endMs: number; completedAt: number }[]
   /** Legacy deck grounding, replayed only by More detail on answers recorded with a deck. */
@@ -40,7 +57,12 @@ export interface SuggestionRequest extends SuggestionMetadata {
   workspaceId?: string
   model: string
   system: string
+  /** The replayable prompt: sent to the provider and stored as `promptWindow`. */
   userContent: string
+  /** Sent to the provider around `userContent` for this call only; never stored (run-input.ts). */
+  privateInput?: PrivateInput
+  /** Present when the provider output carries more than the suggestion. */
+  split?: SuggestionSplit
   /** A screenshot held in memory for this one call; never persisted (promptWindow is the
    *  text only). Released with the request once it settles. */
   image?: AssistImage
@@ -151,13 +173,8 @@ export class SuggestionRunner {
     if (!this.canStart(req.trigger) || (lifecycle && !lifecycle.valid())) return null
     const sid = ++this.seq
     let storedSuggestionId: number | undefined
-    const metadata = {
-      contextRevision: req.contextRevision,
-      groundingContextId: req.groundingContextId,
-      sourceSuggestionId: req.sourceSuggestionId,
-      manualKind: req.manualKind,
-      requestText: req.requestText,
-    }
+    const metadata = runMetadata(req)
+    const tags = runTags(req)
     observeRun({
       kind: 'begin',
       id: sid,
@@ -179,6 +196,7 @@ export class SuggestionRunner {
     const emit = (kind: SuggestionEvent['kind'], text: string): void => {
       const event: SuggestionEvent = {
         ...metadata,
+        ...tags,
         ...(storedSuggestionId === undefined ? {} : { storedSuggestionId }),
         suggestionId: sid,
         meetingId: req.meetingId,
@@ -227,7 +245,8 @@ export class SuggestionRunner {
         sawText = true
         observeRun({ kind: 'first-text', id: sid, meetingId: req.meetingId, at: this.now() })
       }
-      gate.push(delta)
+      const visible = req.split ? req.split.push(delta) : delta
+      if (visible) gate.push(visible)
     }
     // the request outlives the call that started it and ends in an insert against this
     // meeting, so it holds the meeting like any other background write. Everything after
@@ -240,25 +259,9 @@ export class SuggestionRunner {
 
     const run = async (): Promise<SuggestionOutcome> => {
       try {
-        const text = await this.deps.provider.complete({
-          diagnostic: {
-            suggestionId: sid,
-            purpose: req.purpose,
-            manualKind: req.manualKind ?? undefined,
-            turns: req.diagnosticTurns,
-          },
-          apiKey: req.apiKey,
-          workspaceId: req.workspaceId,
-          model: req.model,
-          system: req.system,
-          cacheableContext: req.cacheableContext,
-          userContent: req.userContent,
-          image: req.image,
-          maxTokens: req.maxTokens,
-          effort: req.effort,
+        const raw = await this.deps.provider.complete({
+          ...providerInput(req, sid),
           signal: controller.signal,
-          timeoutMs: req.timeoutMs,
-          maxRetries: req.maxRetries,
           onDelta: streamed ? onDelta : undefined,
           // evidence only; a discarded speculation's spend is still counted
           onUsage: (usage) =>
@@ -266,6 +269,7 @@ export class SuggestionRunner {
           onTiming: (timing) =>
             observeRun({ kind: 'provider', id: sid, meetingId: req.meetingId, timing }),
         })
+        const text = req.split ? req.split.finish(raw) : raw
         if (!gate.published && !(await gate.decision)) return 'discarded'
         if (cancelled) return 'cancelled'
         // declined: nothing displayed, nothing persisted; the lane frees in `finally`
@@ -275,15 +279,7 @@ export class SuggestionRunner {
           if (gate.shown) emit('error', 'No answer returned. Try again.')
           return 'noop'
         }
-        const stored = this.deps.persist({
-          ...metadata,
-          meetingId: req.meetingId,
-          tMs: req.atMs,
-          trigger: req.trigger,
-          purpose: req.purpose,
-          promptWindow: req.userContent,
-          text,
-        })
+        const stored = this.deps.persist(storedSuggestion(req, text))
         storedSuggestionId = typeof stored === 'number' ? stored : undefined
         gate.complete() // buffered, or a short answer still being held: start now, then done
         emit('done', text)

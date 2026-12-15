@@ -674,6 +674,12 @@ export class LiveAssistance {
     this.coach.contextChanged(atMs)
   }
 
+  /** The owner's steering changed (set, Clear, expiry, pins): a next point waiting on evidence
+   *  or buffered under the old steering is cancelled. Started answers keep their provenance. */
+  steeringChanged(): void {
+    this.guard(() => this.coach.cancel())
+  }
+
   // ── timers and invalidation ────────────────────────────────────────────────────────
 
   private scheduleTurnTimer(now: number): void {
