@@ -1,4 +1,6 @@
 import { LiveSpeakerControls } from '../meeting/speakers/LiveSpeakerControls'
+import { SpeakerEditor } from '../meeting/SpeakerEditor'
+import { nameableSpeakers, useLiveSpeakerNames } from '../../lib/meeting/useLiveSpeakerNames'
 import { useJobHasResume } from '../../lib/meeting/useJobHasResume'
 import {
   contextDraftAfterStart,
@@ -45,6 +47,7 @@ const SOURCES: {
 
 export function LiveMeetingPage({ visible = true }: { visible?: boolean }): React.JSX.Element {
   const { lines, state } = useTranscript()
+  const { names: speakerNames, reload: reloadSpeakerNames } = useLiveSpeakerNames(state.meetingId)
   const micRef = useRef<CaptureSession | null>(null)
   const [source, setSource] = useState<MeetingSource>('elsewhere')
   const [sysAudio, setSysAudio] = useState(false)
@@ -370,6 +373,15 @@ export function LiveMeetingPage({ visible = true }: { visible?: boolean }): Reac
           heardIds={lines.map((line) => line.speaker)}
         />
       )}
+      {active && state.meetingId !== null && (
+        <SpeakerEditor
+          meetingId={state.meetingId}
+          speakers={nameableSpeakers(lines, state.speakerIdentity?.selectedSpeakerIds)}
+          names={speakerNames}
+          onChanged={reloadSpeakerNames}
+          merge={false}
+        />
+      )}
 
       <div className="transcript" ref={scrollRef}>
         {lines.length === 0 && (
@@ -389,7 +401,7 @@ export function LiveMeetingPage({ visible = true }: { visible?: boolean }): Reac
             <p key={i} className={`line ${l.interim ? 'interim' : ''}`}>
               <span className="ts">{formatClock(l.tStartMs)}</span>
               <span className={`who ${isUser ? 'me' : ''}`}>
-                {l.speaker >= 0 || isUser ? speakerDisplay(l.speaker, isUser) : ''}
+                {l.speaker >= 0 || isUser ? speakerDisplay(l.speaker, isUser, speakerNames) : ''}
               </span>
               <span className="text">{l.text}</span>
             </p>

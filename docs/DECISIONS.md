@@ -1036,3 +1036,22 @@ it is utilisation, not wake latency, and the no-op round trip was already 0.3-0.
 vocabulary id instead of per-request patterns (compiling and cloning cost 0.02 ms); moving SQL
 to main; raising deadlines. Accepted cost: the whole main process (not the renderer, GPU or
 audio processes) outranks normal-priority apps while listening; it is idle most of the time.
+
+## 2026-12-15 — F1: live speaker naming and a scripted job-7 glossary seed
+
+Owner asked for "the CBC name glossary + speaker naming now" (overlay-answer-speed plan, F1).
+Speaker names were only editable on a saved meeting, so naming never reached the live
+suggestions they were meant for. The Live page now shows the existing `SpeakerEditor` in
+rename-only mode for heard other speakers; it writes the same `speakers` rows, and main's
+suggestion snapshot already reads them on every request, so no IPC or prompt change. Merge stays
+saved-meeting only (it rewrites segments under the running transcript). Not built: automatic
+identification, voice enrolment, carrying names to the next meeting (diarization indices are
+per meeting).
+
+The job-7 glossary is seeded by a checked-in owner script (`scripts/owner/seed-job7-glossary.ps1`),
+not an inline DB edit: show by default from a copy, `-Apply` refuses while Sanas runs, backs up
+first, adds only missing terms (case-insensitive) and reads back; it refuses unless job 7 is named
+CBC and never writes the job row. Colleagues and systems only, no plan-member names or PHI. Notes
+are set only for unambiguous acronym expansions because glossary notes reach assistant prompts.
+Spellings follow the approved list (Leslie, Shubh) although the job's meeting context also writes
+"Leslee" and an email cc "Subh"; the owner can correct either in the Job glossary editor.
