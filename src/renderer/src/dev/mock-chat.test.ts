@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ChatEvent } from '@shared/live-controls/chat'
 import type { SuggestionEvent } from '@shared/types'
+import { ATTACHMENT_DEFAULT_REQUEST } from '@shared/live-controls/chat'
 import { mockChat } from './mock-chat'
+import { MockDrafts } from './mock-screen-capture'
 
 afterEach(() => vi.useRealTimers())
 
@@ -9,12 +11,14 @@ function setup() {
   vi.useFakeTimers()
   const cards: SuggestionEvent[] = []
   const events: ChatEvent[] = []
+  const drafts = new MockDrafts()
   const mock = mockChat(
     () => 7,
     (ev) => cards.push(ev),
+    drafts,
   )
   mock.chat.onEvent((ev) => events.push(ev))
-  return { ...mock, cards, events }
+  return { ...mock, cards, events, drafts }
 }
 
 it('streams a deterministic reply, refreshes a card and steers for 120 s', async () => {
@@ -73,4 +77,47 @@ it('a synchronous refetch from reset never restores the ended thread', async () 
   })
   reset()
   expect((await read)?.turns.length).toBe(0)
+})
+
+it('an attachment sent alone is accepted, consumed and does not steer', async () => {
+  const { chat, drafts } = setup()
+  const token = drafts.put(7, 'file', 'architecture.png')
+  const revision = (await chat.get(7)).steering.revision
+  await expect(chat.send({ meetingId: 7, text: '', attachmentToken: token })).resolves.toEqual({
+    accepted: true,
+    turnId: 1,
+  })
+  const snap = await chat.get(7)
+  expect(snap.turns[0]).toMatchObject({
+    ownerText: ATTACHMENT_DEFAULT_REQUEST,
+    attachment: { source: 'file', label: 'architecture.png' },
+  })
+  expect(drafts.get(7, token)).toBeUndefined()
+  expect(snap.steering.instruction).toBeNull()
+  expect(snap.steering.revision).toBe(revision)
+})
+
+it('an attachment sent with text steers with that text', async () => {
+  const { chat, drafts } = setup()
+  const token = drafts.put(7, 'screen', 'Preview')
+  await chat.send({ meetingId: 7, text: ' explain this ', attachmentToken: token })
+  const snap = await chat.get(7)
+  expect(snap.steering.instruction?.text).toBe('explain this')
+  expect(snap.turns[0].attachment).toEqual({ source: 'screen', label: 'Preview' })
+})
+
+it('an expired token is rejected without a turn or event and keeps the other draft', async () => {
+  const { chat, drafts, events } = setup()
+  const stale = drafts.put(7, 'screen', 'Old')
+  const current = drafts.put(7, 'window', 'New')
+  const reply = await chat.send({ meetingId: 7, text: 'hi', attachmentToken: stale })
+  expect(reply).toMatchObject({ accepted: false, reason: 'attachment-expired' })
+  expect((await chat.get(7)).turns).toEqual([])
+  expect(events).toEqual([])
+  expect(drafts.get(7, current)).toBeDefined()
+  expect(await chat.send({ meetingId: 7, text: 'hi', attachmentToken: 'unknown' })).toMatchObject({
+    accepted: false,
+    reason: 'attachment-expired',
+  })
+  expect(drafts.get(7, current)).toBeDefined()
 })

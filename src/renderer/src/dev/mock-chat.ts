@@ -127,10 +127,11 @@ export function mockChat(
         reply: '',
         status: 'streaming',
         suggestionId,
-        steeringRevision: revision + 1,
+        // like main, an attachment sent alone does not steer later suggestions
+        steeringRevision: typed ? revision + 1 : revision,
         sentAt: Date.now(),
       }
-      setInstruction(message)
+      if (typed) setInstruction(message)
       putTurn(turn)
       // a chat card carries no request text (docs/DECISIONS.md)
       const card = {

@@ -12,6 +12,7 @@ import {
   type AssistSettings,
   type AssistSnapshot,
 } from '../suggestion/suggestion-requests'
+import { runMetadata, storedSuggestion } from '../suggestion/run-input'
 const settings: AssistSettings = {
   anthropicApiKey: 'key',
   anthropicWorkspaceId: '',
@@ -171,6 +172,41 @@ it('sends the composer message with an attached screen as private input only', (
   expect(req.privateInput).toEqual({
     tail: "<typed-request>\nwhat's wrong here?\n</typed-request>",
   })
+})
+it('a chat message with an image: one call, no retries, nothing image-derived or private stored', () => {
+  const PHRASE = 'quince-private-42'
+  const image = { mediaType: 'image/png' as const, base64: 'UNIQUEBASE64xyz' }
+  const chat = {
+    meetingId: 1,
+    kind: 'chat' as const,
+    text: `why does ${PHRASE} fail?`,
+    turnId: 1,
+    steering: { revision: 1, block: '' },
+    exchanges: [],
+  }
+  const withImage = manualRequest(snap, settings, { ...chat, image })
+  expect(withImage).toMatchObject({ image, maxRetries: 0, manualKind: 'capture' })
+  expect(withImage.privateInput?.tail).toContain(PHRASE)
+  const capture = manualRequest(snap, settings, {
+    meetingId: 1,
+    kind: 'capture',
+    text: PHRASE,
+    image,
+  })
+  for (const req of [withImage, capture]) {
+    const durable = JSON.stringify([storedSuggestion(req, 'answer'), runMetadata(req)])
+    expect(durable).not.toContain(PHRASE)
+    expect(durable).not.toContain('UNIQUEBASE64xyz')
+    expect(req.userContent).not.toContain('UNIQUEBASE64xyz')
+  }
+  const later = manualRequest(snap, settings, {
+    ...chat,
+    turnId: 2,
+    exchanges: [{ ownerText: chat.text, reply: 'it times out' }],
+  })
+  expect(later.image).toBeUndefined()
+  expect(later.manualKind).toBe('typed')
+  expect(JSON.stringify(later)).not.toContain('UNIQUEBASE64xyz')
 })
 it('expands a capture answer from its saved text and says the screenshot was not kept', () => {
   const source: SuggestionGroundingRow = {

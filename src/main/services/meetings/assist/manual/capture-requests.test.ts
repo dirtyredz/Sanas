@@ -227,6 +227,19 @@ describe('Attach screen', () => {
     expect(h.drafts.size).toBe(0)
   })
 
+  it('a cancelled picker keeps the previous draft and reports cancelled', async () => {
+    const h = harness()
+    const first = h.coordinator.attach(1)
+    h.release()
+    await first
+    await expect(h.coordinator.attach(1, async () => null)).resolves.toEqual({
+      ok: false,
+      message: '',
+      cancelled: true,
+    })
+    expect(h.drafts.get(1, 't1')).toBeDefined()
+  })
+
   it('discards an attachment captured for a meeting that ended meanwhile', async () => {
     const h = harness()
     const attached = h.coordinator.attach(1)
@@ -235,5 +248,68 @@ describe('Attach screen', () => {
     await expect(attached).resolves.toMatchObject({ ok: false })
     expect(h.drafts.size).toBe(0)
     await flush()
+  })
+})
+
+describe('withDraft (a send carrying the draft)', () => {
+  async function attached() {
+    const h = harness()
+    const pending = h.coordinator.attach(1)
+    h.release(shot(3))
+    await pending
+    return h
+  }
+
+  it('hands the exact draft to the send and consumes it only after acceptance', async () => {
+    const h = await attached()
+    const send = vi.fn(() => {
+      expect(h.drafts.get(1, 't1')).toBeDefined() // still held while the send runs
+      return { accepted: true as const, turnId: 1 }
+    })
+    expect(h.coordinator.withDraft(1, 't1', send)).toEqual({ accepted: true, turnId: 1 })
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]).toMatchObject([
+      { image: { base64: 'img3' }, view: { token: 't1', source: 'screen' } },
+    ])
+    expect(h.drafts.size).toBe(0)
+  })
+
+  it('a refused send keeps the draft for a retry', async () => {
+    const h = await attached()
+    const refused = { accepted: false as const, reason: 'busy', message: 'busy' }
+    expect(h.coordinator.withDraft(1, 't1', () => refused)).toBe(refused)
+    expect(h.drafts.get(1, 't1')).toBeDefined()
+  })
+
+  it('an expired or replaced token is refused and never sent as text alone', async () => {
+    const h = await attached()
+    const send = vi.fn(() => ({ accepted: true }))
+    const replaced = h.coordinator.attach(1)
+    h.release(shot(4))
+    await replaced
+    for (const [meetingId, token] of [
+      [1, 't1'],
+      [1, 'never-issued'],
+      [2, 't2'],
+    ] as const)
+      expect(h.coordinator.withDraft(meetingId, token, send)).toEqual({
+        accepted: false,
+        reason: 'attachment-expired',
+        message: 'The attachment is no longer available — attach it again or remove it.',
+      })
+    h.coordinator.discard(1, 't2')
+    expect(h.coordinator.withDraft(1, 't2', send)).toMatchObject({ reason: 'attachment-expired' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('refuses as busy while a replacement is being prepared, keeping the draft', async () => {
+    const h = await attached()
+    const send = vi.fn(() => ({ accepted: true }))
+    const replacing = h.coordinator.attach(1)
+    expect(h.coordinator.withDraft(1, 't1', send)).toMatchObject({ reason: 'busy' })
+    expect(send).not.toHaveBeenCalled()
+    h.fail(new Error('Windows returned an empty capture'))
+    await expect(replacing).resolves.toMatchObject({ ok: false })
+    expect(h.coordinator.withDraft(1, 't1', send)).toEqual({ accepted: true })
   })
 })
