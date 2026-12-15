@@ -14,9 +14,13 @@ it.skipIf(process.platform !== 'win32')(
     (Test-SanasInstalledVersion -InstalledVersion '0.1.1' -ReleaseVersion '0.1.1'),
     (Test-SanasInstalledVersion -InstalledVersion '0.1.2.0' -ReleaseVersion '0.1.1')
   ) | ConvertTo-Json -Compress`
-    const result = spawnSync('powershell.exe', ['-NoProfile', '-Command', command], {
-      encoding: 'utf8',
-    })
+    const result = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
+      {
+        encoding: 'utf8',
+      },
+    )
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
     expect(JSON.parse(result.stdout)).toEqual([true, true, false])
