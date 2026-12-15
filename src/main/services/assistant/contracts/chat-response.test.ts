@@ -36,10 +36,16 @@ describe('ChatResponseParser', () => {
     expect(out.reply).toBe('Because the topic shifted.')
   })
 
-  it('releases held text that turned out not to be the separator', () => {
+  it('shows no suggestion text until the separator has arrived', () => {
     const parser = new ChatResponseParser()
-    expect(parser.push('a <<<RE').suggestion).toBe('a ')
-    expect(parser.push('D').suggestion).toBe('<<<RED')
+    expect(parser.push('**Say it**\n<<<RE')).toEqual({ suggestion: '', reply: '' })
+    expect(parser.push('PLY>>>\nwhy')).toEqual({ suggestion: '**Say it**\n', reply: 'why' })
+  })
+
+  it('releases reply text held as a possible separator', () => {
+    const parser = new ChatResponseParser()
+    parser.push(`a${REPLY_SEPARATOR}b <<<RE`)
+    expect(parser.push('D').reply).toBe('<<<RED')
   })
 
   it('reports a complete response', () => {
@@ -52,14 +58,16 @@ describe('ChatResponseParser', () => {
     })
   })
 
-  it('flags a missing separator as a missing reply and never fabricates one', () => {
+  it('treats output without the separator as reply only, never as a suggestion', () => {
     const parser = new ChatResponseParser()
-    parser.push('**Only a suggestion**')
-    expect(parser.finish().response).toEqual({
-      suggestion: '**Only a suggestion**',
-      reply: '',
-      status: 'missing-reply',
+    expect(parser.push('Sure, I can')).toEqual({ suggestion: '', reply: '' })
+    const { response, replyRest } = parser.finish('Sure, I can help with that.')
+    expect(response).toEqual({
+      suggestion: '',
+      reply: 'Sure, I can help with that.',
+      status: 'missing-suggestion',
     })
+    expect(replyRest).toBe('Sure, I can help with that.')
   })
 
   it('flags an empty suggestion, an empty reply and an empty response', () => {
