@@ -211,6 +211,9 @@ Mic (getUserMedia, renderer)
   classified `n/a`. `live-session.ts` logs one `[sanas] latency {json}` line per finished record;
   `summarizeLatency()` (latency-summary.ts) gives counts and medians per "verdict · path", speculation
   started/promoted/discarded with reasons, fallbacks, outcomes and missing/partial usage.
+  Each record also carries the request kind (`requestKind`: ambient, typed, chat and so on), the stage
+  durations above, and provider usage: one usage report per provider attempt, summed per run
+  (`usage`, with `usageReports` counting the attempts, so a budget retry shows as a second paid attempt).
   Rehearsal reports and Mock feed the same tracker (docs/REHEARSAL.md).
 - **Answer latency evidence** (extends the observers above; no database change):
   - Run records carry a tracker `sessionId`, meeting/run/stored-suggestion IDs, the effective
@@ -322,7 +325,7 @@ objection` + `me | room | other`, or `none`. Parsing (`classifier-verdict.ts`) i
   after launch and every 6 h; Settings shows what is past its limit and can run it now.
   Live meetings are never touched. Deleting a meeting by hand goes through the same
   `removeMeeting` (file + row).
-- Schema (current v16: v1 base, v2 `speakers`, v3 `jobs.summary_email`, v4 `segments_fts`, v5 `suggestions.purpose`, v6 presentation, v7 live context/grounding, v8 practice/results, v9 `meetings.resume_name`/`resume_text` with an immutability trigger, v10 immutable meetings.interview_profile, v11 `job_resumes`, v12 snapshot-clear guard, v13 `job_applications` + `jobs_delete_guard`, v14 job memory/proposals, v15 summary FTS; later tables described below):
+- Schema (current v18, v17 being the frozen assistance mode and v18 `meeting_chat_messages`; through v16: v1 base, v2 `speakers`, v3 `jobs.summary_email`, v4 `segments_fts`, v5 `suggestions.purpose`, v6 presentation, v7 live context/grounding, v8 practice/results, v9 `meetings.resume_name`/`resume_text` with an immutability trigger, v10 immutable meetings.interview_profile, v11 `job_resumes`, v12 snapshot-clear guard, v13 `job_applications` + `jobs_delete_guard`, v14 job memory/proposals, v15 summary FTS; later tables described below):
 
 ```
 jobs        (id, name, company_info, project_scope, notes,
@@ -516,7 +519,7 @@ kept and asks the owner to attach it or capture again.
 **Stored chat.** `MeetingChat` takes a `ChatStore` (`chat/chat-store.ts`, database-backed in
 `LiveSession`): an admitted owner message is written at `commit`, the agent reply once when its
 turn settles (final text only; a reply still streaming when `end()` runs is written as `partial`).
-Rows live in `meeting_chat_messages` (v18: meeting id, turn id, role owner/agent, text, epoch ms,
+Rows live in `meeting_chat_messages` (v18: meeting id, role owner/agent, text, epoch ms,
 status, attachment metadata JSON; FK cascade, 400 rows per meeting). Attachment bytes never reach
 it. `records/export.ts` adds them as an `## Agent Chat` section (`export-chat.ts`); a merge moves
 them to the kept meeting.

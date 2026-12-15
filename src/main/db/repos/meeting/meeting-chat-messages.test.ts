@@ -21,11 +21,10 @@ function setup(): { a: number; b: number } {
 }
 afterEach(() => sqlite?.close())
 
-const owner = (turnId: number, text = 'note') => ({
-  turnId,
+const owner = (n: number, text = 'note') => ({
   role: 'owner' as const,
   text,
-  createdAt: 1000 + turnId,
+  createdAt: 1000 + n,
 })
 
 it('stores and lists messages in time order with attachment metadata and status', () => {
@@ -35,7 +34,6 @@ it('stores and lists messages in time order with attachment metadata and status'
     attachment: { source: 'file', label: 'chart.png' },
   })
   insertChatMessage(a, {
-    turnId: 1,
     role: 'agent',
     text: 'a chart',
     createdAt: 2000,
@@ -43,7 +41,7 @@ it('stores and lists messages in time order with attachment metadata and status'
   })
   expect(listChatMessages(a)).toEqual([
     { ...owner(1, 'look at this'), attachment: { source: 'file', label: 'chart.png' } },
-    { turnId: 1, role: 'agent', text: 'a chart', createdAt: 2000, status: 'done' },
+    { role: 'agent', text: 'a chart', createdAt: 2000, status: 'done' },
   ])
 })
 
@@ -57,10 +55,10 @@ it('keeps at most CHAT_STORED_MAX_MESSAGES per meeting, independently per meetin
 
 it('is deleted with the meeting and follows a merge', () => {
   const { a, b } = setup()
-  insertChatMessage(a, owner(1))
-  insertChatMessage(b, owner(2))
+  insertChatMessage(a, owner(1, 'one'))
+  insertChatMessage(b, owner(2, 'two'))
   reassignChatMessages(b, a)
-  expect(listChatMessages(a).map((m) => m.turnId)).toEqual([1, 2])
+  expect(listChatMessages(a).map((m) => m.text)).toEqual(['one', 'two'])
   sqlite.prepare('DELETE FROM meetings WHERE id = ?').run(a)
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM meeting_chat_messages').get()).toEqual({ n: 0 })
 })
@@ -73,7 +71,7 @@ it('upgrades a v17 database additively, keeping every existing row', () => {
   expect(mock.db.pragma('user_version', { simple: true })).toBe(schemaVersion)
   expect(schemaVersion).toBe(18)
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM meetings').get()).toEqual(before)
-  insertChatMessage(a, owner(1))
+  insertChatMessage(a, owner(1, 'one'))
   expect(listChatMessages(a)).toHaveLength(1)
   runMigrations(mock.db) // idempotent
 })
