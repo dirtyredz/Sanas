@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react'
-import { useCaptureDraft, type CaptureDraft } from '../../capture/useCaptureDraft'
+import { useCaptureDraft, type Acquisition, type CaptureDraft } from '../../capture/useCaptureDraft'
 import {
   EMPTY_COMPOSER,
   composerReducer,
@@ -10,9 +10,9 @@ import {
 export interface OverlayComposerModel {
   meetingId: number | null
   state: ComposerState
-  screen: CaptureDraft
-  /** A requested answer is already streaming or being admitted. */
-  busy: boolean
+  attachment: CaptureDraft
+  canAttach: boolean
+  attach(choice: Acquisition): void
   canSend: boolean
   edit(text: string): void
   submit(): Promise<void>
@@ -22,20 +22,22 @@ export interface OverlayComposerModel {
 /** Owns the typed draft and its image attachment for one meeting. */
 export function useOverlayComposer(meetingId: number | null, busy: boolean): OverlayComposerModel {
   const [state, dispatch] = useReducer(composerReducer, EMPTY_COMPOSER)
-  const screen = useCaptureDraft(meetingId)
+  const attachment = useCaptureDraft(meetingId)
   const meetingRef = useRef(meetingId)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   meetingRef.current = meetingId
   useLayoutEffect(() => dispatch({ type: 'reset' }), [meetingId])
 
-  const attached = screen.state.draft
-  const canSend =
-    meetingId !== null &&
-    (!attached || !busy) &&
-    !state.pending &&
-    (!!attached || !!state.draft.trim()) &&
-    !screen.state.attaching
-  const { cleared } = screen
+  const canAttach = meetingId !== null && !state.pending && !attachment.state.attaching
+  function attach(choice: Acquisition) {
+    if (!canAttach) return
+    dispatch({ type: 'edit', text: state.draft })
+    void attachment.attach(choice)
+    inputRef.current?.focus()
+  }
+  const attached = attachment.state.draft
+  const canSend = canAttach && (attached ? !busy : !!state.draft.trim())
+  const { cleared } = attachment
   const submit = useCallback(async (): Promise<void> => {
     if (!canSend || meetingId === null) return
     dispatch({ type: 'begin' })
@@ -55,5 +57,5 @@ export function useOverlayComposer(meetingId: number | null, busy: boolean): Ove
   }, [canSend, meetingId, state.draft, attached, cleared])
 
   const edit = useCallback((text: string) => dispatch({ type: 'edit', text }), [])
-  return { meetingId, state, screen, busy, canSend, edit, submit, inputRef }
+  return { canAttach, attach, meetingId, state, attachment, canSend, edit, submit, inputRef }
 }

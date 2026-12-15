@@ -78,6 +78,8 @@
   width: fit-content;
   max-width: 100%;
   padding-left: 4px;
+  border: 1px solid var(--line-strong);
+  margin-bottom: 3px;
 }
 .composer-attachment img {
   width: 36px;
@@ -89,6 +91,84 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.composer-attachment button {
+  padding: 0 5px;
+}
+.attachment-source,
+.sent-attachment {
+  color: var(--accent);
+  font-size: 11px;
+  background: var(--accent-soft);
+  padding: 2px 5px;
+  border-radius: 4px;
+  text-transform: capitalize;
+}
+.sent-attachment {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 5px;
+  align-items: center;
+  text-transform: none;
+  margin-bottom: 2px;
+}
+.sent-attachment svg {
+  flex: none;
+}
+.sent-attachment span,
+.grab-choice span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.replace-icon {
+  display: none;
+}
+.grab-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.grab-sources button {
+  height: 46px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  font-size: 12px;
+}
+.grab-sources svg,
+.grab-choice span:first-child:not(:last-child) {
+  color: var(--accent);
+}
+.grab-sources button:first-child,
+.overlay-panel .grab[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.capture-menu .ov-btn--sm {
+  height: 23px;
+  min-height: 23px;
+}
+.capture-menu .grab-choice,
+.grab-sources button:not(:disabled) {
+  color: var(--text);
+}
+.capture-menu > * {
+  flex-shrink: 0;
+}
+.capture-menu .grab-choice {
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 6px;
+}
+.direct-capture {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .overlay-context {
   display: grid;
@@ -102,12 +182,15 @@
 }
 .ov-popover.capture-menu {
   top: auto;
-  bottom: min(88px, 36vh);
+  bottom: min(82px, 30vh);
+  max-height: calc(100vh - min(82px, 30vh) - 12px);
+  background: #1d242c;
+  font-size: 12px;
   left: 12px;
   right: 12px;
   width: auto;
-  padding: 8px;
-  gap: 5px;
+  padding: 5px;
+  gap: 2px;
 }
 @container chat (width < 340px) or (height < 155px) {
   .agent-chat .pane-head {
@@ -150,8 +233,15 @@
   .composer-attachment {
     position: absolute;
     top: 1px;
-    width: 118px;
+    width: min(180px, 58%);
     right: 10px;
+  }
+  .composer-attachment .replace-label,
+  .composer-attachment .attachment-source {
+    display: none;
+  }
+  .composer-attachment .replace-icon {
+    display: inline;
   }
   .composer-attachment img {
     width: 21px;

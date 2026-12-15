@@ -18,7 +18,7 @@ export type CaptureDraftEvent =
   | { type: 'attached'; meetingId: number; result: CaptureAttachResult }
   | { type: 'failed'; meetingId: number; message: string }
   /** Removed by the owner, consumed by an accepted send, or refused as expired by main. */
-  | { type: 'cleared'; error?: string }
+  | { type: 'cleared' }
 
 export const EMPTY_CAPTURE_DRAFT: CaptureDraftState = {
   meetingId: null,
@@ -47,7 +47,7 @@ export function captureDraftReducer(
     case 'failed':
       return { ...state, attaching: false, error: event.message }
     case 'cleared':
-      return { ...state, draft: null, attaching: false, error: event.error ?? '' }
+      return { ...state, draft: null, attaching: false, error: '' }
   }
 }
 
@@ -73,7 +73,7 @@ export interface CaptureDraft {
   state: CaptureDraftState
   attach(choice: Acquisition): Promise<void>
   remove(): Promise<void>
-  cleared(error?: string): void
+  cleared(): void
 }
 
 export function useCaptureDraft(meetingId: number | null): CaptureDraft {
@@ -101,6 +101,6 @@ export function useCaptureDraft(meetingId: number | null): CaptureDraft {
     if (draft)
       await window.sanas.screenCapture.discard(draft.meetingId, draft.token).catch(() => {})
   }, [state.draft])
-  const cleared = useCallback((error?: string) => dispatch({ type: 'cleared', error }), [])
+  const cleared = useCallback(() => dispatch({ type: 'cleared' }), [])
   return { state, attach, remove, cleared }
 }

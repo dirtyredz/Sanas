@@ -3,7 +3,7 @@ import type { MeetingChatModel } from '../useMeetingChat'
 import { OverlayTip } from '../../controls/OverlayTip'
 import { OverlayButton } from '../../controls/OverlayButton'
 import { OverlayTextArea } from '../../controls/OverlayTextArea'
-import { composerAction } from './composer-state'
+import { composerAction, pasteImage } from './composer-state'
 import type { OverlayComposerModel } from './useOverlayComposer'
 
 import { Glyph, IconScreen, IconContext } from '../../controls/overlay-icons'
@@ -20,20 +20,44 @@ export function OverlayComposer({
   model: OverlayComposerModel
   navigation: OverlayNavigationModel
 }): React.JSX.Element {
-  const { state, screen, meetingId } = model
-  const attached = screen.state.draft
+  const { state, attachment, meetingId } = model
+  const attached = attachment.state.draft
+  const paste = () => model.attach({ source: 'clipboard' })
+  function replace() {
+    switch (attached?.source) {
+      case 'file':
+        return navigation.trigger('image').onClick()
+      case 'window':
+        return navigation.trigger('windows').onClick()
+      case 'screen':
+        return navigation.trigger('capture').onClick()
+      case 'clipboard':
+        paste()
+    }
+  }
   return (
     <div className="overlay-composer">
       {attached && (
         <figure className="composer-attachment">
-          <img src={attached.thumbnail} alt="Attached screen" />
+          <img src={attached.thumbnail} alt="" />
+          <span className="attachment-source">{attached.source}</span>
           <figcaption>{attached.label}</figcaption>
           <OverlayButton
             size="sm"
             variant="quiet"
-            aria-label="Remove screen"
-            disabled={state.pending}
-            onClick={() => void screen.remove()}
+            aria-label="Replace attachment"
+            disabled={!model.canAttach}
+            onClick={replace}
+          >
+            <span className="replace-label">Replace</span>
+            <span className="replace-icon">↻</span>
+          </OverlayButton>
+          <OverlayButton
+            size="sm"
+            variant="quiet"
+            aria-label="Remove attachment"
+            disabled={!model.canAttach}
+            onClick={() => void attachment.remove()}
           >
             ×
           </OverlayButton>
@@ -51,10 +75,11 @@ export function OverlayComposer({
           meetingId === null
             ? 'Start a meeting to ask'
             : attached
-              ? 'Ask about this screen…'
+              ? 'Ask about this image…'
               : 'Ask or steer suggestions…'
         }
         value={state.draft}
+        onPaste={(event) => pasteImage(event, paste)}
         onChange={(e) => model.edit(e.target.value)}
         onKeyDown={(e) => {
           if (composerAction(e.key, e.shiftKey, e.nativeEvent.isComposing) !== 'submit') return
@@ -64,15 +89,29 @@ export function OverlayComposer({
       />
 
       <div className="composer-actions" role="group" aria-label="Chat tools">
-        <OverlayButton variant="icon" disabled aria-label="Attach image">
-          <Glyph name="image" />
-        </OverlayButton>
-        <OverlayButton variant="icon" disabled aria-label="Paste image">
-          <Glyph name="paste" />
-        </OverlayButton>
+        <OverlayTip text="Attach image">
+          <OverlayButton
+            variant="icon"
+            disabled={!model.canAttach}
+            aria-label="Attach image"
+            {...navigation.trigger('image')}
+          >
+            <Glyph name="image" />
+          </OverlayButton>
+        </OverlayTip>
+        <OverlayTip text="Paste image (Ctrl+V)">
+          <OverlayButton
+            variant="icon"
+            disabled={!model.canAttach}
+            aria-label="Paste image"
+            onClick={paste}
+          >
+            <Glyph name="paste" />
+          </OverlayButton>
+        </OverlayTip>
         <OverlayButton className="grab" size="sm" {...navigation.trigger('capture')}>
           <IconScreen />
-          {screen.state.attaching ? '…' : 'Grab'} <span aria-hidden="true">⌄</span>
+          {attachment.state.attaching ? '…' : 'Grab'} <span aria-hidden="true">⌄</span>
         </OverlayButton>
         <OverlayTip text="Add note or manage pins">
           <OverlayButton
@@ -97,12 +136,16 @@ export function OverlayComposer({
             <Glyph name="pin" />
           </OverlayButton>
         </OverlayTip>
-        <OverlayButton variant="icon" disabled aria-label="Attach document">
-          <IconContext />
-        </OverlayButton>
-        <OverlayButton variant="icon" disabled aria-label="Attach slide">
-          <Glyph name="slide" />
-        </OverlayButton>
+        <OverlayTip text="Attach document · coming soon">
+          <OverlayButton variant="icon" disabled aria-label="Attach document · coming soon">
+            <IconContext />
+          </OverlayButton>
+        </OverlayTip>
+        <OverlayTip text="Attach slide · coming soon">
+          <OverlayButton variant="icon" disabled aria-label="Attach slide · coming soon">
+            <Glyph name="slide" />
+          </OverlayButton>
+        </OverlayTip>
         <OverlayTip text="Meeting context (Ctrl+6)">
           <OverlayButton
             variant="icon"
