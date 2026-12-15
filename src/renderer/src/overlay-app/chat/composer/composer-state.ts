@@ -23,7 +23,7 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     case 'reset':
       return EMPTY_COMPOSER
     case 'edit':
-      return { ...state, draft: event.text }
+      return { ...state, draft: event.text, error: '' }
     case 'begin':
       return { ...state, pending: true, error: '' }
     case 'failure':

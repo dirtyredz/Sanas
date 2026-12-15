@@ -8,6 +8,7 @@ import type { OverlaySessionModel } from './OverlaySession'
 import { OverlayStatus } from './OverlayStatus'
 import { OverlayTip } from '../controls/OverlayTip'
 import { MeetingContextPopover } from '../chat/context/MeetingContextPopover'
+import { PinPopover } from '../chat/context/PinPopover'
 import { CaptureMenu } from '../capture/CaptureMenu'
 
 export function OverlayShell({ session }: { session: OverlaySessionModel }): React.JSX.Element {
@@ -63,6 +64,7 @@ export function OverlayShell({ session }: { session: OverlaySessionModel }): Rea
       </div>
       <div className="overlay-main" ref={split.contentRef} style={{ gridTemplateRows: split.rows }}>
         <OverlaySuggestions
+          chat={session.chat}
           model={suggestions}
           manual={manual}
           live={active}
@@ -79,7 +81,12 @@ export function OverlayShell({ session }: { session: OverlaySessionModel }): Rea
             {...split.dividerProps}
           />
         </OverlayTip>
-        <AgentChat composer={composer} navigation={navigation} />
+        <AgentChat
+          chat={session.chat}
+          selection={suggestions.selected?.meetingId === meetingId ? suggestions.selected.text : ''}
+          composer={composer}
+          navigation={navigation}
+        />
       </div>
       <div
         className="ov-popover context-popover"
@@ -95,6 +102,9 @@ export function OverlayShell({ session }: { session: OverlaySessionModel }): Rea
           <MeetingContextPopover meetingId={meetingId} />
         )}
       </div>
+      {popover === 'pins' && (
+        <PinPopover key={meetingId} chat={session.chat} close={navigation.close} />
+      )}
       {popover === 'capture' && (
         <CaptureMenu
           composer={composer}

@@ -4,6 +4,7 @@ import { useOverlaySettings } from '../layout/useOverlaySettings'
 import { useManualRequests } from '../suggestions/useManualRequests'
 import { useOverlaySuggestions } from '../suggestions/useOverlaySuggestions'
 import { useSuggestionVisibilityAck } from '../suggestions/useSuggestionVisibilityAck'
+import { useMeetingChat } from '../chat/useMeetingChat'
 import { useOverlayComposer } from '../chat/composer/useOverlayComposer'
 import { useAnswerEveryQuestion } from './AnswerEveryQuestion'
 import { useComposerActivation } from './navigation/useComposerActivation'
@@ -30,6 +31,7 @@ function useOverlaySessionModel() {
     suggestions.selected,
     suggestions.select,
   )
+  const chat = useMeetingChat(meetingId)
   const composer = useOverlayComposer(meetingId, suggestions.requestedInFlight || manual.pending)
   const capture = useCaptureStatus(meetingId, suggestions.requestedInFlight)
   const answerEveryQuestion = useAnswerEveryQuestion(meetingId)
@@ -48,6 +50,7 @@ function useOverlaySessionModel() {
     navigation,
     suggestions,
     manual,
+    chat,
     composer,
     capture,
     answerEveryQuestion,

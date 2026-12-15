@@ -194,3 +194,50 @@
   font-style: italic;
   opacity: 0.7;
 }
+
+.steering-chip {
+  display: flex;
+  align-self: flex-start;
+  max-width: calc(100% - 26px);
+  margin: 1px 13px;
+  border-radius: 14px;
+}
+.overlay-panel .steering-chip > button {
+  color: inherit;
+  border-radius: 14px;
+  height: 23px;
+  min-height: 20px;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.steering-chip > button:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.steering-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.steering-chip svg {
+  flex: none;
+  width: 13px;
+}
+.overlay-panel #ov-steering {
+  position: fixed;
+  top: min(98px, 32vh);
+  left: 12px;
+  width: calc(100% - 24px);
+  max-height: 50vh;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+#ov-steering > * {
+  flex: none;
+}
+@container suggestions (height < 110px) {
+  .overlay-panel .steering-chip > button {
+    height: 18px;
+    min-height: 18px;
+  }
+}

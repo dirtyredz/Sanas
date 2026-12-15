@@ -27,11 +27,11 @@ it('streams a deterministic reply, refreshes a card and steers for 120 s', async
   await vi.advanceTimersByTimeAsync(450)
   const snap = await chat.get(7)
   expect(snap.turns).toMatchObject([
-    { id: 1, ownerText: 'keep it short', status: 'done', reply: expect.stringContaining('number') },
+    { id: 1, ownerText: 'keep it short', status: 'done', reply: expect.stringContaining('pilot') },
   ])
   expect(snap.steering.instruction?.text).toBe('keep it short')
   expect(snap.turns[0].steeringRevision).toBe(snap.steering.revision)
-  expect(cards.map((c) => c.kind)).toEqual(['start', 'done'])
+  expect(cards.map((c) => c.kind)).toEqual(['start', 'delta', 'done'])
   expect(cards[0]).not.toHaveProperty('requestText')
   expect(events.map((e) => e.kind)).toEqual([
     'steering',
@@ -62,4 +62,15 @@ it('clears steering, bounds pins and resets with a monotonic revision', async ()
   expect(after.turns).toEqual([])
   expect(after.steering.revision).toBeGreaterThan(before)
   await expect(chat.get(8)).rejects.toThrow()
+})
+
+it('a synchronous refetch from reset never restores the ended thread', async () => {
+  const { chat, reset } = setup()
+  await chat.send({ meetingId: 7, text: 'private' })
+  let read: ReturnType<typeof chat.get> | undefined
+  chat.onEvent((event) => {
+    if (event.kind === 'reset') read = chat.get(7)
+  })
+  reset()
+  expect((await read)?.turns.length).toBe(0)
 })

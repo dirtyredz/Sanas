@@ -37,7 +37,7 @@ export function subscribeChat(
 ) {
   let generation = 0
   let snapshot: ChatSnapshot | null = null
-  let queue: ChatEvent[] = []
+  let queue: ChatEvent[] | null = []
   async function refresh() {
     const current = ++generation
     snapshot = null
@@ -51,12 +51,15 @@ export function subscribeChat(
       queue = []
       update(snapshot)
     } catch {
-      if (current === generation) update(null, true)
+      if (current === generation) {
+        queue = null
+        update(null, true)
+      }
     }
   }
   const unsubscribe = api.onEvent((event) => {
     if (event.kind === 'reset' || event.meetingId !== meetingId) void refresh()
-    else if (!snapshot) queue.push(event)
+    else if (!snapshot) queue?.push(event)
     else {
       snapshot = applyChatEvent(snapshot, event)
       update(snapshot)

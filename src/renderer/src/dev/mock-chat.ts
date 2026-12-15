@@ -18,8 +18,9 @@ type EventBody = Body<ChatEvent>
 // streaming turn and a requested card, sets steering for STEERING_TTL_MS, streams three reply
 // chunks, then finishes both. Like main, seq and the steering revision never reset.
 
-const REPLY = ['Got it. ', 'I will keep answers short ', 'and lead with the number.']
-const CARD = '**Preview chat answer**\n\nThis card refreshed because you sent a chat message.'
+const REPLY = ['I’ll lead ', 'with a pilot ', 'and ask for a date.']
+const CARD =
+  '**Let’s start with ten seats on Monday. Can we review the results together on Friday?**\nI’ll send a one-page pilot plan this afternoon.'
 const STEP_MS = 150
 
 export function mockChat(getMeetingId: () => number | null, emit: (ev: SuggestionEvent) => void) {
@@ -53,9 +54,9 @@ export function mockChat(getMeetingId: () => number | null, emit: (ev: Suggestio
     streaming = []
     if (expiry) clearTimeout(expiry)
     expiry = null
-    if (meetingId !== null) publish({ kind: 'reset' })
     turns = []
     steering = { revision: ++revision, instruction: null, pins: [] }
+    if (meetingId !== null) publish({ kind: 'reset' })
     meetingId = null
   }
   const steer = (next: Omit<SteeringView, 'revision'>): SteeringView => {
@@ -127,6 +128,7 @@ export function mockChat(getMeetingId: () => number | null, emit: (ev: Suggestio
         groundingContextId: 1,
       }
       emit({ ...card, kind: 'start', text: '' })
+      emit({ ...card, kind: 'delta', text: CARD })
       REPLY.forEach((chunk, i) =>
         streaming.push(
           setTimeout(
