@@ -119,6 +119,8 @@ export function mockChat(getMeetingId: () => number | null, emit: (ev: Suggestio
       const card = {
         suggestionId,
         meetingId: id,
+        chatTurnId: turn.id,
+        steeringRevision: turn.steeringRevision,
         trigger: 'hotkey' as const,
         purpose: 'answer' as const,
         manualKind: 'typed' as const,

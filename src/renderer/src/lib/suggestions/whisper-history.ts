@@ -1,7 +1,11 @@
-import type { AnswerSelection, SuggestionMetadata } from '@shared/live-controls/types'
+import type {
+  AnswerSelection,
+  LiveSuggestionTags,
+  SuggestionMetadata,
+} from '@shared/live-controls/types'
 import type { SuggestionEvent, SuggestionPurpose } from '@shared/types'
 
-export interface SuggestionView extends SuggestionMetadata {
+export interface SuggestionView extends SuggestionMetadata, LiveSuggestionTags {
   suggestionId: number
   meetingId: number
   trigger: 'ambient' | 'hotkey'
@@ -92,6 +96,8 @@ export function whisperHistoryReducer(
   const index = base.items.findIndex((item) => item.suggestionId === event.suggestionId)
   const previous = index >= 0 ? base.items[index] : null
   const item: SuggestionView = {
+    chatTurnId: event.chatTurnId ?? previous?.chatTurnId,
+    steeringRevision: event.steeringRevision ?? previous?.steeringRevision,
     contextRevision: event.contextRevision,
     manualKind: event.manualKind,
     requestText: event.requestText,
