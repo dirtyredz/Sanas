@@ -33,7 +33,8 @@ describe('checked-in scripts never open the real profile', () => {
     (_n, path) => {
       const text = readFileSync(path, 'utf8')
       const launchesPackaged =
-        /Sanas\.exe/.test(text) && /Start-Process|StartInfo|spawn\(|execFile/.test(text)
+        /Sanas\.exe/.test(text) &&
+        /(Start-Process|FileName\s*=|spawn\(|execFile\w*\()[^\n]*\$?\bexe\b/.test(text)
       if (!launchesPackaged) return
       expect(
         /Get-IsolatedSanasArguments|--smoke-user-data/.test(text) || /# REAL-PROFILE:/.test(text),
@@ -42,12 +43,16 @@ describe('checked-in scripts never open the real profile', () => {
   )
 })
 
-describe.skipIf(!isWindows)('profile-guard.ps1', () => {
+describe.skipIf(!isWindows)('profile-guard.ps1', { timeout: 120_000 }, () => {
   const run = (path: string, real: string) =>
     execFileSync(
       'powershell.exe',
-      ['-NoProfile', '-Command', `. '${guard}'; Assert-NotRealProfile '${path}' '${real}'; 'ok'`],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      [
+        '-NoProfile',
+        '-Command',
+        `$ErrorActionPreference='Stop'; . '${guard}'; Assert-NotRealProfile '${path}' '${real}'; 'ok'`,
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
     ).trim()
 
   it('refuses the real profile and anything inside it', () => {

@@ -1,5 +1,5 @@
-# Dot-sourced by scripts that launch a PACKAGED Sanas.exe. A packaged build ignores --user-data-dir and
-# --dev-user-data; only `--smoke` + `--smoke-user-data=<dir>` redirects the profile (src/main/lifecycle/user-data.ts).
+# Dot-sourced by scripts that launch a PACKAGED Sanas.exe. A packaged build ignores the Chromium
+# user-data switch and --dev-user-data; only `--smoke` + `--smoke-user-data=<dir>` redirects the profile (src/main/lifecycle/user-data.ts).
 function Get-SanasRealProfile { [IO.Path]::GetFullPath((Join-Path $env:APPDATA 'sanas')) }
 
 # Throws unless $Path is a different directory from the owner's real profile (%APPDATA%\sanas) and not inside it.
