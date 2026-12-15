@@ -129,6 +129,7 @@ Two or more meetings with context are refused with a readable message.
 can message the agent from the overlay. One answer comes back in two parts: a refreshed
 suggestion card and a conversational reply in the chat thread. The message then steers later
 suggestions for 120 s (shown with its expiry; Clear ends it early; a new message replaces it).
+An image can ride a message: a grabbed screen (the overlay's display or a chosen one), a chosen window (Sanas's own windows are never listed), a PNG/JPEG file from the picker or a pasted clipboard image. It goes to the agent once, with that message, and is never saved; the thread shows only its label. An image sent with no text asks a default "what matters here" question and does not steer later suggestions (main side done; overlay controls are the next slice).
 Expand the steering chip for the full active text, pin count and time left. Pin the current suggestion or use Add note to write and remove pins (2,000 characters combined). Pins survive Clear until removed or the meeting ends. A send while another
 requested answer runs is refused as busy and the composer keeps its text. Chat ends with the meeting. Saved suggestions may reflect chat and pins. The browser preview (`npm run dev:web`, `dev/mock-chat.ts`) fakes
 the whole flow deterministically. To measure steering latency, Clear, expiry and new-meeting behaviour on the installed app in a real meeting, run `scripts/validation/overlay-steering.ps1 -Run` (dry run without `-Run`; needs an installed build that includes Agent Chat).
