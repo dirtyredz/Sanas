@@ -62,6 +62,7 @@ export const PAGE_SCRIPT = `(() => {
       const r = el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     },
+    pinTexts() { return [...document.querySelectorAll('.pin-popover .context-actions > span')].map((e) => e.textContent) },
     pinPopoverText() { const d = q('[aria-label="Pinned context"]'); return d ? d.innerText : null },
     layoutCounts() {
       const shown = (sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
@@ -70,16 +71,31 @@ export const PAGE_SCRIPT = `(() => {
         transcriptSurfaces: shown('[aria-label*="ranscript" i], [class*="transcript" i]').length,
       }
     },
-    layout() {
+    async layout() {
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const sel = () => { const i = q('.suggestion-index'); const b = q('.suggestion-content'); return (i ? i.textContent : '') + '|' + (b ? b.innerText.length : 0) }
+      let selectionChanged = null
       const prev = q('[aria-label="Previous answer"]')
-      if (prev && !prev.disabled) prev.click()
       const next = q('[aria-label="Next answer"]') || q('.new-answer')
-      if (next && !next.disabled) next.click()
+      const first = sel()
+      if (prev && !prev.disabled) {
+        prev.click()
+        await frames()
+        selectionChanged = sel() !== first
+        const back = q('[aria-label="Next answer"]') || q('.new-answer')
+        if (back && !back.disabled) back.click()
+      } else if (next && !next.disabled) {
+        next.click()
+        await frames()
+        selectionChanged = sel() !== first
+      }
+      await frames()
       const ta = area()
       if (ta) ta.focus()
       return {
         ...this.layoutCounts(),
         navigationReturnsToTyping: !!ta && document.activeElement === ta,
+        navigationSelectionChanged: selectionChanged,
       }
     },
   }
