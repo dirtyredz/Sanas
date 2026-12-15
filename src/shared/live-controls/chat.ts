@@ -1,7 +1,7 @@
 // Agent Chat in the overlay: the owner talks to the agent during a meeting, and each message
 // refreshes the suggestion above it and steers later assistance for a while. Everything here
-// is ephemeral meeting memory owned by main: no chat text, reply, pin or steering is ever
-// persisted (docs/DECISIONS.md, 2026-12-14). The overlay is the only window that receives
+// is meeting state owned by main. Messages and settled replies are kept as text with the
+// meeting (docs/DECISIONS.md, 2026-12-15); pins, steering and image bytes never are. The overlay is the only window that receives
 // chat events or may issue chat commands.
 //
 // Reconciliation: subscribe to events first, then fetch the snapshot; apply only events whose
@@ -20,6 +20,11 @@ export const STEERING_TTL_MS = 120_000
 export const CHAT_PINS_MAX_CHARS = 2000
 /** Completed exchanges kept for display; older ones drop off. */
 export const CHAT_THREAD_MAX_TURNS = 24
+/** Persisted chat bounds (an owner message is already capped by CHAT_MESSAGE_MAX_CHARS). */
+export const CHAT_STORED_REPLY_MAX_CHARS = 20_000
+export const CHAT_STORED_ATTACHMENT_LABEL_MAX_CHARS = 200
+/** Rows kept per meeting (owner and agent messages together); later ones are not stored. */
+export const CHAT_STORED_MAX_MESSAGES = 400
 /** The request sent when the owner sends an attachment with no text. */
 export const ATTACHMENT_DEFAULT_REQUEST =
   'What in this image matters for the meeting right now, and what should I say about it?'
