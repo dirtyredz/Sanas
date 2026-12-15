@@ -101,6 +101,7 @@ describe('apply against a disposable file db', () => {
     return c
   }
   const glossaryCount = (): number => {
+    for (const old of open) if (old.isOpen) old.close()
     const c = connect()
     return (c.prepare('SELECT COUNT(*) AS n FROM glossary').get() as { n: number }).n
   }
