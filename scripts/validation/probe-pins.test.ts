@@ -1,20 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { probePinIndex } from './probe-pins.mjs'
+import { removeProbePin } from './probe-pins.mjs'
 
-describe('probePinIndex', () => {
-  it('finds only the new probe pin and leaves an existing owner pin alone', () => {
-    expect(
-      probePinIndex(['owner note'], ['owner note', 'validation note'], 'validation note'),
-    ).toBe(1)
+type FakeRow = { text: string; clicked: boolean }
+
+/** Pins in popover order; a Remove click deletes its own row, as the real list does. The row
+ *  with no span is the Add-note footer. */
+function fakeDoc(pins: string[]) {
+  const rows: FakeRow[] = pins.map((text) => ({ text, clicked: false }))
+  const el = (row: FakeRow) => ({
+    querySelector: (sel: string) =>
+      sel === 'span'
+        ? { textContent: ' ' + row.text + ' ' }
+        : { click: () => rows.splice(rows.indexOf(row), 1) },
   })
-  it('removes nothing when the submission was rejected', () => {
-    expect(probePinIndex(['owner note'], ['owner note'], 'validation note')).toBeNull()
-    expect(probePinIndex(['owner note'], ['owner note', 'other'], 'validation note')).toBeNull()
+  const footer = { querySelector: (sel: string) => (sel === 'span' ? null : { click: () => {} }) }
+  return {
+    rows,
+    doc: { querySelectorAll: () => [...rows.map(el), footer] },
+  }
+}
+
+const note = 'validation note'
+// The probe ships this function as source into the page, so test the serialised form.
+const run = (doc: unknown, rows: number, matches: number) =>
+  new Function('return ' + String(removeProbePin))()(doc, note, rows, matches) as boolean
+
+describe('removeProbePin', () => {
+  it('removes only the probe pin and keeps every original pin', () => {
+    const { doc, rows } = fakeDoc(['a', 'b', note, 'c'])
+    expect(run(doc, 3, 0)).toBe(true)
+    expect(rows.map((r) => r.text)).toEqual(['a', 'b', 'c'])
   })
-  it('handles an owner pin with identical text by counting', () => {
-    expect(probePinIndex(['validation note'], ['validation note'], 'validation note')).toBeNull()
-    expect(
-      probePinIndex(['validation note'], ['validation note', 'validation note'], 'validation note'),
-    ).toBe(1)
+  it('removes the newest of identically-texted pins', () => {
+    const { doc, rows } = fakeDoc([note, 'a', note])
+    expect(run(doc, 2, 1)).toBe(true)
+    expect(rows.map((r) => r.text)).toEqual([note, 'a'])
+  })
+  it('removes nothing when the probe pin did not appear', () => {
+    const { doc, rows } = fakeDoc(['a', 'b'])
+    expect(run(doc, 2, 0)).toBe(false)
+    expect(rows).toHaveLength(2)
+  })
+  it('removes nothing when the list changed by more than the probe pin', () => {
+    const { doc, rows } = fakeDoc(['a', note, 'other'])
+    expect(run(doc, 1, 0)).toBe(false)
+    const dup = fakeDoc([note, note])
+    expect(run(dup.doc, 0, 0)).toBe(false)
+    expect(rows).toHaveLength(3)
+    expect(dup.rows).toHaveLength(2)
   })
 })

@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, findTarget, pause } from './cdp-client.mjs'
 import { PAGE_SCRIPT } from './overlay-page-script.mjs'
-import { probePinIndex } from './probe-pins.mjs'
+import { removeProbePin } from './probe-pins.mjs'
 import {
   evaluateContinuing,
   evaluateOverall,
@@ -232,11 +232,9 @@ async function attachContext() {
       5000,
       100,
     )
-    const idx = probePinIndex(before, await ev('window.__steer.pinTexts()'), note)
-    if (idx !== null) {
-      const remove = await ev(`window.__steer.rect('[aria-label="Remove pin ${idx + 1}"]')`)
-      if (remove) await page.click(remove.x, remove.y)
-    }
+    await ev(
+      `(${removeProbePin})(document, ${JSON.stringify(note)}, ${before.length}, ${before.filter((t) => t.trim() === note).length})`,
+    )
     await pause(500)
     const done = await ev('window.__steer.rectByText(".pin-popover button", "Done")')
     if (done) await page.click(done.x, done.y)
