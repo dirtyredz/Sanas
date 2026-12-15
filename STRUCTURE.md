@@ -85,7 +85,7 @@ sanas/
 │   │   │   │   └── resume/                 # job resume get/set + native resume picker
 │   │   │   ├── history/                    # read-only historical slide markers
 │   │   │   ├── audio/                      # generation-bound capture ingress: PCM validation and probes
-│   │   │   ├── live-controls/              # context, admission, capture and visibility-ack IPC
+│   │   │   ├── live-controls/              # context, admission, capture, visibility-ack and overlay-only Agent Chat IPC
 │   │   │   ├── mock-interview/             # mock commands + validation
 │   │   │   ├── platform/                   # global-hotkey status
 │   │   │   ├── screen-capture/             # screen-capture IPC + validation
@@ -103,7 +103,7 @@ sanas/
 │   │   │   │   ├── provider/               # AssistantProvider seam, Claude implementation (the only Anthropic SDK importer)
 │   │   │   │   ├── coach/                  # next-point policy and prompts
 │   │   │   │   │   └── coverage/           # frozen job-point catalog and quoted-speech ledger
-│   │   │   │   └── live-controls/          # typed/detail/audience prompt instructions
+│   │   │   │   └── live-controls/          # typed/detail/audience/capture/chat prompt instructions, steering block
 │   │   │   ├── mock-interview/             # product plans/fixtures, interviewer, turn engine, session/results
 │   │   │   │   ├── turns/                  # engine, interviewer and session lifecycle
 │   │   │   │   ├── plans/                  # validated JSON plans with fixture IDs
@@ -113,6 +113,7 @@ sanas/
 │   │   │   │   │   ├── automatic/          # automatic candidate lifecycle, question ledger, speculative answer
 │   │   │   │   │   │   └── breaker/        # classifier consecutive-failure circuit breaker
 │   │   │   │   │   ├── manual/             # Answer now, manual and screen-capture admission, composer screen drafts
+│   │   │   │   │   ├── chat/               # Agent Chat: steering, meeting thread + events, one Send (memory only)
 │   │   │   │   │   ├── coach/              # next-point coaching coordinator
 │   │   │   │   │   ├── suggestion/         # request building, in-flight policy, runner, run publication
 │   │   │   │   │   │   └── answers/        # answer occurrence reservations and run lifecycle coverage
@@ -183,9 +184,10 @@ sanas/
 │   │       ├── interviewer-app/            # offline-speech/caption/share/control entry
 │   │       ├── overlay-app/                # separate small overlay bundle
 │   │       │   ├── shell/                  # session composition, layout, header, status, preferences
-│   │       │   │   └── navigation/         # workspace reducer, local shortcuts, rail, compose handshake
+│   │       │   │   └── navigation/         # pane focus, popovers, compose handshake
 │   │       │   ├── suggestions/            # answer surface, history coordination, manual requests
-│   │       │   ├── workspaces/             # frame + secondary views (Screen, Transcript, Context)
+│   │       │   ├── chat/                   # Agent chat pane and tools
+│   │       │   │   ├── context/            # meeting context popover
 │   │       │   │   └── composer/           # Ask: draft state, submission, view
 │   │       │   ├── controls/               # overlay control wrappers and icons
 │   │       │   ├── layout/                 # opacity, divider ratio/drag, resize grips
@@ -207,7 +209,7 @@ sanas/
 │       ├── jobs/                           # renderer-safe job contracts: applications, import baseline, deletion, limits
 │       ├── mock-interview/                 # typed setup/state/result IPC contracts
 │       ├── presentation/                   # historical slide and timeline contracts (read-only)
-│       ├── live-controls/                  # context, admission, suggestion metadata, capture, visibility ack
+│       ├── live-controls/                  # context, admission, suggestion metadata, capture, visibility ack, Agent Chat
 │       ├── hotkeys/                        # global shortcut actions and registration status
 │       └── updates/                        # sanitized updater snapshots
 ├── scripts/                                # repository, release and owner-operation tooling
@@ -257,7 +259,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/main/ipc/jobs/reference-doc/` — `reference-doc.ts`: get/remove and the native .txt/.md picker + import (library sender only); the one caller of `services/jobs/reference-doc/import-file.ts`, guarded by its structural test.
 - `src/main/ipc/history/` — `presentation-history.ts`: read-only historical slide markers.
 - `src/main/ipc/audio/` — generation-bound capture ownership, PCM validation and probe replies.
-- `src/main/ipc/live-controls/` — context, admission, capture and visibility-ack IPC (`live-controls.ts` + `-validation`).
+- `src/main/ipc/live-controls/` — context, admission, capture and visibility-ack IPC (`live-controls.ts` + `-validation`), and Agent Chat (`chat.ts` + `chat-validation.ts`): get/send/clear steering/pin add/remove answer the overlay window alone (`isOverlaySender`), and chat events go to the overlay alone (`sendToOverlay`, both in `windows/overlay-window.ts`).
 - `src/main/ipc/mock-interview/` — validated mock commands (`mock-interview.ts` + `-validation`); speech ACKs require the output sender.
 - `src/main/ipc/platform/` — `hotkeys.ts`: global-shortcut status IPC.
 - `src/main/ipc/screen-capture/` — screen-capture IPC (`screen-capture.ts` + `-validation`).
@@ -275,7 +277,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/main/services/assistant/provider/` — the `AssistantProvider` seam (`provider.ts`), the Claude implementation (`claude.ts`), `claude-usage.ts` (extracts Anthropic usage into `ProviderUsage`; missing = unknown), provider-neutral `provider-evidence.ts` (`reportUsage`/`reportTiming`) and `provider-error.ts` (the neutral failure category a provider tags on its transport errors; failure-diagnostics reads it, never vendor class names); the only home that imports `@anthropic-ai/sdk`.
 - `src/main/services/assistant/coach/` — next-point eligibility policy and coach prompt construction.
 - `src/main/services/assistant/coach/coverage/` — the frozen job-point catalog (`catalog.ts`) and the bounded quoted user-speech ledger (`ledger.ts`) behind coach evidence.
-- `src/main/services/assistant/live-controls/` — typed, detail, audience and screen-capture request instructions.
+- `src/main/services/assistant/live-controls/` — typed, detail, audience and screen-capture request instructions; `chat-prompts.ts` (the replayable chat instruction, the private message tail with recent exchanges, the two-part output contract) and `steering-prompts.ts` (the private `<owner-steering>` block). `contracts/chat-response.ts` splits the one chat completion into suggestion and reply at the separator, streaming-safe.
 - `src/main/services/mock-interview/` — one product engine, plan validation, interviewer seam consumer, session lifecycle, bundled JSON plans/PNG fixtures and shared live-turn result correlation; `shortcuts.ts` is the mock-only shortcut registration/release.
 - `src/main/services/mock-interview/turns/` — interviewer consumer, serialized engine, `answer-wait.ts` (candidate-answer silence/idle-prompt clock), session lifecycle, and the result evidence/report builders (`evidence.ts`, `report.ts`). `request-outcome.ts` holds `RequestOutcome`/`RequestTiming`, `publicOutcome` and `proseWords`: the request shapes the report builds on, also imported by the diagnostics rehearsal; production assist code does not carry them. Rule: nothing in `turns/` imports the parent.
 - `src/main/services/mock-interview/plans/` — bundled JSON validated by pure validatePlan in the production catalog.
@@ -285,9 +287,10 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/main/services/meetings/assist/automatic/` — the automatic candidate lifecycle (`live-assistance.ts`: turn assembly → prefilter → classifier → freshness/cooldown → runner, timers and invalidation), `question-ledger.ts` (carries uncovered stacked questions into one suggestion) and `speculative-answer.ts` (the one unpublished answer started alongside the classifier and its promote/discard rule); `live-assistance.ts` is also the assist-wide coordinator: it composes `manual/` AnswerNow and `coach/` CoachCoordinator; `live-assistance-harness.ts` is the test-only fake-clock harness shared by the live-assistance suites. `LiveAssistance` consumes same-job evidence through the `EvidenceHandle` type defined in `suggestion/suggestion-requests.ts`.
 - `src/main/services/meetings/assist/automatic/breaker/` — `classifier-breaker.ts`: the consecutive-failure circuit breaker (count, suspend, recover, throttled failure log) the coordinator asks about the turn classifier (distinct from `services/assistant/classifier/`, the classifier itself).
 - `src/main/services/meetings/assist/manual/` — Answer now (`answer-now.ts`: the hotkey answer and its evidence retrieval), manual and screen-capture admission (`manual-requests.ts`, `capture-requests.ts` coordinates admission only, `capture-status.ts` is its status broadcaster (latest status + seq); `capture-feature.ts`, `createCaptureFeature`, wires the display capture, draft store and requests so `meetings/index.ts` knows none of them; `capture-ports.ts` is that boundary: `CaptureSessionPort` in, `TypedQuestionWithScreen` out, the only capture types live-controls sees) and `capture-drafts.ts` (in-memory composer screen drafts).
+- `src/main/services/meetings/assist/chat/` — Agent Chat, memory only: `steering.ts` (the active instruction with its 120 s expiry, pinned notes, the never-resetting revision), `meeting-chat.ts` (the bounded thread, steering and the ordered `ChatEvent` stream for the live meeting) and `chat-requests.ts` (one Send: propose, admit on the requested lane, split the one stream into card and reply, settle the turn).
 - `src/main/services/meetings/assist/coach/` — `coach-coordinator.ts`: next-point coaching while the user talks (feeds the coach policy, owns its timer and buffered run; yields to every answer).
-- `src/main/services/meetings/assist/suggestion/` — `suggestion-requests.ts` (request building; `promptMismatchCategories` decides when two requests are the same prompt, comparing every field except an explicit short list; `EvidenceHandle`), `suggestion-in-flight.ts`, `source-pull.ts` (the gated reference doc and past-meeting evidence a request attaches, and its `sourcePull` record), `suggestion-runner.ts` (lanes, deadline and persistence) and `run-publication.ts` (the per-run held-text and publish gate).
-- `src/main/services/meetings/assist/suggestion/answers/` — `answer-coverage.ts`: meeting-local answer ownership; callers hold an opaque `AnswerReservation` and use `AnswerCoverage` operations (reserve, release, releaseUnpublished, attachRunCancel, lifecycle).
+- `src/main/services/meetings/assist/suggestion/` — `suggestion-requests.ts` (request building, including `AssistSnapshot.steering` applied to answers and next points but not More detail; `promptMismatchCategories` decides when two requests are the same prompt, comparing every field except an explicit short list; `EvidenceHandle`), `suggestion-in-flight.ts`, `source-pull.ts` (the gated reference doc and past-meeting evidence a request attaches, and its `sourcePull` record), `suggestion-runner.ts` (lanes, deadline and persistence; an optional `split` shows and stores only the suggestion part of a dual-output stream), `run-input.ts` (what a run sends versus keeps: private input such as the steering block reaches the provider only, `promptWindow` is `userContent` alone, steering/chat tags ride events only) and `run-publication.ts` (the per-run held-text and publish gate).
+- `src/main/services/meetings/assist/suggestion/answers/` — `answer-coverage.ts`: meeting-local answer ownership; callers hold an opaque `AnswerReservation` and use `AnswerCoverage` operations (reserve, release, releaseUnpublished, attachRunCancel, lifecycle, steeringMatches for Answer-now reuse).
 - `src/main/services/meetings/assist/latency/` — `latency.ts` (`LatencyTracker` + `observeLatency()` own both subscriptions and correlate diagnostics and run observations into bounded, allowlisted stage-timing records) and `latency-summary.ts` (`summarizeLatency` reports them).
 - `src/main/services/meetings/observation/` — the one home for observation: `observer-bus.ts` (shared typed pub/sub; a throwing listener is dropped, never policy), `meeting-observation.ts` (transcript/signal/state; window policy and mock-interview consume it), `run-observation.ts` (runner events plus `EffectiveProfile`, the full/smart/points policy a run used), `diagnostics.ts` (coordinator decisions; rehearsal subscribes like any consumer). They stay separate streams with their own payloads and consumers and share only the bus and the rule that observation never changes behaviour; payload types come from `assist/`, which emits into them.
 - `src/main/services/meetings/capture/` — AUDIO capture-side identity and capture-health policy (screen capture lives in `services/screen-capture/`); `speaker-session.ts` (`SpeakerSession`: mono connection mapping, private pins and `resolve()` identity).
@@ -354,23 +357,22 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/interviewer-app/` — local OS speech, captions and shares; no provider/network calls.
 - `src/renderer/src/overlay-app/` — deliberately small, separate overlay bundle; `no-native-popups.test.ts` scans every file under it for native tooltip/select/dialog UI that would leak into screen shares.
 - `src/renderer/src/overlay-app/shell/` — `OverlaySession` (composes every controller once), `OverlayShell` layout, header, persistent status, preferences popover, window state, Answer every question.
-- `src/renderer/src/overlay-app/shell/navigation/` — pure workspace reducer, local shortcut table/dispatch, the rail, and the compose readiness/focus handshake.
-- `src/renderer/src/overlay-app/suggestions/` — the answer surface (full and preview) with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
-- `src/renderer/src/overlay-app/workspaces/` — the frame that keeps secondary views mounted (`WorkspacePanel` + `Empty`; `OverlayWorkspaces` takes explicit slices, not the whole session) plus one file per view (`OverlayCapturePanel`, `OverlayTranscript`, `OverlayContext`).
-- `src/renderer/src/overlay-app/workspaces/composer/` — Ask: draft state, submission and view; kept as a folder because it has several files.
+- `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
+- `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
+- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip. `composer/` routes chat and attached screens. `context/` owns meeting context and pin popovers.
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
 - `src/renderer/src/overlay-app/styles/` — the overlay's four CSS layers, imported in order by `overlay.css`: `overlay-controls` → `overlay-shell` → `overlay-panels` → `overlay-suggestions`.
-- `src/renderer/src/overlay-app/capture/` — Capture screen action, capture status subscription/helpers and the composer's screen-attachment state (hooks only; the Screen view lives in `workspaces/`).
+- `src/renderer/src/overlay-app/capture/` — Grab menu, Capture screen action, capture status subscription/helpers and the composer's screen-attachment state.
 - `src/renderer/src/audio/` — renderer capture and AudioWorklet downsampling.
-- `src/renderer/src/lib/` — shared renderer helpers and small shared components, grouped into the folders below (loose: `overlay-workspaces.ts` workspace names and the local shortcut table shared by the overlay and Settings → Hotkeys; `ipc-error.ts`, `glossary-input.ts`, `icons.tsx`, `SummaryMarkdown.tsx`).
+- `src/renderer/src/lib/` — shared renderer helpers and small shared components, grouped into the folders below (loose: `overlay-shortcuts.ts` for the local shortcut table shared by the overlay and Settings → Hotkeys; `ipc-error.ts`, `glossary-input.ts`, `icons.tsx`, `SummaryMarkdown.tsx`).
 - `src/renderer/src/lib/format/` — `format-time.ts` (clock/when), `speaker-label.ts`, `hotkey-label.ts`: pure label/format helpers.
 - `src/renderer/src/lib/meeting/` — live-meeting state: `meeting-state.ts` + `useMeetingState.ts` (reducer/hook), `useTranscript.ts`, `meeting-status.ts` (`describeMeetingStatus`: the one status wording for the app and overlay headers), `useJobHasResume.ts` (whether the selected job has a saved resume, Live's Interview default, stale-reply safe); the two folders below hold the rest.
 - `src/renderer/src/lib/meeting/context/` — `meeting-context-draft.ts` + `useMeetingContextDraft.ts` are the draft/apply/reload/conflict logic shared by the Live page's `MeetingContextEditor` and the overlay's Context; `meeting-context-state.ts`, `useMeetingContext.ts`.
 - `src/renderer/src/lib/meeting/start/` — `start-selection.ts` is the Interview default/override rule and builds the Start options (`meetingStartOptions`) and the pre-Start context draft rule; `job-choices.ts` (Live picker choices — `startableJobs` drops the Unsorted bucket via `isUnsortedJob` — the remembered job `rememberedJob`/`rememberJob` and `selectionAfterReload`); `start-captured-meeting.ts` (shared capture acquisition/adoption/cleanup).
-- `src/renderer/src/lib/navigation/` — `next-tab-index.ts` and colocated tests: pure orientation-aware wrapping arrows/Home/End rule shared by JobTabs and OverlayNavigation. Settings keeps its distinct clamped, arrow-only page navigation.
+- `src/renderer/src/lib/navigation/` — `next-tab-index.ts` and colocated tests: pure orientation-aware wrapping arrows/Home/End rule used by JobTabs (the overlay has no tabs since the two-pane split). Settings keeps its distinct clamped, arrow-only page navigation.
 - `src/renderer/src/lib/suggestions/` — text-safe compact/detail renderers and live history state (`FillerText` renders the ⟨…⟩ improvised-answer marker; `src/shared/suggestion/filler-marker.ts` splits/strips it).
-- `src/renderer/src/dev/` — browser-preview implementation of the typed preload bridge: `mock-api.ts` assembles it, `mock-fixtures.ts` holds the static sample data, `mock-live-meeting.ts` the scripted live meeting; `overlay-scenarios.ts` holds the deterministic overlay preview states (`overlay.html?scenario=<name>`) driven through `mockDriver`.
+- `src/renderer/src/dev/` — browser-preview implementation of the typed preload bridge: `mock-api.ts` assembles it, `mock-fixtures.ts` holds the static sample data, `mock-live-meeting.ts` the scripted live meeting, `mock-chat.ts` a deterministic Agent Chat (pending turn, three reply chunks, a refreshed card, 120 s steering, Clear, pins; reset on Stop); `overlay-scenarios.ts` holds the deterministic overlay preview states (`overlay.html?scenario=<name>`) driven through `mockDriver`.
 - `src/renderer/src/dev/jobs/` — browser-preview job mocks: `mock-job-deletion.ts`, `mock-job-applications.ts` and `mock-job-memory.ts`; `dev/mock-api.ts` composes them.
 - `src/shared/` — types shared by main, preload and renderer. Convention (dk-74c8fe2e): one folder per domain, plus a few root contracts every domain shares (`ipc.ts` channel names, `types.ts` the common IPC types, `settings-limits.ts`); a domain with a single contract file is still a folder.
 - `src/shared/meeting/` — meeting-level contracts and text limits (also `summary-markdown.ts`, `interview-profile.ts` the profile text limit); `meeting-start.ts` — `MeetingStartOptions` (`interview?`, `meetingContext?`) and `interviewApplies` (the one Interview-profile rule, used by main's profile snapshot and Live's checkbox); `assistance-mode.ts` — `AssistanceMode` ('work' | 'interview') and `resolveAssistanceMode`, run once at Start and stored on the meeting row (v17 `db/migrations/meeting-assistance-mode-schema.ts`, read via `getMeetingGrounding`); `meeting-context.ts` — the 20,000-character context limit and `requireMeetingContextText`, the one validator Start, Apply and rehearsal scenarios share.
@@ -378,7 +380,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/shared/jobs/` — renderer-safe job contracts and limits: `applications.ts` (pack/preview/apply types; preview values are typed, never display text), `unsorted.ts` (`isUnsortedJob`, the reserved bucket name and `reservedNameError`: the one Unsorted identity), `application-stage.ts` (`stageCapabilities`: the one closed-stage policy — visible, create, refresh, archive — used by listing, preview, apply, row-status and the dev mock), `import-baseline.ts` (storage-independent `ImportBaseline`/`LocalValues`), `deletion.ts`, `limits.ts` (job, glossary and `JOB_PERSONA_MAX_CHARS` limits), `reference-doc.ts` (`JobReferenceDoc`, the 60,000-char cap) and `source-settings.ts` (resumes settings defaults/validation).
 - `src/shared/mock-interview/` — cross-process mock contracts.
 - `src/shared/presentation/` — historical slide/event/history contracts and timeline ordering (read-only since 2026-11-04).
-- `src/shared/live-controls/` — meeting-context, manual-admission, suggestion metadata and screen-capture contracts; `visibility.ts` is the renderer-to-main `SuggestionVisibility` acknowledgement (a commit/frame proxy, not paint), and `readable-suggestion.ts` (`NO_SUGGESTION`, `isNoSuggestion`, `hasReadableText`) is the one definition of a readable suggestion, used by main's first-readable stamp and the overlay's `useSuggestionVisibilityAck`.
+- `src/shared/live-controls/` — meeting-context, manual-admission, suggestion metadata and screen-capture contracts; `chat.ts` is the Agent Chat contract (thread, steering view, events with the snapshot/seq reconciliation rule, bounds); `visibility.ts` is the renderer-to-main `SuggestionVisibility` acknowledgement (a commit/frame proxy, not paint), and `readable-suggestion.ts` (`NO_SUGGESTION`, `isNoSuggestion`, `hasReadableText`) is the one definition of a readable suggestion, used by main's first-readable stamp and the overlay's `useSuggestionVisibilityAck`.
 - `src/shared/hotkeys/` — global shortcut action and registration-status contracts.
 - `src/shared/updates/` — renderer-safe update state and operation contracts.
 - `scripts/` — repository tooling plus release and owner-operation entry points.
@@ -387,6 +389,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `scripts/release/install/` — owner-run `install-latest.ps1`/`install-version.ps1` and `validate-download.mjs` (imports `../publish/assets.mjs`).
 - `scripts/release/smoke/` — owner/CI-run packaged `smoke.ps1` and `smoke.test.ts` (guards against hardcoded schema versions). Contract: `diagnostics/smoke.ts` reports `expectedSchemaVersion` from `db/migrations`, and `smoke.ps1` compares `schemaVersion` against it, so the two change together.
 - `scripts/git-hooks/` — `install.mjs` (wired to `npm run prepare`; copies hook sources into git's hooks dir, runs from any cwd), `pre-commit.sh` (lint-staged + full typecheck gate) and `install.test.ts`.
+- `scripts/validation/` — owner-run `overlay-steering.ps1` (dry-run default; `-Run` relaunches the INSTALLED app with a loopback debug port during a real meeting and measures steering latency, Clear/expiry/new-meeting and the two-pane workflow) calling `overlay-steering-probe.mjs` (flow), `overlay-page-script.mjs` (in-page frame-aligned timers), `cdp-client.mjs` and pure `steering-metrics.mjs` (+ test). Results land in `.tmp/owner-runs/overlay-steering-<stamp>/`.
 - `scripts/icons/` — `make-icons.mjs` (Node-only rasterizer; `--dry-run`) generates `build/icon.{svg,ico,png}` (electron-builder buildResources: exe, installer) and `assets/app-icon.png` (packaged in the asar; `createAppWindow` passes it as the BrowserWindow `icon` via `assetPath`). Re-run after changing the mark; `src/main/windows/app-icon.test.ts` checks the files exist.
 - `scripts/eval/` — paid prompt evals: `topic-switch.ps1` (old vs new prompt builders on an invented fixture; `-DryRun` is free) and `.eval.ts`; `vitest.config.mts` resolves `@shared` per extracted tree and stubs a tree's `db/index` with the replay database.
 - `scripts/eval/relevance/` — work-meeting relevance replay: `work-meeting.ps1` (freezes a DB copy, extracts refs, interleaved runs), `dataset.ts` (frozen-copy loader + stored-anchor recovery), `replay.eval.ts` (production builders + provider per tree, summary/manifest under `.tmp/eval/relevance/`), frozen `rubric.json` + `rubric.ts` (+ test).
@@ -439,8 +442,6 @@ a separate check, rather than ordinary Vitest loading of `better-sqlite3`.
 ## Structural debt
 
 - `db/repos/job/` holds 13 children and `renderer/src/app/jobs/` 11; grouping resume + reference doc under a job-documents parent is a deferred cleanup (not done).
-- `.workspace-body` / `.workspace-actions` sit in `overlay-app/styles/overlay-panels.css` while the
-  workspace frame is in `overlay-shell.css`.
 - The provider-neutral seam still carries Anthropic vocabulary: `ProviderTiming`'s `'policy'` variant
   (`assistant/types.ts`) names Anthropic's `effort` levels and `thinking` modes (`between_tools`). Widen
   it to opaque provider-tagged strings when a second `AssistantProvider` arrives; until then
@@ -451,9 +452,6 @@ a separate check, rather than ordinary Vitest loading of `better-sqlite3`.
   than reading `anthropicApiKey`/`anthropicWorkspaceId`, but model names (`nudgeModel`, `answerModel`,
   `classifierModel`) are still Anthropic ids; a second provider widens `AssistSettings`, not the coordinators.
 - `services/assistant/` has seven subfolders and one root file (`types.ts`); `live-controls/` could nest under `prompts/` if the root grows again. `meetings/` is grouped (records/, postprocess/) and `meetings/assist/` is split into automatic/, manual/, coach/, suggestion/ and latency/ (dk-c0cd0363).
-- `shell/` and `workspaces/` share tab/panel ids and `SecondaryWorkspace` through
-  `lib/overlay-workspaces.ts`; `OverlaySession` still imports the composer hook. Workspaces take
-  explicit slices, not the session model (dk-ac7c7c73).
 - `services/` has 10 children (platform integrations are grouped and transcript formatting lives in `turns/`); adding another sibling means nesting under an existing parent.
 - `src/shared/` has 8 domain folders plus three root contracts (`ipc.ts`, `types.ts`, `settings-limits.ts`) — the documented convention; a new domain becomes a folder, not a root file. `src/main/ipc/` is grouped by feature (jobs/, history/, live-controls/, mock-interview/, platform/, screen-capture/, shell/) with `index.ts` and `validate.ts` at the root.
 - `app/settings/sections/` holds 13 code files and is intentionally flat: one file per Settings section.

@@ -316,6 +316,8 @@ Use CDP `Page.captureScreenshot` against the overlay target for visual evidence.
 
 ## Validation
 
+**Post-apply check (Skippy ruling 2026-12-14):** outcomes B, C and the real-meeting part of A are only measurable on the installed app with the owner's real keys and a real meeting. Integrated check: `scripts/validation/overlay-steering.ps1` (dry-run default) run against the INSTALLED app by the owner once in a real meeting; the validator closes the plan on that result. Increment-1 compare report (layout of A measured, B/C offline evidence): `docs/validation/overlay-chat-increment1-compare.md`. Validation: post-apply overlay-steering.ps1.
+
 Independent `validator` agent only, following `agents/validator.md` in the orchestrator environment. Capture the pre-change baseline before developer dispatch. Do not substitute browser fixtures, scripted providers or rehearsal-produced meeting data for these checks.
 
 ### A. Two-pane usability

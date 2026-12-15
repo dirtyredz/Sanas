@@ -96,6 +96,27 @@ it('holds the lane while it waits, then starts the request with the evidence', a
   session.assistance.halt()
 })
 
+it('an admitted chat Send keeps the lane through retrieval: Answer now is busy, the Send dispatches once', async () => {
+  vi.useFakeTimers()
+  const session = new LiveSession(() => 100)
+  session.begin(1)
+  session.final(
+    { speaker: 0, isUser: false, text: 'hello there' },
+    { channel: 0, speaker: 0, role: 'other', tStartMs: 0, tEndMs: 500, text: 'hello there' },
+  )
+  const message = 'what did we agree about AS9?'
+  expect(session.sendChat(1, message)).toEqual({ accepted: true, turnId: 1 })
+  expect(f.queries).toHaveLength(1) // the Send waits on past-meeting evidence
+  expect(session.assistance.answerNow()).toBe('busy')
+  expect(f.requests).toHaveLength(0)
+  f.queries[0].resolve(reply)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f.requests).toHaveLength(1)
+  expect(f.requests[0].userContent).toContain(message)
+  expect(session.chat.snapshot(1).turns[0].status).not.toBe('failed')
+  session.assistance.halt()
+})
+
 it('a request naming no identifier is never searched and starts at once', async () => {
   const session = new LiveSession(() => 100)
   session.begin(1)

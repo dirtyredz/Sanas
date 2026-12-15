@@ -2,82 +2,116 @@ import type { MeetingState } from '@shared/types'
 import { suggestionArrivalLabel, suggestionLabel } from '@shared/suggestion/suggestion-label'
 import { SuggestionContent } from '../../lib/suggestions/SuggestionContent'
 import { OverlayButton } from '../controls/OverlayButton'
-import { IconExpand } from '../controls/overlay-icons'
+import { IconAnswer, IconMore } from '../controls/overlay-icons'
 import { OpenSanasButton } from '../controls/OpenSanasButton'
 import { AnswerActions } from './AnswerActions'
 import type { ManualRequestsModel } from './useManualRequests'
 import type { OverlaySuggestionsModel } from './useOverlaySuggestions'
-import { OverlayTip } from '../controls/OverlayTip'
 
-/** The selected answer: label, Answer now, history, card actions and the body. `preview` is
- *  the compact form shown above a secondary workspace (history and card actions live in the
- *  full view). It keeps the same scroll container so
- *  the reading position survives switching back to the full answer. */
+import type { OverlayNavigationModel } from '../shell/navigation/useOverlayNavigation'
+import type { MeetingChatModel } from '../chat/useMeetingChat'
+import { SteeringChip } from './SteeringChip'
+
 export function OverlaySuggestions({
   model,
+  chat,
   manual,
   live,
-  status = 'idle',
-  mode = 'full',
-  onReadFull,
+  status,
+  navigation,
 }: {
+  chat: MeetingChatModel
   model: OverlaySuggestionsModel
   manual: ManualRequestsModel
   live: boolean
-  /** The meeting's status, for the empty-state copy. */
-  status?: MeetingState['status']
-  mode?: 'full' | 'preview'
-  onReadFull?: () => void
-}): React.JSX.Element {
-  const { selected, latest } = model
-  const full = mode === 'full'
+  status: MeetingState['status']
+  navigation: OverlayNavigationModel
+}) {
+  const { selected, latest, selectedIndex, items } = model
+  const actions = (
+    <AnswerActions model={model} manual={manual} live={live} close={navigation.close} />
+  )
   return (
-    <section className={`overlay-suggestion ${full ? '' : 'is-preview'}`} aria-label="Answer">
-      <div className="suggestion-bar">
-        <span className="suggestion-label">
-          {selected ? suggestionLabel(selected) : 'Answer'}
-          {selected?.streaming && <span className="cursor" aria-hidden="true" />}
-        </span>
-        {model.earlierContext && (
-          <OverlayTip text="Grounded in an earlier version of the meeting context">
-            <span className="ov-badge">Earlier context</span>
-          </OverlayTip>
-        )}
+    <section className="overlay-suggestion" aria-label="Suggestions">
+      <div className="pane-head">
+        <IconAnswer />
+        Suggestions
+        {selected?.streaming && <span className="updating">Updating</span>}
         {model.hasNewAnswer && latest && (
           <OverlayButton
             size="sm"
-            variant="quiet"
             className="new-answer"
+            aria-label={suggestionArrivalLabel(latest) + ' · Latest'}
             onClick={() => model.select(latest.suggestionId)}
           >
-            {suggestionArrivalLabel(latest)} ›
+            Latest
           </OverlayButton>
         )}
-        <span className="suggestion-bar-end">
-          {!full && selected && onReadFull && (
-            <OverlayTip text="Read the full answer (Ctrl+1)">
-              <OverlayButton variant="icon" aria-label="Read the full answer" onClick={onReadFull}>
-                <IconExpand />
-              </OverlayButton>
-            </OverlayTip>
-          )}
+        <span className="suggestion-nav" role="group" aria-label="Answer history">
           <OverlayButton
-            variant="primary"
-            size="sm"
-            className="answer-now"
-            disabled={!live}
-            onClick={() => void manual.answerNow()}
+            variant="icon"
+            aria-label="Previous answer"
+            disabled={selectedIndex <= 0}
+            onClick={() => model.select(items[selectedIndex - 1].suggestionId)}
           >
-            Answer now
+            ‹
+          </OverlayButton>
+          <span className="suggestion-index">
+            {selectedIndex + 1} / {items.length}
+          </span>
+          <OverlayButton
+            variant="icon"
+            aria-label="Next answer"
+            disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
+            onClick={() => model.select(items[selectedIndex + 1].suggestionId)}
+          >
+            ›
           </OverlayButton>
         </span>
+        <OverlayButton
+          variant="icon"
+          className="actions-trigger"
+          aria-label="Suggestion actions"
+          {...navigation.trigger('actions')}
+        >
+          <IconMore />
+        </OverlayButton>
       </div>
+      <SteeringChip chat={chat} navigation={navigation} />
+      {navigation.popover === 'actions' && (
+        <div
+          id="ov-actions"
+          className="ov-popover"
+          role="dialog"
+          tabIndex={-1}
+          aria-label="Suggestion actions"
+        >
+          {actions}
+        </div>
+      )}
       <div
         className="suggestion-content"
         ref={model.scrollRef}
         onScroll={model.onScroll}
-        tabIndex={-1}
+        tabIndex={0}
       >
+        {manual.notice && (
+          <p className="ov-message" role="status">
+            {manual.notice}
+          </p>
+        )}
+        {model.earlierContext && <span className="ov-badge">Earlier context</span>}
+        {selected && (
+          <span
+            className={
+              (selected.manualKind && !selected.chatTurnId) || selected.purpose === 'next-point'
+                ? 'suggestion-label'
+                : 'ov-visually-hidden'
+            }
+          >
+            {suggestionLabel(selected)}
+          </span>
+        )}
         {selected?.error && <p className="ov-message ov-message--error">{selected.error}</p>}
         {selected && !selected.error && (
           <SuggestionContent text={selected.text} manualKind={selected.manualKind} />
@@ -85,7 +119,7 @@ export function OverlaySuggestions({
         {!selected && (
           <div className="suggestion-empty">
             {status === 'error' ? (
-              <p>Listening stopped. The details are above.</p>
+              <p>Listening stopped. Check meeting status.</p>
             ) : live ? (
               <p>
                 {status === 'paused'
@@ -102,12 +136,8 @@ export function OverlaySuggestions({
           </div>
         )}
       </div>
-      {full && <AnswerActions model={model} manual={manual} live={live} />}
-      {manual.notice && (
-        <p className="ov-message" role="status">
-          {manual.notice}
-        </p>
-      )}
+
+      {actions}
     </section>
   )
 }

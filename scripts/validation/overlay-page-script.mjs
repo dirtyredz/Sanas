@@ -1,0 +1,87 @@
+// Source injected into the overlay page by the steering probe. Timestamps come from the renderer
+// clock, aligned to frames (requestAnimationFrame) so they match what the owner can read.
+// Suggestion and chat text never leave the page: only a hash signature and lengths are kept.
+export const PAGE_SCRIPT = `(() => {
+  if (window.__steer) return true
+  const q = (s) => document.querySelector(s)
+  const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return h }
+  const area = () => q('.overlay-composer textarea')
+  const suggestion = () => {
+    const box = q('.suggestion-content')
+    const text = box ? box.innerText.trim() : ''
+    const idx = (q('.suggestion-index') || {}).textContent || ''
+    return { sig: idx + '|' + text.length + '|' + hash(text), readable: text.length >= 20 && !(box && box.querySelector('.ov-message--error')) }
+  }
+  const turnNodes = () => document.querySelectorAll('.chat-thread .chat-turn')
+  const s = { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: false, base: '', baseTurns: 0 }
+  const check = (now) => {
+    if (!s.armed || s.t0 === null) return
+    const ta = area()
+    const send = q('.composer-send')
+    const turns = turnNodes()
+    if (s.ackAt === null && ((ta && ta.readOnly) || (send && send.getAttribute('aria-busy')) || turns.length > s.baseTurns)) s.ackAt = now
+    const sg = suggestion()
+    if (s.sugAt === null && sg.readable && sg.sig !== s.base) s.sugAt = now
+    const last = turns[turns.length - 1]
+    if (s.replyAt === null && turns.length > s.baseTurns && last) {
+      const reply = last.querySelector('.chat-reply')
+      const text = reply ? reply.innerText.trim() : ''
+      if (text.length > 0 && !last.querySelector('.updating') && !last.querySelector('.ov-message--error')) { s.replyAt = now; s.replyLen = text.length }
+    }
+  }
+  const schedule = () => requestAnimationFrame((now) => check(now))
+  new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+  document.addEventListener('keydown', (e) => {
+    if (s.armed && s.t0 === null && e.key === 'Enter' && e.target === area()) s.t0 = performance.now()
+  }, true)
+  window.__steer = {
+    arm() { Object.assign(s, { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: true, base: suggestion().sig, baseTurns: turnNodes().length }) },
+    get() { return { ...s, complete: s.t0 !== null && s.ackAt !== null && s.sugAt !== null && s.replyAt !== null } },
+    suggestionState() { const sg = suggestion(); const box = q('.suggestion-content'); return { sig: sg.sig, readable: sg.readable, length: box ? box.innerText.trim().length : 0 } },
+    live() { const ta = area(); return !!ta && !ta.disabled },
+    idle() { const ta = area(); return !!ta && !ta.readOnly && !document.querySelector('.chat-thread .updating') },
+    composerEmpty() { const ta = area(); return !!ta && ta.value === '' },
+    turns() { return turnNodes().length },
+    rect(sel) {
+      const el = q(sel)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    compact() {
+      const inView = (sel) => { const el = q(sel); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1 }
+      return {
+        viewport: window.innerWidth + 'x' + window.innerHeight,
+        ...this.layoutCounts(),
+        actionsReachable: inView('.overlay-composer textarea') && inView('.composer-send') && inView('[aria-label="Add note"]'),
+      }
+    },
+    rectByText(sel, text) {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === text)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    pinPopoverText() { const d = q('[aria-label="Pinned context"]'); return d ? d.innerText : null },
+    layoutCounts() {
+      const shown = (sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+      return {
+        primaryPanes: shown('section[aria-label="Suggestions"], section[aria-label="Agent chat"]').length,
+        transcriptSurfaces: shown('[aria-label*="ranscript" i], [class*="transcript" i]').length,
+      }
+    },
+    layout() {
+      const prev = q('[aria-label="Previous answer"]')
+      if (prev && !prev.disabled) prev.click()
+      const next = q('[aria-label="Next answer"]') || q('.new-answer')
+      if (next && !next.disabled) next.click()
+      const ta = area()
+      if (ta) ta.focus()
+      return {
+        ...this.layoutCounts(),
+        navigationReturnsToTyping: !!ta && document.activeElement === ta,
+      }
+    },
+  }
+  return true
+})()`

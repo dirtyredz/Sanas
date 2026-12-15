@@ -1,106 +1,104 @@
-/* ---------- overlay suggestions ---------- */
-/* The answer surface: label and Answer now, the body (compact or detailed renderers), history
-   and card actions. Preview mode is the compact form above a secondary workspace. */
-
 .overlay-suggestion {
+  container: suggestions / size;
   display: flex;
   flex-direction: column;
-  gap: 6px;
   min-height: 0;
-  padding: 10px 12px;
-  overflow: hidden;
-  background: rgba(90, 167, 160, 0.05);
+  background: #151a1e;
   font-size: 14px;
 }
-
-.suggestion-bar {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+.overlay-suggestion > .pane-head {
+  margin: 7px 12px 0;
 }
-
-.suggestion-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.cursor {
-  display: inline-block;
-  width: 6px;
-  height: 12px;
-  border-radius: 1px;
-  background: var(--accent);
-  animation: pulse 1s ease-in-out infinite;
-}
-
-.suggestion-bar-end {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.suggestion-nav {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
 }
-
-.overlay-suggestion.is-preview {
-  gap: 4px;
-  padding: 6px 12px 8px;
+.suggestion-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 13px;
+  align-content: safe center;
+  overflow-wrap: anywhere;
+  outline-offset: -3px;
 }
-
-.is-preview .compact-headline {
-  font-size: 14px;
+.suggestion-label,
+.updating {
+  color: var(--accent);
+  font-size: 11px;
 }
-
-.new-answer {
-  align-self: flex-start;
+.overlay-panel .new-answer,
+.overlay-panel .answer-now,
+.overlay-panel .steering-chip {
+  background: var(--accent-soft);
   color: var(--accent);
 }
-
-.suggestion-content {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  outline: none;
-  user-select: text;
-  -webkit-app-region: no-drag;
-}
-
-.suggestion-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .suggestion-actions {
   display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-}
-
-.suggestion-nav {
-  display: inline-flex;
-  align-items: center;
+  margin: 4px 13px 6px;
   gap: 2px;
 }
-
-.suggestion-index {
-  min-width: 2.6em;
-  color: var(--muted);
-  font: 12px var(--mono);
-  text-align: center;
+.suggestion-actions .ov-btn,
+.overlay-panel .new-answer {
+  padding: 0 7px;
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+  border-color: transparent;
 }
-
+.suggestion-actions svg {
+  width: 14px;
+}
+.overlay-panel .actions-trigger {
+  display: none;
+}
+.overlay-panel #ov-actions {
+  position: fixed;
+  top: 62px;
+  left: 8px;
+  width: auto;
+}
+#ov-actions .suggestion-actions {
+  flex-wrap: wrap;
+  margin: 0;
+  gap: 6px;
+}
+@container suggestions (height < 135px) or (width < 355px) {
+  .overlay-suggestion > .suggestion-actions {
+    display: none;
+  }
+  .overlay-panel .actions-trigger {
+    display: flex;
+  }
+  .overlay-suggestion > .pane-head {
+    margin: 0 8px;
+    gap: 3px;
+  }
+  .suggestion-nav .ov-btn,
+  .pane-head .actions-trigger {
+    width: 20px;
+  }
+  .suggestion-content {
+    padding: 1px 9px;
+    line-height: 1.2;
+  }
+  .overlay-panel .compact-headline {
+    font-size: 14px;
+  }
+  .updating {
+    font-size: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}
 /* ----- shared renderers (lib/suggestions) inside the overlay ----- */
 .compact-suggestion {
   display: flex;
@@ -111,7 +109,7 @@
 
 .compact-headline {
   display: block;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -189,23 +187,57 @@
 }
 
 .compact-follow-up {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-/* the preview bar never wraps: the label gives way first */
-.is-preview .suggestion-bar {
-  flex-wrap: nowrap;
-}
-
-.is-preview .suggestion-label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: 14px;
 }
 
 .filler {
   font-style: italic;
   opacity: 0.7;
+}
+
+.steering-chip {
+  display: flex;
+  align-self: flex-start;
+  max-width: calc(100% - 26px);
+  margin: 1px 13px;
+  border-radius: 14px;
+}
+.overlay-panel .steering-chip > button {
+  color: inherit;
+  border-radius: 14px;
+  height: 23px;
+  min-height: 20px;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.steering-chip > button:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.steering-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.steering-chip svg {
+  flex: none;
+  width: 13px;
+}
+.overlay-panel #ov-steering {
+  position: fixed;
+  top: min(98px, 32vh);
+  left: 12px;
+  width: calc(100% - 24px);
+  max-height: 50vh;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+#ov-steering > * {
+  flex: none;
+}
+@container suggestions (height < 110px) {
+  .overlay-panel .steering-chip > button {
+    height: 18px;
+    min-height: 18px;
+  }
 }

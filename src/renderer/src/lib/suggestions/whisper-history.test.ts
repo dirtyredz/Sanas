@@ -245,3 +245,21 @@ it('selects an existing answer without appending and restores a missing card fro
     whisperHistoryReducer(state, { type: 'reuse', card: { ...card, meetingId: 8 }, now: 4 }),
   ).toBe(state)
 })
+
+it('selects a requested chat card immediately and preserves reading on steered ambient arrivals', () => {
+  const receive = (e: SuggestionEvent) => ({
+    type: 'event' as const,
+    event: e,
+    followNewest: false,
+    now: 1,
+  })
+  let state = whisperHistoryReducer(EMPTY_WHISPER_HISTORY, receive(event(1, 'done')))
+  state = whisperHistoryReducer(
+    state,
+    receive({ ...event(2, 'start', '', 'hotkey'), chatTurnId: 8, steeringRevision: 4 }),
+  )
+  expect(state.selectedId).toBe(2)
+  expect(state.items[1]).toMatchObject({ chatTurnId: 8, steeringRevision: 4 })
+  state = whisperHistoryReducer(state, receive({ ...event(3, 'start'), steeringRevision: 4 }))
+  expect(state.selectedId).toBe(2)
+})

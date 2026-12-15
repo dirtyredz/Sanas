@@ -53,6 +53,34 @@ export interface AssistSnapshot {
   recent: readonly string[]
   /** Answers already told this meeting, oldest first (automatic and Answer now prompts). */
   told: readonly ToldStory[]
+  /** The owner's current Agent Chat steering; omitted means revision 0 with no block. */
+  steering?: SnapshotSteering
+}
+
+/** Steering as a request sees it: the revision it was built under and the bounded block the
+ *  provider receives as private input (never stored). An empty block steers nothing. */
+export interface SnapshotSteering {
+  revision: number
+  block: string
+}
+
+/** The steering revision a snapshot was taken under (0 when there is no steering). */
+export function steeringRevision(
+  snap: Pick<AssistSnapshot, 'steering'> | null | undefined,
+): number {
+  return snap?.steering?.revision ?? 0
+}
+
+/** The steering fields a request built from `snap` carries; none when the snapshot has none. */
+function steeringFields(
+  snap: AssistSnapshot,
+): Pick<SuggestionRequest, 'steeringRevision' | 'privateInput'> {
+  const steering = snap.steering
+  if (!steering) return {}
+  return {
+    steeringRevision: steering.revision,
+    ...(steering.block ? { privateInput: { lead: steering.block } } : {}),
+  }
 }
 
 export type AssistSettings = Pick<
@@ -114,6 +142,7 @@ export function answerBase(
     delivery: 'stream',
     allowNoop: trigger === 'ambient',
     ...(manualKind ? { manualKind } : {}),
+    ...steeringFields(snap),
   }
 }
 
@@ -231,6 +260,7 @@ export type PromptMismatchCategory =
   | 'grounding-context'
   | 'model-profile'
   | 'source-pull'
+  | 'steering'
   | 'other'
 
 /** What differs between `a` and `b` as prompts; empty means they would send the same prompt
@@ -252,18 +282,28 @@ export function promptMismatchCategories(
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof SuggestionRequest)[])
   // a fresh record object per build: equal when it lists the same inclusions
   if (JSON.stringify(a.sourcePull) !== JSON.stringify(b.sourcePull)) changed.add('source-pull')
+  // the private text the provider actually receives, also a fresh object per build
+  if (JSON.stringify(a.privateInput) !== JSON.stringify(b.privateInput)) changed.add('steering')
   for (const k of keys) {
-    if (k === 'diagnosticTurns' || k === 'image' || k === 'sourcePull' || NOT_PROMPT.has(k))
+    if (
+      k === 'diagnosticTurns' ||
+      k === 'image' ||
+      k === 'sourcePull' ||
+      k === 'privateInput' ||
+      NOT_PROMPT.has(k)
+    )
       continue
     if (a[k] !== b[k])
       changed.add(
         k === 'userContent'
           ? 'user-content'
-          : ['system', 'cacheableContext', 'groundingContextId', 'contextRevision'].includes(k)
-            ? 'grounding-context'
-            : ['model', 'profile', 'maxTokens', 'effort'].includes(k)
-              ? 'model-profile'
-              : 'other',
+          : k === 'steeringRevision'
+            ? 'steering'
+            : ['system', 'cacheableContext', 'groundingContextId', 'contextRevision'].includes(k)
+              ? 'grounding-context'
+              : ['model', 'profile', 'maxTokens', 'effort'].includes(k)
+                ? 'model-profile'
+                : 'other',
       )
   }
   return [...changed].sort()
@@ -319,5 +359,6 @@ export function coachRequest(
     delivery: 'buffered',
     allowNoop: true,
     accept,
+    ...steeringFields(snap),
   }
 }

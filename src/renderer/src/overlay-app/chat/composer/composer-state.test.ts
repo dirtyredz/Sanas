@@ -4,7 +4,7 @@ import {
   attachmentAfterSend,
   composerAction,
   composerReducer,
-  submitTypedQuestion,
+  submitComposer,
 } from './composer-state'
 
 it('clears the attached screen only when it was sent or has expired in main', () => {
@@ -61,18 +61,22 @@ function deferred<T>(): {
 it('reports a reply that lands after the meeting changed as stale', async () => {
   let current = 1
   const reply = deferred<Admission>()
-  const outcome = submitTypedQuestion(
+  const outcome = submitComposer(
     { meetingId: 1, text: 'Why?', captureToken: 't' },
-    { request: () => reply.promise, isCurrent: (id) => id === current },
+    {
+      send: async () => ({ accepted: true, turnId: 1 }),
+      request: () => reply.promise,
+      isCurrent: (id) => id === current,
+    },
   )
   current = 2
   reply.resolve({ accepted: true })
   expect(await outcome).toEqual({ type: 'stale' })
 
-  const failing = deferred<Admission>()
-  const failed = submitTypedQuestion(
+  const failing = deferred<never>()
+  const failed = submitComposer(
     { meetingId: 2, text: 'Why?' },
-    { request: () => failing.promise, isCurrent: (id) => id === 3 },
+    { send: () => failing.promise, request: () => failing.promise, isCurrent: (id) => id === 3 },
   )
   failing.reject(new Error('offline'))
   expect(await failed).toEqual({ type: 'stale' })
@@ -80,9 +84,10 @@ it('reports a reply that lands after the meeting changed as stale', async () => 
 
 it('sends the attachment token and clears it only when consumed', async () => {
   const sent: unknown[] = []
-  const accepted = await submitTypedQuestion(
+  const accepted = await submitComposer(
     { meetingId: 1, text: 'Why?', captureToken: 't' },
     {
+      send: async () => ({ accepted: true, turnId: 1 }),
       request: async (r) => {
         sent.push(r)
         return { accepted: true }
@@ -92,17 +97,56 @@ it('sends the attachment token and clears it only when consumed', async () => {
   )
   expect(sent[0]).toEqual({ meetingId: 1, kind: 'typed', text: 'Why?', captureToken: 't' })
   expect(accepted).toMatchObject({ type: 'result', clearAttachment: true })
-  const busy = await submitTypedQuestion(
+  const busy = await submitComposer(
     { meetingId: 1, text: 'Why?', captureToken: 't' },
     {
+      send: async () => ({ accepted: true, turnId: 1 }),
       request: async () => ({ accepted: false, reason: 'busy', message: 'Busy' }),
       isCurrent: () => true,
     },
   )
   expect(busy).toMatchObject({ type: 'result', clearAttachment: false })
-  const noAttachment = await submitTypedQuestion(
+  const noAttachment = await submitComposer(
     { meetingId: 1, text: 'Why?' },
-    { request: async () => ({ accepted: true }), isCurrent: () => true },
+    {
+      send: async () => ({ accepted: true, turnId: 1 }),
+      request: async () => ({ accepted: true }),
+      isCurrent: () => true,
+    },
   )
   expect(noAttachment).toMatchObject({ clearAttachment: false })
 })
+
+it.each(['busy', 'unavailable', 'offline', 'accepted'] as const)(
+  'routes text through chat and handles %s',
+  async (reason) => {
+    const sent: unknown[] = []
+    const outcome = await submitComposer(
+      { meetingId: 7, text: 'Ask' },
+      {
+        isCurrent: () => true,
+        request: async () => {
+          throw Error('unexpected screen request')
+        },
+        send: async (input) => {
+          sent.push(input)
+          if (reason === 'offline') throw Error('private')
+          return reason === 'accepted'
+            ? { accepted: true, turnId: 2 }
+            : { accepted: false, reason, message: 'Try again' }
+        },
+      },
+    )
+    expect(sent).toEqual([{ meetingId: 7, text: 'Ask' }])
+    if (outcome.type === 'stale') throw Error('unexpected stale result')
+    const state = composerReducer({ draft: 'Ask', pending: true, error: '' }, outcome)
+    expect(state.draft).toBe(reason === 'accepted' ? '' : 'Ask')
+    expect(state.error).toBe(
+      reason === 'accepted'
+        ? ''
+        : reason === 'offline'
+          ? 'Send failed. Check the meeting and try again.'
+          : 'Try again',
+    )
+  },
+)

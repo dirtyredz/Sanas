@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useLayoutEffect, useReducer, useRef } from 'react'
 import { useCaptureDraft, type CaptureDraft } from '../../capture/useCaptureDraft'
 import {
   EMPTY_COMPOSER,
   composerReducer,
-  submitTypedQuestion,
+  submitComposer,
   type ComposerState,
 } from './composer-state'
 
@@ -19,26 +19,30 @@ export interface OverlayComposerModel {
   inputRef: React.RefObject<HTMLTextAreaElement | null>
 }
 
-/** Owns the typed draft and its screen attachment for one meeting. Mounted above the
- *  workspaces, so switching views never resets it; a new meeting does. */
+/** Owns the typed draft and its screen attachment for one meeting. */
 export function useOverlayComposer(meetingId: number | null, busy: boolean): OverlayComposerModel {
   const [state, dispatch] = useReducer(composerReducer, EMPTY_COMPOSER)
   const screen = useCaptureDraft(meetingId)
   const meetingRef = useRef(meetingId)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   meetingRef.current = meetingId
-  useEffect(() => dispatch({ type: 'reset' }), [meetingId])
+  useLayoutEffect(() => dispatch({ type: 'reset' }), [meetingId])
 
   const attached = screen.state.draft
   const canSend =
-    meetingId !== null && !busy && !state.pending && !!state.draft.trim() && !screen.state.attaching
+    meetingId !== null &&
+    (!attached || !busy) &&
+    !state.pending &&
+    !!state.draft.trim() &&
+    !screen.state.attaching
   const { cleared } = screen
   const submit = useCallback(async (): Promise<void> => {
     if (!canSend || meetingId === null) return
     dispatch({ type: 'begin' })
-    const outcome = await submitTypedQuestion(
+    const outcome = await submitComposer(
       { meetingId, text: state.draft, ...(attached ? { captureToken: attached.token } : {}) },
       {
+        send: (request) => window.sanas.chat.send(request),
         request: (request) => window.sanas.assist.request(request),
         isCurrent: (id) => meetingRef.current === id,
       },
