@@ -112,7 +112,7 @@ sanas/
 │   │   │   │   ├── assist/                 # assembly (live-session.ts), prompt state (meeting-prompts.ts)
 │   │   │   │   │   ├── automatic/          # automatic candidate lifecycle, question ledger, speculative answer
 │   │   │   │   │   │   └── breaker/        # classifier consecutive-failure circuit breaker
-│   │   │   │   │   ├── manual/             # Answer now, manual and screen-capture admission, composer screen drafts
+│   │   │   │   │   ├── manual/             # Answer now, manual and screen-capture admission, composer image drafts
 │   │   │   │   │   ├── chat/               # Agent Chat: steering, meeting thread + events, one Send (memory only)
 │   │   │   │   │   ├── coach/              # next-point coaching coordinator
 │   │   │   │   │   ├── suggestion/         # request building, in-flight policy, runner, run publication
@@ -359,11 +359,11 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/overlay-app/shell/` — `OverlaySession` (composes every controller once), `OverlayShell` layout, header, persistent status, preferences popover, window state, Answer every question.
 - `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
 - `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
-- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip. `composer/` routes chat and attached screens. `context/` owns meeting context and pin popovers.
+- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip. `composer/` handles paste, preview and chat sends with an optional image token. `context/` owns meeting context and pin popovers.
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
 - `src/renderer/src/overlay-app/styles/` — the overlay's four CSS layers, imported in order by `overlay.css`: `overlay-controls` → `overlay-shell` → `overlay-panels` → `overlay-suggestions`.
-- `src/renderer/src/overlay-app/capture/` — Grab menu, Capture screen action, capture status subscription/helpers and the composer's screen-attachment state.
+- `src/renderer/src/overlay-app/capture/` — in-overlay picker warning and Grab menu, display and window choices, direct Capture screen action, capture status and the meeting’s image draft.
 - `src/renderer/src/audio/` — renderer capture and AudioWorklet downsampling.
 - `src/renderer/src/lib/` — shared renderer helpers and small shared components, grouped into the folders below (loose: `overlay-shortcuts.ts` for the local shortcut table shared by the overlay and Settings → Hotkeys; `ipc-error.ts`, `glossary-input.ts`, `icons.tsx`, `SummaryMarkdown.tsx`).
 - `src/renderer/src/lib/format/` — `format-time.ts` (clock/when), `speaker-label.ts`, `hotkey-label.ts`: pure label/format helpers.

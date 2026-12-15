@@ -55,10 +55,10 @@ Electron desktop app, single-device, local-first. Three window roles:
 `overlay-app/shell/OverlaySession.tsx` composes every controller once for the window's
 lifetime. It uses `useMeetingState` and leaves transcript events to the main Live page.
 `OverlayShell` keeps both panes and the meeting context editor mounted so focus changes
-preserve reading position, drafts and screen attachments. The divider saves the suggestion
+preserve reading position, drafts and image attachments. The divider saves the suggestion
 share as `overlayWhisperRatio`. Double-click resets it to 46%. Local shortcuts focus a pane
 or open a popover. Global shortcuts stay in main and the `composerReady` handshake delivers
-cold-start compose intents when the textarea becomes available. Text sends use Agent Chat. A chat send naming an attachment token is resolved by main (`CaptureRequests.withDraft`): the draft's image joins that message's one provider call, the message rides `privateInput`, and the draft is consumed only when the send is accepted; a stale token is refused (`attachment-expired`). Drafts come from a screen, a token-named window (`screen-capture/window-sources.ts`), main's image picker or the clipboard (`image-input.ts`); the renderer never supplies a path, source ID or bytes. The older typed-question-with-screen path (`sendWithDraft`) still builds a capture request the same way.
+cold-start compose intents when the textarea becomes available. The composer sends text, an image token or both through Agent Chat. A chat send naming an attachment token is resolved by main (`CaptureRequests.withDraft`): the draft's image joins that message's one provider call, the message rides `privateInput`, and the draft is consumed only when the send is accepted; a stale token is refused (`attachment-expired`). Drafts come from a screen, a token-named window (`screen-capture/window-sources.ts`), main's image picker or the clipboard (`image-input.ts`); the renderer never supplies a path, source ID or bytes. The older typed-question-with-screen path (`sendWithDraft`) still builds a capture request the same way.
 
 **Main-window reveal.** The overlay's Open Sanas invokes the parameterless typed channel
 `MainWindowShow` (`app.showMain()` in preload; handler in `ipc/shell/windows.ts`), which calls the

@@ -530,7 +530,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   divider, Agent chat (thread + composer) below. Both panes are always mounted and visible;
   there are no workspaces or tabs to hide them. Context, pins, preferences, status and the
   capture menu are popovers over the split.
-- **Overlay controllers live in `OverlaySession`, not in views.** Drafts, the screen attachment,
+- **Overlay controllers live in `OverlaySession`, not in views.** Drafts, the image attachment,
   history selection and capture status are composed once above both panes, so a popover or a
   pane re-render never drops them. Meeting-owned state resets on a meeting change, and async
   replies (chat send, attach, More detail, audience) are dropped when they land after the
