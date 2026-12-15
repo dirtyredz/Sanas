@@ -26,6 +26,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { AssistRequest } from '../../assistant/types'
 import { ATTACHMENT_DEFAULT_REQUEST, type ChatEvent } from '@shared/live-controls/chat'
 import type { SuggestionEvent } from '@shared/types'
+import type { ChatMessageRow } from '../../../db/repos/meeting/meeting-chat-messages'
 import type { StoredSuggestion } from './suggestion/suggestion-runner'
 const f = vi.hoisted(() => ({
   requests: [] as AssistRequest[],
@@ -34,6 +35,7 @@ const f = vi.hoisted(() => ({
   stored: [] as StoredSuggestion[],
   broadcasts: [] as { channel: string; payload: unknown }[],
   exports: [] as string[],
+  chatRows: [] as ChatMessageRow[],
 }))
 vi.mock('../../../config/settings', () => ({
   loadSettings: () => ({
@@ -70,6 +72,10 @@ vi.mock('../../../db/repos/suggestion/suggestion-grounding', () => ({
 vi.mock('../../../db/repos/suggestion/suggestions', () => ({
   insertSuggestion: (s: StoredSuggestion) => f.stored.push(s),
   listSuggestions: () => f.stored.map((s, i) => ({ ...s, id: i + 1 })),
+}))
+vi.mock('../../../db/repos/meeting/meeting-chat-messages', () => ({
+  insertChatMessage: (_meetingId: number, row: object) => f.chatRows.push(row as ChatMessageRow),
+  listChatMessages: () => f.chatRows,
 }))
 vi.mock('../../../db/repos/transcript/speakers', () => ({ speakerNameMap: () => new Map() }))
 vi.mock('../../../windows/broadcast', () => ({
@@ -124,6 +130,7 @@ afterEach(() => {
   f.stored.length = 0
   f.broadcasts.length = 0
   f.exports.length = 0
+  f.chatRows.length = 0
 })
 
 it('a Send with an attached screen: question and steering reach the provider, never the stored row or export', async () => {
@@ -187,7 +194,9 @@ it('a Send with an attached screen: question and steering reach the provider, ne
   await exportMeetingMarkdown(1)
   expect(f.exports).toHaveLength(1)
   expect(f.exports[0]).toContain('The build failed on step 3.')
-  for (const secret of [PHRASE, INSTRUCTION, PIN]) expect(f.exports[0]).not.toContain(secret)
+  // the chat message itself is kept with the meeting (DECISIONS 2026-12-15); pins are not
+  expect(f.exports[0]).toContain(INSTRUCTION)
+  for (const secret of [PHRASE, PIN]) expect(f.exports[0]).not.toContain(secret)
   session.assistance.halt()
 })
 
@@ -230,8 +239,17 @@ it('a chat Send with an image: one call carries it, a later turn never does, not
   expect(durable).not.toContain(BASE64)
   expect(durable).not.toContain('Build log')
   await exportMeetingMarkdown(1)
-  expect(f.exports[0]).not.toContain(PHRASE)
   expect(f.exports[0]).not.toContain(BASE64)
+  expect(JSON.stringify(f.chatRows)).not.toContain(BASE64)
+  expect(f.chatRows.map((r) => [r.turnId, r.role, r.text, r.attachment])).toEqual([
+    [1, 'owner', `what broke in ${PHRASE}?`, { source: 'window', label: 'Build log' }],
+    [1, 'agent', 'The log shows a timeout.', undefined],
+    [2, 'owner', 'and now?', undefined],
+    [2, 'agent', 'second', undefined],
+  ])
+  expect(f.exports[0]).toContain('## Agent Chat')
+  expect(f.exports[0]).toContain(`what broke in ${PHRASE}?`)
+  expect(f.exports[0]).toContain('The log shows a timeout.')
   session.assistance.halt()
 })
 

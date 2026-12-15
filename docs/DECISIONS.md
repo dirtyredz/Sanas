@@ -2,6 +2,26 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-15 — Agent Chat messages are kept with the meeting (text only)
+
+Owner ruling 2026-12-15 ("yeah lets save those chat/notes"; Docket dk-60890dc0): a note left in the
+chat during a meeting was lost at Stop. **Supersedes the "memory only; no DB" decision of
+2026-12-14 for the messages.**
+
+- **The owner's messages and the agent's settled replies are stored with the meeting** in
+  `meeting_chat_messages` (migration v18, additive: `CREATE TABLE IF NOT EXISTS` plus an index, no
+  existing row touched). Text only; an attachment is stored as source and label, never image
+  bytes. A reply is stored once its turn settles (a reply still streaming at Stop is kept as
+  `partial`); streaming partials are never written.
+- **Pins and steering stay memory only.** The thread still resets at Stop; only the stored rows
+  outlive it. Rows are not in search or history, and never in `suggestions.request_text` or the
+  stored prompt (`privateInput` is unchanged): the chat store is separate from suggestions.
+- **Bounded:** owner message 4,000 characters (the send cap), reply 20,000, attachment label 200,
+  400 rows per meeting. Rows cascade with the meeting and follow a merge.
+- **Shown in the Markdown export** as an `## Agent Chat` section. No renderer reading yet.
+- Rejected: an opt-in per-meeting setting (the owner chose always-on; the note that prompted
+  this was not predicted).
+
 ## 2026-12-14 — Chat image attachments: main-owned, one call, never kept
 
 Plan `docs/plans/overlay-chat-unified.md` increment 2 (S6a/S7a).
@@ -21,7 +41,7 @@ Plan `docs/plans/overlay-chat-unified.md` increment 2 (S6a/S7a).
 
 Context: the overlay gains an Agent Chat (plan `docs/plans/overlay-chat-unified.md`). Choices:
 
-- **Chat, pins and steering are meeting memory only; no DB.** Stop, a failed Start or a new
+- **(Messages superseded 2026-12-15: now stored as text.) Chat, pins and steering are meeting memory only; no DB.** Stop, a failed Start or a new
   meeting drops them. No schema change, no migration, nothing in exports or history. Rejected:
   persisting the thread (private owner text would outlive the meeting and enter search).
 - **Steering expires on a 120 s timer** unless replaced or cleared, bounded to 600 characters.

@@ -10,6 +10,8 @@ import { getJob } from '../../../db/repos/job/jobs'
 import { formatClockMs as fmt, speakerLabel } from '../../turns/transcript-format'
 import { speakerNameMap } from '../../../db/repos/transcript/speakers'
 import { getPresentationHistory } from '../../../db/repos/meeting/meeting-presentation'
+import { listChatMessages } from '../../../db/repos/meeting/meeting-chat-messages'
+import { chatMarkdown } from './export-chat'
 import { presentationTimeline, slideMarker } from '@shared/presentation/timeline'
 
 /** Builds a markdown export and prompts the user where to save it.
@@ -55,6 +57,8 @@ export async function exportMeetingMarkdown(meetingId: number): Promise<string |
     lines.push(`- \`${fmt(s.tStartMs)}\` **${who}:** ${s.text}`)
   }
   lines.push('')
+
+  lines.push(...chatMarkdown(listChatMessages(meetingId)))
 
   if (suggestions.length > 0) {
     lines.push('## AI suggestions', '')

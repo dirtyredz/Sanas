@@ -81,3 +81,41 @@ it('a new meeting without a Stop still resets the old one', () => {
   expect(events.at(-1)).toMatchObject({ kind: 'reset', meetingId: 1 })
   expect(chat.snapshot(2).turns).toEqual([])
 })
+
+it('stores the owner message at admission and the reply only once settled, never a partial', () => {
+  const store = { ownerMessage: vi.fn(), agentMessage: vi.fn() }
+  const chat = new MeetingChat(clock, () => {}, store)
+  chat.begin(7)
+  const turn = chat.propose('note this', 5)
+  chat.commit(turn)
+  expect(store.ownerMessage).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({ ownerText: 'note this' }),
+  )
+  chat.appendReply(turn.id, 'part')
+  chat.update({ ...turn, reply: 'part', status: 'streaming' })
+  expect(store.agentMessage).not.toHaveBeenCalled()
+  chat.update({ ...turn, reply: 'part and rest', status: 'done' })
+  chat.update({ ...turn, reply: 'part and rest', status: 'done' })
+  expect(store.agentMessage).toHaveBeenCalledOnce()
+  expect(store.agentMessage).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({ reply: 'part and rest' }),
+  )
+})
+
+it('Stop keeps a reply that was still streaming as partial; an unadmitted proposal stores nothing', () => {
+  const store = { ownerMessage: vi.fn(), agentMessage: vi.fn() }
+  const chat = new MeetingChat(clock, () => {}, store)
+  chat.begin(7)
+  chat.propose('never admitted', 0)
+  const turn = chat.propose('streams', 0)
+  chat.commit(turn)
+  chat.appendReply(turn.id, 'half')
+  chat.end()
+  expect(store.ownerMessage).toHaveBeenCalledOnce()
+  expect(store.agentMessage).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({ reply: 'half', status: 'partial' }),
+  )
+})
