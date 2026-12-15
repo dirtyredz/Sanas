@@ -181,7 +181,7 @@ Keep the latest 24 completed exchanges in memory. Preserve them across hiding, g
 
 **Persistence decision**
 
-Chat messages, agent replies, temporary notes, steering, attachment contents and thumbnails are ephemeral. No chat database, localStorage, new migration or persisted attachment path.
+Superseded 2026-12-15 (docs/DECISIONS.md "Agent Chat messages are kept with the meeting"): the owner's messages and the agent's settled replies are stored as text with the meeting (schema v18) and appear in the Markdown export. Still ephemeral and never persisted or exported: pins, steering state and blocks, the private text of a question sent with an attached screen, attachment contents and thumbnails (an attachment is kept as source and label only). No localStorage or persisted attachment path.
 
 Continue storing completed suggestion text and existing replay-safe grounding. The resulting suggestion can naturally reflect information supplied in chat. Disclose this distinction in the UI. Exclude private input from `requestText`, `promptWindow`, logs, diagnostics, summaries, exports and search. Preserve the existing capture storage codec for screen-derived answers.
 
@@ -310,7 +310,7 @@ Verify the following in Electron:
 5. The overlay and its in-window menus remain excluded from an actual screen share. Check the separately disclosed operating-system file picker behavior.
 6. Whole-screen, window and region grabs on multiple monitors, including negative coordinates, a disappearing source and a protected or unreadable window.
 7. Chat during pause and before the first final, concurrent Answer now, context Apply, More detail, history navigation, Stop and immediate next meeting.
-8. Inspect disposable local storage, exports and redacted logs for a distinctive private chat phrase and attachment metadata. Confirm that raw chat, pins, image bytes and document contents were not independently persisted.
+8. Inspect disposable local storage, exports and redacted logs for a distinctive private chat phrase and attachment metadata. Confirm that stored chat is text only (messages, replies, attachment source and label) and that pins, steering, private attached-question text, image bytes and document contents were not independently persisted.
 
 Use CDP `Page.captureScreenshot` against the overlay target for visual evidence. Operating-system screenshots cannot reliably show a capture-protected overlay.
 

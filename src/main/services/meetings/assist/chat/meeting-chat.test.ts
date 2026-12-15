@@ -15,7 +15,7 @@ function chatFor(meetingId: number): { chat: MeetingChat; events: ChatEvent[] } 
 function send(chat: MeetingChat, text: string, reply = 'ok'): number {
   const turn = chat.propose(text, 0)
   chat.commit(turn)
-  chat.update({ ...turn, reply, status: 'done' })
+  chat.update(chat.activeMeeting()!, { ...turn, reply, status: 'done' })
   return turn.id
 }
 
@@ -93,10 +93,10 @@ it('stores the owner message at admission and the reply only once settled, never
     expect.objectContaining({ ownerText: 'note this' }),
   )
   chat.appendReply(turn.id, 'part')
-  chat.update({ ...turn, reply: 'part', status: 'streaming' })
+  chat.update(7, { ...turn, reply: 'part', status: 'streaming' })
   expect(store.agentMessage).not.toHaveBeenCalled()
-  chat.update({ ...turn, reply: 'part and rest', status: 'done' })
-  chat.update({ ...turn, reply: 'part and rest', status: 'done' })
+  chat.update(7, { ...turn, reply: 'part and rest', status: 'done' })
+  chat.update(7, { ...turn, reply: 'part and rest', status: 'done' })
   expect(store.agentMessage).toHaveBeenCalledOnce()
   expect(store.agentMessage).toHaveBeenCalledWith(
     7,

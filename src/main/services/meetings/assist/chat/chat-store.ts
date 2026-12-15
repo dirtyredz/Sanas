@@ -27,7 +27,6 @@ export function createDbChatStore(now: () => number): ChatStore {
     ownerMessage(meetingId, turn) {
       safely(() =>
         insertChatMessage(meetingId, {
-          turnId: turn.id,
           role: 'owner',
           text: turn.ownerText,
           createdAt: turn.sentAt,
@@ -47,7 +46,6 @@ export function createDbChatStore(now: () => number): ChatStore {
       if (!turn.reply || status === 'streaming') return
       safely(() =>
         insertChatMessage(meetingId, {
-          turnId: turn.id,
           role: 'agent',
           text: turn.reply.slice(0, CHAT_STORED_REPLY_MAX_CHARS),
           createdAt: now(),

@@ -18,7 +18,7 @@ export const PAGE_SCRIPT = `(() => {
     const labelEl = box ? box.querySelector('.suggestion-label, .ov-visually-hidden') : null
     const label = labelEl ? (labelEl.textContent || '').trim() : ''
     return {
-      sig: idx + '|' + text.length + '|' + hash(text),
+      sig: () => idx + '|' + text.length + '|' + hash(text),
       readable: text.length >= 20 && !(box && box.querySelector('.ov-message--error')),
       id: box ? idOf(box.getAttribute('data-answer-id')) : null,
       requested: label !== '' && !AUTOMATIC.includes(label),
@@ -30,7 +30,7 @@ export const PAGE_SCRIPT = `(() => {
     return Math.max(-1, own ?? -1, ...ids.filter((n) => n !== null))
   }
   const turnNodes = () => document.querySelectorAll('.chat-thread .chat-turn')
-  const s = { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: false, base: '', baseTurns: 0, baseMaxId: -1, answerId: null }
+  const s = { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: false, baseTurns: 0, baseMaxId: -1, answerId: null }
   const check = (now) => {
     if (!s.armed || s.t0 === null) return
     const ta = area()
@@ -53,9 +53,9 @@ export const PAGE_SCRIPT = `(() => {
     if (s.armed && s.t0 === null && e.key === 'Enter' && e.target === area()) s.t0 = performance.now()
   }, true)
   window.__steer = {
-    arm() { Object.assign(s, { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: true, base: suggestion().sig, baseTurns: turnNodes().length, baseMaxId: maxKnownId(), answerId: null }) },
+    arm() { Object.assign(s, { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: true, baseTurns: turnNodes().length, baseMaxId: maxKnownId(), answerId: null }) },
     get() { return { ...s, complete: s.t0 !== null && s.ackAt !== null && s.sugAt !== null && s.replyAt !== null } },
-    suggestionState() { const sg = suggestion(); const box = q('.suggestion-content'); return { sig: sg.sig, readable: sg.readable, length: box ? box.innerText.trim().length : 0 } },
+    suggestionState() { const sg = suggestion(); const box = q('.suggestion-content'); return { sig: sg.sig(), readable: sg.readable, length: box ? box.innerText.trim().length : 0 } },
     live() { const ta = area(); return !!ta && !ta.disabled },
     idle() { const ta = area(); return !!ta && !ta.readOnly && !document.querySelector('.chat-thread .updating') },
     composerEmpty() { const ta = area(); return !!ta && ta.value === '' },

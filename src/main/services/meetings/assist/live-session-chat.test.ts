@@ -31,7 +31,8 @@ import type { StoredSuggestion } from './suggestion/suggestion-runner'
 const f = vi.hoisted(() => ({
   requests: [] as AssistRequest[],
   /** One script per provider call: the deltas it streams, or an error it throws after them. */
-  scripts: [] as { deltas: string[]; fail?: string }[],
+  scripts: [] as { deltas: string[]; fail?: string; gate?: Promise<void> }[],
+  liveId: 1,
   stored: [] as StoredSuggestion[],
   broadcasts: [] as { channel: string; payload: unknown }[],
   exports: [] as string[],
@@ -74,14 +75,19 @@ vi.mock('../../../db/repos/suggestion/suggestions', () => ({
   listSuggestions: () => f.stored.map((s, i) => ({ ...s, id: i + 1 })),
 }))
 vi.mock('../../../db/repos/meeting/meeting-chat-messages', () => ({
-  insertChatMessage: (_meetingId: number, row: object) => f.chatRows.push(row as ChatMessageRow),
-  listChatMessages: () => f.chatRows,
+  insertChatMessage: (meetingId: number, row: object) =>
+    f.chatRows.push({ ...row, meetingId } as ChatMessageRow & { meetingId: number }),
+  listChatMessages: (meetingId: number) =>
+    f.chatRows.filter((r) => (r as { meetingId?: number }).meetingId === meetingId),
 }))
 vi.mock('../../../db/repos/transcript/speakers', () => ({ speakerNameMap: () => new Map() }))
 vi.mock('../../../windows/broadcast', () => ({
   broadcast: (channel: string, payload: unknown) => f.broadcasts.push({ channel, payload }),
 }))
-vi.mock('../status/live-meeting', () => ({ liveMeetingId: () => 1, isLiveMeeting: () => true }))
+vi.mock('../status/live-meeting', () => ({
+  liveMeetingId: () => f.liveId,
+  isLiveMeeting: () => true,
+}))
 vi.mock('../status/post-processing', () => ({
   markPostProcessing: vi.fn(),
   clearPostProcessing: vi.fn(),
@@ -94,6 +100,7 @@ vi.mock('../../assistant/provider/claude', () => ({
       for (const delta of script.deltas) {
         await Promise.resolve()
         req.onDelta?.(delta)
+        if (delta === script.deltas[0]) await script.gate
       }
       if (script.fail) throw new Error(script.fail)
       return script.deltas.join('')
@@ -131,6 +138,7 @@ afterEach(() => {
   f.broadcasts.length = 0
   f.exports.length = 0
   f.chatRows.length = 0
+  f.liveId = 1
 })
 
 it('a Send with an attached screen: question and steering reach the provider, never the stored row or export', async () => {
@@ -249,11 +257,11 @@ it('a chat Send with an image: one call carries it, a later turn never does, not
   for (const hidden of ['<owner-steering>', '<instruction>'])
     expect(f.exports[0]).not.toContain(hidden)
   expect(JSON.stringify(f.chatRows)).not.toContain(BASE64)
-  expect(f.chatRows.map((r) => [r.turnId, r.role, r.text, r.attachment])).toEqual([
-    [1, 'owner', `what broke in ${PHRASE}?`, { source: 'window', label: 'Build log' }],
-    [1, 'agent', 'The log shows a timeout.', undefined],
-    [2, 'owner', 'and now?', undefined],
-    [2, 'agent', 'second', undefined],
+  expect(f.chatRows.map((r) => [r.role, r.text, r.attachment])).toEqual([
+    ['owner', `what broke in ${PHRASE}?`, { source: 'window', label: 'Build log' }],
+    ['agent', 'The log shows a timeout.', undefined],
+    ['owner', 'and now?', undefined],
+    ['agent', 'second', undefined],
   ])
   expect(f.exports[0]).toContain('## Agent Chat')
   expect(f.exports[0]).toContain(`what broke in ${PHRASE}?`)
@@ -489,5 +497,31 @@ it('ending the meeting clears the chat and its steering; a new meeting starts em
   session.request({ meetingId: 1, kind: 'typed', text: 'fresh' })
   await flush()
   expect(f.requests.at(-1)!.userContent).not.toContain('<owner-steering>')
+  session.assistance.halt()
+})
+
+it('a late reply from a stopped meeting is neither stored under nor exported with the next meeting', async () => {
+  const { session } = started()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  f.scripts.push({ deltas: ['**A**\n<<<REPLY>>>\npartial of A', ' and the late rest'], gate })
+  session.sendChat(1, 'question in meeting A')
+  await flush()
+  session.endChat()
+  f.liveId = 2
+  session.begin(1)
+  release()
+  await flush()
+  await flush()
+
+  const rows = (id: number): string[] =>
+    f.chatRows
+      .filter((r) => (r as { meetingId?: number }).meetingId === id)
+      .map((r) => `${r.role}:${r.text}`)
+  expect(rows(1)).toEqual(['owner:question in meeting A', 'agent:partial of A'])
+  expect(rows(2)).toEqual([])
+  await exportMeetingMarkdown(2)
+  expect(f.exports.at(-1)).not.toContain('partial of A')
+  expect(f.exports.at(-1)).not.toContain('late rest')
   session.assistance.halt()
 })

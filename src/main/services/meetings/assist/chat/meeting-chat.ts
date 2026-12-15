@@ -116,11 +116,13 @@ export class MeetingChat {
       throw new Error('Chat steering revision moved while the message was admitted.')
   }
 
-  /** A turn changed state; ignored once it has left the thread. */
-  update(turn: ChatTurn): void {
-    if (this.meetingId !== null && turn.status !== 'streaming' && !this.settled.has(turn.id)) {
+  /** A turn of `meetingId` changed state; ignored once that meeting's chat has closed (its
+   *  streaming partial was stored at `end`) and once the turn has left the thread. */
+  update(meetingId: number, turn: ChatTurn): void {
+    if (meetingId !== this.meetingId) return
+    if (turn.status !== 'streaming' && !this.settled.has(turn.id)) {
       this.settled.add(turn.id)
-      this.store?.agentMessage(this.meetingId, turn)
+      this.store?.agentMessage(meetingId, turn)
     }
     const at = this.turns.findIndex((t) => t.id === turn.id)
     if (at < 0) return
