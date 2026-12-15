@@ -33,7 +33,7 @@ const DEFAULTS: Settings = {
   meetingSource: 'elsewhere',
   overlayOpacity: 1,
   overlayBounds: null,
-  overlayWhisperRatio: 0.27,
+  overlayWhisperRatio: 0.46,
   summaryEmailAuto: false,
   smtpHost: '',
   smtpPort: 465,
