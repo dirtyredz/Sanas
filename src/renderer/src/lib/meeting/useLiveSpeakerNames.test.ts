@@ -39,7 +39,8 @@ it('offers only heard other speakers for naming, never the owner', () => {
   ]
   expect(nameableSpeakers(lines)).toEqual([0, 2])
   // mono: main's confirmed pins decide who is the owner, not the line's stale flag
-  expect(nameableSpeakers(lines, { identityNeedsConfirmation: false, selectedSpeakerIds: [0] })).toEqual([1, 2])
+  const pinned = { identityNeedsConfirmation: false, selectedSpeakerIds: [0] }
+  expect(nameableSpeakers(lines, pinned)).toEqual([1, 2])
 })
 
 it("mono reconnect: the owner's new voice is hidden until re-pinned, then stays excluded", () => {

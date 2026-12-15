@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'better-sqlite3'
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 import { sqliteTestDatabase } from '../../src/main/db/testing/sqlite-test-database'
 import { runMigrations } from '../../src/main/db/migrations'
 import { applyExclusive, applySeed, planSeed, TERMS } from './seed-job7-glossary.cjs'
@@ -85,9 +85,8 @@ const otherElectron = {
 }
 
 it('process guard blocks packaged Sanas and any electron/node run of sanas, not unrelated ones or itself', () => {
-  expect(findBlockingProcesses([sanas, devElectron, otherElectron], 99).map((p) => p.pid)).toEqual([
-    10, 11,
-  ])
+  const blocking = findBlockingProcesses([sanas, devElectron, otherElectron], 99)
+  expect(blocking.map((p) => p.pid)).toEqual([10, 11])
   expect(findBlockingProcesses([otherElectron], 99)).toEqual([])
   expect(findBlockingProcesses([devElectron], 11)).toEqual([])
 })
@@ -127,7 +126,8 @@ describe('apply against a disposable file db', () => {
         const result = applyExclusive(db, dbPath, join(dir, 'bak'), () => [])
     expect(result.add).toHaveLength(TERMS.length)
     expect(existsSync(join(dir, 'bak'))).toBe(true)
-    expect(() => connect().exec("INSERT INTO glossary (job_id, term, note) VALUES (7, 'x', '')")).toThrow()
+    const intruder = connect()
+    expect(() => intruder.exec("INSERT INTO glossary (job_id, term) VALUES (7, 'x')")).toThrow()
     db.close()
     expect(glossaryCount()).toBe(TERMS.length)
   })
