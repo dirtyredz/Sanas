@@ -134,9 +134,9 @@ it('pauses on socket pressure and yields between bounded drain iterations', asyn
   await vi.advanceTimersByTimeAsync(10)
   expect(Buffer.concat(sent(socket)).length).toBe(128000)
   await vi.advanceTimersByTimeAsync(30)
-  expect(Buffer.concat(sent(socket))).toEqual(
-    Buffer.concat([Buffer.alloc(320000, 1), Buffer.from([2, 3])]),
-  )
+  // Byte-wise toEqual on 320 KB is slow enough to hit the 5 s timeout on a throttled CI host.
+  const expected = Buffer.concat([Buffer.alloc(320000, 1), Buffer.from([2, 3])])
+  expect(Buffer.concat(sent(socket)).equals(expected)).toBe(true)
 })
 
 it('a later paced-drain failure belongs to the same recovery attempt', async () => {
