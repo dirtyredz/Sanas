@@ -294,3 +294,29 @@ it('More detail never retrieves again', () => {
   expect(deps.typedEvidence).not.toHaveBeenCalled()
   expect(deps.start).toHaveBeenCalledOnce()
 })
+it('typed requests carry current steering; More detail replays without it', () => {
+  const steered: AssistSnapshot = { ...snap, steering: { revision: 3, block: 'STEER' } }
+  const typed = manualRequest(steered, settings, { meetingId: 1, kind: 'typed', text: 'Ask' })
+  expect(typed).toMatchObject({ steeringRevision: 3, privateInput: { lead: 'STEER' } })
+  const source: SuggestionGroundingRow = {
+    id: 9,
+    meetingId: 1,
+    tMs: 0,
+    trigger: 'hotkey',
+    purpose: 'answer',
+    text: 'old answer',
+    system: 'job',
+    cacheableContext: '',
+    promptWindow: 'old prompt',
+    groundingContextId: 4,
+    contextRevision: 1,
+  }
+  const detail = manualRequest(
+    steered,
+    settings,
+    { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 },
+    source,
+  )
+  expect(detail.steeringRevision).toBeUndefined()
+  expect(detail.privateInput).toBeUndefined()
+})

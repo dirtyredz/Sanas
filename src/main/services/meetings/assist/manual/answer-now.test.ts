@@ -101,6 +101,27 @@ describe('Answer now', () => {
       expect(t.generations).toHaveLength(1)
     })
 
+    it('starts a fresh answer instead of re-showing a card from another steering revision', async () => {
+      const t = await answered()
+      t.setSteering({ revision: 1, block: 'Be brief.' })
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(t.assist.answerNow()).toBe('started')
+      expect(t.generations).toHaveLength(2)
+      expect(t.generations[1].req.userContent.startsWith('Be brief.\n\n')).toBe(true)
+    })
+
+    it('re-shows a card produced under the current steering revision', async () => {
+      const t = setup()
+      t.setSteering({ revision: 3, block: 'Be brief.' })
+      t.window.push({ speaker: 1, isUser: false, text: 'Is there any other gotchas here?' })
+      await otherTurn(t.assist, 'Is there any other gotchas here?', 0, 1_000)
+      await t.classify(0, t.question)
+      t.generations[0].d.resolve('**Biggest one: Boomi returns 200 with a type E.**')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(t.assist.answerNow()).toBe('reshown')
+      expect(t.generations).toHaveLength(1)
+    })
+
     it('reports busy and logs one line when the hotkey lane is taken', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const t = setup()
