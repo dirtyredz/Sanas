@@ -43,14 +43,15 @@ export function createDbChatStore(now: () => number): ChatStore {
       )
     },
     agentMessage(meetingId, turn) {
-      if (!turn.reply || turn.status === 'streaming') return
+      const { status } = turn
+      if (!turn.reply || status === 'streaming') return
       safely(() =>
         insertChatMessage(meetingId, {
           turnId: turn.id,
           role: 'agent',
           text: turn.reply.slice(0, CHAT_STORED_REPLY_MAX_CHARS),
           createdAt: now(),
-          status: turn.status,
+          status,
         }),
       )
     },
