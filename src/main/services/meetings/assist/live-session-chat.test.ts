@@ -84,7 +84,10 @@ vi.mock('../../../db/repos/transcript/speakers', () => ({ speakerNameMap: () => 
 vi.mock('../../../windows/broadcast', () => ({
   broadcast: (channel: string, payload: unknown) => f.broadcasts.push({ channel, payload }),
 }))
-vi.mock('../status/live-meeting', () => ({ liveMeetingId: () => f.liveId, isLiveMeeting: () => true }))
+vi.mock('../status/live-meeting', () => ({
+  liveMeetingId: () => f.liveId,
+  isLiveMeeting: () => true,
+}))
 vi.mock('../status/post-processing', () => ({
   markPostProcessing: vi.fn(),
   clearPostProcessing: vi.fn(),
