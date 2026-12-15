@@ -3,11 +3,14 @@
 // This splits that stream as it arrives so the suggestion card and the chat thread each get
 // only their own text. The separator never reaches either view: while streaming, any trailing
 // text that could still turn into the separator is held back until the next delta decides it.
+// Only text positively identified as the suggestion (before a separator that arrived) is ever a
+// suggestion: the suggestion is published and stored, the reply stays in the overlay. Output
+// without the separator is unclassified, so it is treated as reply-only and never a suggestion.
 
 export const REPLY_SEPARATOR = '<<<REPLY>>>'
 
-/** 'complete': both parts arrived. 'missing-reply': no separator, or nothing after it.
- *  'missing-suggestion': nothing before the separator. 'empty': neither. */
+/** 'complete': both parts arrived. 'missing-reply': nothing after the separator.
+ *  'missing-suggestion': no separator, or nothing before it. 'empty': neither. */
 export type ChatResponseStatus = 'complete' | 'missing-reply' | 'missing-suggestion' | 'empty'
 
 export interface ChatResponse {
@@ -23,31 +26,26 @@ function undecided(text: string): number {
   return 0
 }
 
-/** The text that can safely be shown for each part. Before `final`, anything that could still
+/** The text that can safely be shown for each part. Nothing is a suggestion until the separator
+ *  has arrived; a final text without one is all reply. Before `final`, anything that could still
  *  become the separator is withheld. Repeated separators are dropped from the reply. */
 export function splitChatResponse(
   raw: string,
   final: boolean,
-): { suggestion: string; reply: string; separated: boolean } {
+): { suggestion: string; reply: string } {
   const at = raw.indexOf(REPLY_SEPARATOR)
-  if (at < 0)
-    return {
-      suggestion: final ? raw : raw.slice(0, raw.length - undecided(raw)),
-      reply: '',
-      separated: false,
-    }
+  if (at < 0) return { suggestion: '', reply: final ? raw.replace(/^\s+/, '') : '' }
   let after = raw.slice(at + REPLY_SEPARATOR.length)
   if (!final) after = after.slice(0, after.length - undecided(after))
   return {
     suggestion: raw.slice(0, at),
     reply: after.split(REPLY_SEPARATOR).join('').replace(/^\s+/, ''),
-    separated: true,
   }
 }
 
-function classify(suggestion: string, reply: string, separated: boolean): ChatResponseStatus {
+function classify(suggestion: string, reply: string): ChatResponseStatus {
   if (!suggestion) return reply ? 'missing-suggestion' : 'empty'
-  return separated && reply ? 'complete' : 'missing-reply'
+  return reply ? 'complete' : 'missing-reply'
 }
 
 /** Incremental splitter for one streamed completion. Every value it returns is new text only. */
@@ -71,7 +69,7 @@ export class ChatResponseParser {
     const suggestion = parts.suggestion.trim()
     const full = parts.reply.trim()
     return {
-      response: { suggestion, reply: full, status: classify(suggestion, full, parts.separated) },
+      response: { suggestion, reply: full, status: classify(suggestion, full) },
       replyRest: reply,
     }
   }

@@ -192,17 +192,21 @@ it('a losing Send changes nothing: no turn, no steering, no extra call', async (
   session.assistance.halt()
 })
 
-it('output without the separator is a partial turn with the suggestion kept and no second call', async () => {
-  const { session } = started()
-  f.scripts.push({ deltas: ['**Just a suggestion**'] })
+it('output without the separator stays in the thread: no suggestion text published or stored', async () => {
+  const { session, events } = started()
+  const UNFRAMED = 'Happy to help: zebra-unframed-7 is my conversational answer.'
+  f.scripts.push({ deltas: ['Happy to help: zebra-', 'unframed-7 is my conversational answer.'] })
   session.sendChat(1, MESSAGE)
   await flush()
   expect(f.requests).toHaveLength(1)
-  expect(f.stored.map((s) => s.text)).toEqual(['**Just a suggestion**'])
+  expect(f.stored).toEqual([])
+  expect(JSON.stringify(suggestionEvents())).not.toContain('zebra-unframed-7')
+  const replies = events.filter((e) => e.kind === 'reply-delta').map((e) => e.text)
+  expect(replies.join('')).toBe(UNFRAMED)
   expect(session.chat.snapshot(1).turns[0]).toMatchObject({
     status: 'partial',
-    reply: '',
-    notice: expect.stringMatching(/no reply/),
+    reply: UNFRAMED,
+    notice: expect.stringMatching(/no suggestion/),
   })
   session.assistance.halt()
 })
