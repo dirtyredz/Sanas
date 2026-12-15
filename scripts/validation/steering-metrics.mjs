@@ -66,6 +66,15 @@ export function evaluateLayout(layout) {
   return { pass: !!layout && layout.primaryPanes === 2 && layout.transcriptSurfaces === 0 }
 }
 
+/** true = PASS, false = FAIL, anything else = not observed. */
+const tri = (v) => (v === true ? 'PASS' : v === false ? 'FAIL' : 'SKIPPED')
+
+function compactStatus(c) {
+  if (!c || c.notObserved) return 'SKIPPED'
+  const ok = c.primaryPanes === 2 && c.transcriptSurfaces === 0 && c.actionsReachable === true
+  return ok ? 'PASS' : 'FAIL'
+}
+
 export const ADVICE_LEGS = ['afterSteer', 'afterClear', 'afterExpiry']
 const ADVICE_LABEL = {
   afterSteer: 'next automatic suggestion after the steer',
@@ -98,6 +107,15 @@ export function evaluateOverall({ steering, continuing, layout, advice }) {
     {
       name: 'A layout (2 panes, 0 transcript surfaces)',
       status: evaluateLayout(layout).pass ? 'PASS' : 'FAIL',
+    },
+    {
+      name: 'A answer navigation returns to typing',
+      status: tri(layout?.navigationReturnsToTyping),
+    },
+    { name: 'A context attachment from the chat pane', status: tri(layout?.contextAttachment) },
+    {
+      name: 'A compact 280x230 size (2 panes, 0 transcript, actions reachable)',
+      status: compactStatus(layout?.compact),
     },
     {
       name: 'B steering (>=3 timed steers, targets, paired replies)',
@@ -177,8 +195,8 @@ export function formatMarkdown(result) {
     '',
     `- Primary panes visible: ${layout.primaryPanes} (target 2)`,
     `- Transcript surfaces: ${layout.transcriptSurfaces} (target 0)`,
-    `- Answer history navigation and return to typing: ${mark(layout.navigationReturnsToTyping)}`,
-    '- Attach-context part of A and the 280x230 size are not driven by this script.',
+    ...overall.legs.filter((l) => l.name.startsWith('A ')).map((l) => `- ${l.name}: ${l.status}`),
+    `- Compact size reading: ${layout.compact ? JSON.stringify(layout.compact) : 'not observed'}`,
     '',
   ]
   return lines.join('\n')
