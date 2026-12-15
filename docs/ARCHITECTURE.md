@@ -58,7 +58,7 @@ lifetime. It uses `useMeetingState` and leaves transcript events to the main Liv
 preserve reading position, drafts and screen attachments. The divider saves the suggestion
 share as `overlayWhisperRatio`. Double-click resets it to 46%. Local shortcuts focus a pane
 or open a popover. Global shortcuts stay in main and the `composerReady` handshake delivers
-cold-start compose intents when the textarea becomes available. Text sends use Agent Chat. Only a question with an attached screen uses the manual typed request path.
+cold-start compose intents when the textarea becomes available. Text sends use Agent Chat. Only a question with an attached screen uses the manual typed request path; main resolves the draft into a capture request whose message rides `privateInput`, so it is never stored or exported.
 
 **Main-window reveal.** The overlay's Open Sanas invokes the parameterless typed channel
 `MainWindowShow` (`app.showMain()` in preload; handler in `ipc/shell/windows.ts`), which calls the
@@ -484,7 +484,9 @@ admitted message joins the thread and becomes the active instruction. One provid
 returns the compact suggestion, a separator line, then the conversational reply
 (`assistant/live-controls/chat-prompts.ts`); `contracts/chat-response.ts` splits the stream as it
 arrives, so the runner shows and stores only the suggestion as an ordinary requested card while
-the reply streams into the thread. The turn settles from the run's outcome: done, partial (one
+the reply streams into the thread. Text counts as the suggestion only once the separator has
+arrived; output without it goes to the thread alone. While past-meeting evidence is searched the
+Send holds the hotkey lane in the runner (`SuggestionRunner.reserve`). The turn settles from the run's outcome: done, partial (one
 half missing) or failed.
 
 **Steering.** `assist/chat/steering.ts` holds the active instruction (the latest message, bounded
