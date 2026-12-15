@@ -41,6 +41,11 @@ export const CAPTURE_DETAIL_NOTE = `The source answer was based on a screenshot 
 answer and the original request text; if a useful detail would need the screenshot, say that the
 owner should capture the screen again.`
 
+/** More detail on an answer to an attached image file or pasted image: also not kept. */
+export const ATTACHMENT_DETAIL_NOTE = `The source answer was based on an image the owner attached that was not kept. Work only from the
+source answer and the original request text; if a useful detail would need the image, say that the
+owner should attach it again.`
+
 /** Requested-answer budget for image answers: room for prose plus one fix block. */
 export const CAPTURE_MAX_TOKENS = 2400
 

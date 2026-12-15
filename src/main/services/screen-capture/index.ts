@@ -11,7 +11,7 @@ import {
 import { acquired, type AcquiredCapture } from './encode'
 import { electronImageInput, electronWindowSources } from './electron-inputs'
 import { createImageInput, type ImageInput } from './image-input'
-import { WindowSources, type WindowSourceDeps } from './window-sources'
+import { WindowSources } from './window-sources'
 
 // The Electron-bound screen capture used by the meeting: pick a display (the one under the
 // overlay unless the owner chose another) or a listed window, capture it within the deadline,
@@ -43,12 +43,11 @@ export function installRehearsalDesktop(desktop: DesktopDeps): void {
 export function createScreenCapture(
   overlayBounds: () => Rectangle | null,
   deps?: DesktopDeps,
-  windowDeps?: WindowSourceDeps,
 ): ScreenCapture {
   const desktop = deps ?? rehearsalDesktop ?? electronDesktop(overlayBounds)
   let windows: WindowSources | undefined
   const windowSources = (): WindowSources =>
-    (windows ??= new WindowSources(windowDeps ?? electronWindowSources()))
+    (windows ??= new WindowSources(electronWindowSources()))
   return {
     target: () => targetDisplay(desktop),
     display: (id) => {

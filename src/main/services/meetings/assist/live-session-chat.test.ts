@@ -212,6 +212,7 @@ it('a chat Send with an image: one call carries it, a later turn never does, not
     source: 'window',
     label: 'Build log',
   })
+  expect(f.stored[0].manualKind).toBe('capture') // a window grab stays a screen answer
 
   f.scripts.push({ deltas: ['**B**\n<<<REPLY>>>\nsecond'] })
   session.sendChat(1, 'and now?')
@@ -233,6 +234,20 @@ it('a chat Send with an image: one call carries it, a later turn never does, not
   expect(f.exports[0]).not.toContain(BASE64)
   session.assistance.halt()
 })
+
+it.each(['file', 'clipboard'] as const)(
+  'a chat Send with a %s image is an attachment answer, not a screen answer',
+  async (source) => {
+    const { session } = started()
+    f.scripts.push({ deltas: ['**Looks like a chart.**\n<<<REPLY>>>\nA chart.'] })
+    const image = { mediaType: 'image/png' as const, base64: 'eA==' }
+    session.sendChat(1, 'what is this?', { image, source, label: 'chart.png' })
+    await flush()
+    expect(f.stored[0].manualKind).toBe('attachment')
+    expect(suggestionEvents().at(-1)).toMatchObject({ kind: 'done', manualKind: 'attachment' })
+    session.assistance.halt()
+  },
+)
 
 it('an image sent with no text asks the default question and steers nothing later', async () => {
   const { session } = started()

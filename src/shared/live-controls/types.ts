@@ -11,8 +11,9 @@ export interface ContextUpdate {
   text: string
 }
 /** 'capture' is an answer that was sent a screenshot: a direct Capture screen, or a typed
- *  question with an attached screen. It is stored as 'typed' (see main/db/repos/manual-kind.ts). */
-export type ManualKind = 'typed' | 'detail' | 'audience' | 'capture'
+ *  question with an attached screen or window. 'attachment' is a chat answer that was sent an
+ *  image file or a pasted image. Both are stored as 'typed' (see main/db/repos/manual-kind.ts). */
+export type ManualKind = 'typed' | 'detail' | 'audience' | 'capture' | 'attachment'
 /** A typed request's `captureToken` names a main-owned composer draft (Attach screen); the
  *  renderer never sends image data. */
 export type ManualRequest = { meetingId: number } & (
