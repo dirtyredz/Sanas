@@ -2,6 +2,21 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-14 — Chat image attachments: main-owned, one call, never kept
+
+Plan `docs/plans/overlay-chat-unified.md` increment 2 (S6a/S7a).
+
+- **One draft per meeting, in main memory, named by a token.** The renderer never sends a path,
+  desktop source ID or image bytes: files come from main's picker, the clipboard is read by main
+  on an explicit paste, windows are named by 60 s tokens that a new list replaces. Rejected:
+  renderer-supplied paths or data URLs (an untrusted renderer could read any file).
+- **The image rides exactly one provider call** with the message (`maxRetries: 0`) and is never
+  persisted; later turns carry only its label. The draft is consumed only when the send is
+  accepted, and a stale token refuses the send rather than degrading to text only.
+- **An image sent with no text does not steer.** It asks `ATTACHMENT_DEFAULT_REQUEST` under the
+  current steering and leaves the instruction and revision unchanged; a generic "what matters
+  here" question would otherwise skew the next 120 s of suggestions.
+
 ## 2026-12-14 — Agent Chat: ephemeral, timer-expired steering, one call per message
 
 Context: the overlay gains an Agent Chat (plan `docs/plans/overlay-chat-unified.md`). Choices:
