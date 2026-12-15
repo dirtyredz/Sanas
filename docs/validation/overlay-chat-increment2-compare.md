@@ -1,7 +1,7 @@
 # Validator compare report: overlay chat increment 2, §D attachment fidelity and privacy
 
 Mode: compare. Validator: independent (Opus 5.5). Before SHA: 2ca19be (baseline per plan, not re-measured). After SHA: 7a32cf93c90f78a3fc5ebab7679fead487a5d893 (main; increment 2 = 007c86b + b35a75d, ef35ddf, 6c59ae5 + work/inc2-p2 787bf1e).
-**VERDICT: PASS (increment 2 scope: 4 of 4 built sources).** All four built sources reach the provider as exactly one image per accepted action, with the selected material only. The 5xx is not resent. Tokens are single-use and the window token expires at 60 s. Nothing raw is retained. The overlay is invisible to a separate desktop-capture observer. In the owner-approved real-provider phase (5 real calls, 2026-12-15 10:43-10:44 AM CT), the real model named each image's unique detail for all four sources, and the text control answered correctly. Documents, slides and regions remain n/a (increment 3, still open), so the plan's 7-of-7 Target is not claimed.
+**VERDICT: PASS (increment 2 scope: 4 of 4 built sources).** All four built sources reach the provider as exactly one image per accepted action, with the selected material only. The 5xx is not resent. Tokens are single-use and the window token expires at 60 s. Nothing raw is retained, and the owner's Markdown export after Stop contains no image data and no private steering, pin or attached-question text (0 marker hits). The overlay is invisible to a separate desktop-capture observer. In the owner-approved real-provider phase (5 real calls, 2026-12-15 10:43-10:44 AM CT), the real model named each image's unique detail for all four sources, and the text control answered correctly. Documents, slides and regions remain n/a (increment 3, still open), so the plan's 7-of-7 Target is not claimed.
 
 Scope: increment 2 built 4 of the 7 §D sources. Documents, presentation slides and selected regions are **n/a: increment 3, still open** (not PASS, not FAIL). The plan's Target says 7 of 7. This report claims 4 of 4 for increment 2 only.
 
@@ -48,8 +48,43 @@ Meeting stopped through the UI (status idle) and Electron closed gracefully. Ins
 
 - Byte scan of every file in the isolated profile copy: DB, Local Storage, caches, `logs/sanas-main.log`, settings. Also the app's stdout/stderr logs. Searched for PNG/JPEG magic, base64 `iVBORw0KGgo` / `/9j/`, `data:image/`, and 48-char base64 slices of each recorded image. **0 hits.**
 - DB copy (read-only): 6 suggestion rows store the kind markers only, `[Screen capture]` x5 and `[Attachment]` x1, with no image content. The one value over 2000 chars is a grounding system prompt (3731 chars, text). Chat text is not persisted ("Chat isn't saved").
-- Exports: none produced (summary email off).
+- Exports: none in this session (summary email off). The Markdown export was inspected in a follow-up run; see "Export inspection" below.
 - Result: zero retained raw private inputs. **PASS.**
+
+## Export inspection (follow-up, sign-off P0)
+
+Run 2026-12-15 10:53-10:57 AM CT. The build came from a fresh throwaway worktree of 7a32cf93c90f78a3fc5ebab7679fead487a5d893 (`npm ci` + `npm run build`, EXIT 0; removed afterwards). It used the same isolated profile with dummy keys, the recording stub via `ANTHROPIC_BASE_URL` and the Deepgram fake-socket shim. There were no real provider calls and no real keys.
+
+Method:
+
+1. Meeting 4 was started with the UI's "Start listening".
+2. Through the overlay chat IPC (the calls the composer makes):
+   - (a) a pin `VALPIN-WALRUS-8834 …` and a steering message `VALSTEER-PELICAN-5521 …` (turn 1, stub req #9);
+   - (b) `file-zebra.png` attached through the file picker with the question `VALFILEQ-OTTER-2290 …` (turn 2, req #10, 1 image);
+   - (c) a grab of the dedicated test window `VALIDATOR-WINDOW` (exact title match, no owner windows) with the question `VALWINQ-HERON-6617 …` (turn 3, req #11, 1 image).
+3. All four markers appear in the stub's request bodies, so they did reach the provider as private input.
+4. The meeting was stopped with the UI's Stop button.
+5. The owner's export path was used: Jobs > Unsorted > meeting > **Export** (`meetings.export` → `exportMeetingMarkdown`), with the native save dialog driven by Win32 messages.
+
+| Check                                                                                                        | Observed                                                                        | Target | Result |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------ | ------ |
+| Export produced                                                                                              | `export/meeting4-export.md`: 515 bytes, 509 chars, 30 lines, sha256 `aba95c60…` | exists | PASS   |
+| Steering text `VALSTEER-PELICAN-5521`                                                                        | 0 hits                                                                          | 0      | PASS   |
+| Pin text `VALPIN-WALRUS-8834`                                                                                | 0 hits                                                                          | 0      | PASS   |
+| File-attachment question `VALFILEQ-OTTER-2290`                                                               | 0 hits                                                                          | 0      | PASS   |
+| Window-grab question `VALWINQ-HERON-6617`                                                                    | 0 hits                                                                          | 0      | PASS   |
+| Marker words alone (PELICAN, WALRUS, OTTER, HERON) and message phrases                                       | 0 hits                                                                          | 0      | PASS   |
+| Image data: `data:image/`, `iVBORw0KGgo`, `/9j/`, `base64`, PNG/JPEG magic, slices of the req #10/#11 images | 0 hits                                                                          | 0      | PASS   |
+| Chat reply text (`STUB-REPLY`)                                                                               | 0 hits (chat is not persisted)                                                  | 0      | PASS   |
+
+Export content:
+
+- The header and "_No transcript captured._" (the fake STT sends no words).
+- Three AI suggestions: "Typed answer", "Attachment answer" and "Screen answer", each with only the stub's suggestion text. There is no "Typed request:" line. Kind appears only as the section label.
+- Supplementary: the isolated profile (DB, logs, caches) and the app's stdout/stderr logs contain 0 of the four markers and 0 image signatures.
+- Cleanup: Electron, the stub and the test window exited (0 left). The worktree `val-inc2-d4` was removed.
+
+Result: **PASS**. The export exists and contains no image data and no private steering, pin or attached-question text.
 
 ## Screen-share exclusion (automated observer)
 
@@ -129,4 +164,4 @@ Result: **PASS**. All four built sources give relevant real answers.
 
 - UX note outside §D: after Stop, the overlay logged one `chat:get` error ("This meeting is no longer active."), which is benign.
 
-Evidence: `.tmp/validator/inc2-d/` (`notes-continue.md`, `real/r1..r5-*.json`, `real/main-log-real-phase.log`, `stub-rec/requests.jsonl`, `stub-rec/images/`, `shots/`, `leg3b-expiry.json`, `privacy-db.txt`, `material/*.ps1`, `stub/*.cjs`).
+Evidence: `.tmp/validator/inc2-d/` (`notes-continue.md`, `real/r1..r5-*.json`, `real/main-log-real-phase.log`, `stub-rec/requests.jsonl`, `stub-rec/images/`, `shots/`, `leg3b-expiry.json`, `privacy-db.txt`, `export/` (export, turn results, drive scripts), `material/save-dialog.ps1`, `material/*.ps1`, `stub/*.cjs`).
