@@ -37,12 +37,20 @@ export interface SuggestionMetadata {
   storedSuggestionId?: number
 }
 
+/** Live-only tags on a suggestion card; never persisted, so a stored suggestion has none. */
+export interface LiveSuggestionTags {
+  /** The steering revision the request was built under (shared/live-controls/chat.ts). */
+  steeringRevision?: number
+  /** The Agent Chat turn that requested this card. */
+  chatTurnId?: number
+}
+
 /** What one Answer now press did; only `started` and `reshown` show something. */
 export type AnswerNowOutcome =
   'started' | 'reshown' | 'busy' | 'pending' | 'no-transcript' | 'reserved-elsewhere' | 'inactive'
 
 /** Main-originated reselection, including a snapshot for history restoration. */
-export interface AnswerSelection extends SuggestionMetadata {
+export interface AnswerSelection extends SuggestionMetadata, LiveSuggestionTags {
   suggestionId: number
   meetingId: number
   trigger: 'ambient' | 'hotkey'
