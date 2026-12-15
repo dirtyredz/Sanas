@@ -172,3 +172,83 @@
 .overlay-panel .ov-popover .ov-btn:focus-visible {
   outline-offset: 0;
 }
+
+.chat-disclosure {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+.chat-thread:has(.chat-turn) {
+  align-content: safe end;
+}
+.chat-turn {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding-block: 3px;
+}
+.chat-owner {
+  width: fit-content;
+  max-width: 92%;
+  margin-left: auto;
+  color: #ffda9f;
+  background: #252420;
+  padding: 5px 9px;
+  border-radius: 11px 11px 2px 11px;
+}
+.chat-reply {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.chat-reply svg {
+  flex: none;
+  color: var(--accent);
+  margin-top: 2px;
+}
+.overlay-panel .pin-popover {
+  top: auto;
+  bottom: min(84px, 30vh);
+  left: 12px;
+  right: 12px;
+  width: auto;
+  max-height: 60vh;
+  gap: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pin-popover .context-actions span {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+[aria-controls='ov-pins'] {
+  position: relative;
+}
+.pin-count {
+  position: absolute;
+  right: -1px;
+  top: -4px;
+  color: var(--accent);
+  background: #0b0f12;
+  font-size: 10px;
+}
+@container chat (width < 320px) or (height < 155px) {
+  .chat-disclosure {
+    font-size: 10px;
+    line-height: 11px;
+    max-width: 135px;
+  }
+  .agent-chat:has(.composer-attachment) .chat-disclosure {
+    display: none;
+  }
+}
+
+@container chat (height > 185px) {
+  .overlay-composer textarea {
+    field-sizing: content;
+    min-height: 25px;
+    max-height: min(25cqh, 85px);
+  }
+}

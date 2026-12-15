@@ -9,15 +9,18 @@ import type { ManualRequestsModel } from './useManualRequests'
 import type { OverlaySuggestionsModel } from './useOverlaySuggestions'
 
 import type { OverlayNavigationModel } from '../shell/navigation/useOverlayNavigation'
+import type { MeetingChatModel } from '../chat/useMeetingChat'
 import { SteeringChip } from './SteeringChip'
 
 export function OverlaySuggestions({
   model,
+  chat,
   manual,
   live,
   status,
   navigation,
 }: {
+  chat: MeetingChatModel
   model: OverlaySuggestionsModel
   manual: ManualRequestsModel
   live: boolean
@@ -74,6 +77,7 @@ export function OverlaySuggestions({
           <IconMore />
         </OverlayButton>
       </div>
+      <SteeringChip chat={chat} navigation={navigation} />
       {navigation.popover === 'actions' && (
         <div
           id="ov-actions"
@@ -91,7 +95,6 @@ export function OverlaySuggestions({
         onScroll={model.onScroll}
         tabIndex={0}
       >
-        <SteeringChip instruction={null} />
         {manual.notice && (
           <p className="ov-message" role="status">
             {manual.notice}
@@ -101,7 +104,7 @@ export function OverlaySuggestions({
         {selected && (
           <span
             className={
-              selected.manualKind || selected.purpose === 'next-point'
+              (selected.manualKind && !selected.chatTurnId) || selected.purpose === 'next-point'
                 ? 'suggestion-label'
                 : 'ov-visually-hidden'
             }

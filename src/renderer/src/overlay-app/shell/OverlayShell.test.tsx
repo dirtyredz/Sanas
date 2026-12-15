@@ -70,6 +70,17 @@ function session(over: Partial<OverlaySessionModel> = {}): OverlaySessionModel {
       onScroll: noop,
     },
     manual: { pending: false, notice: '', request: async () => {}, answerNow: async () => {} },
+    chat: {
+      snapshot: null,
+      failed: false,
+      retry: noop,
+      error: '',
+      pending: false,
+      remaining: 2000,
+      add: async () => true,
+      remove: async () => true,
+      clear: async () => true,
+    },
     composer: {
       meetingId: 7,
       state: { draft: 'What should we verify?', pending: false, error: '' },
@@ -166,4 +177,44 @@ it('keeps Answer now enabled during a requested stream so main can reselect its 
   const button = html.match(/<button[^>]*class="[^"]*answer-now[^>]*>/)?.[0]
   expect(button).toBeDefined()
   expect(button).not.toContain('disabled')
+})
+
+it('shows bounded steering with pin count and hides it after expiry or clear', () => {
+  const chat = session().chat
+  const instruction = {
+    text: 'Be more proactive',
+    expiresAt: Date.now() + 120000,
+    shortened: false,
+  }
+  chat.snapshot = {
+    meetingId: 7,
+    seq: 1,
+    turns: [],
+    steering: { revision: 1, instruction, pins: [{ id: 1, text: 'Pilot' }] },
+  }
+  const navigation = { ...session().navigation, popover: 'steering' as const }
+  const html = render({ chat, navigation })
+  expect(html).toContain('Be more proactive')
+  expect(html).toContain('Clear steering')
+  expect(html).toMatch(/1(?:19|20)s left · 1 pinned/)
+  instruction.expiresAt = Date.now() - 1
+  expect(render({ chat })).not.toContain('steering-chip')
+  chat.snapshot.steering.instruction = null
+  expect(render({ chat })).not.toContain('steering-chip')
+})
+
+it('shows pending, partial and failed replies without inventing content', () => {
+  const chat = session().chat
+  const turn = { id: 1, sentAt: 0, ownerText: 'Why?', reply: '', steeringRevision: 1 }
+  chat.snapshot = {
+    meetingId: 7,
+    seq: 1,
+    steering: { revision: 1, instruction: null, pins: [] },
+    turns: [
+      { ...turn, status: 'failed', notice: 'Failed to answer' },
+      { ...turn, id: 2, status: 'partial', reply: 'Because', notice: 'Interrupted' },
+      { ...turn, id: 3, status: 'streaming' },
+    ],
+  }
+  expect(render({ chat })).toMatch(/Failed to answer.*Because.*Interrupted.*Thinking…/)
 })

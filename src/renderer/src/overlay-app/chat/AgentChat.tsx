@@ -1,33 +1,40 @@
 import { OverlayComposer } from './composer/OverlayComposer'
 import type { OverlayComposerModel } from './composer/useOverlayComposer'
-
 import { IconAsk } from '../controls/overlay-icons'
-
+import { OverlayButton } from '../controls/OverlayButton'
 import type { OverlayNavigationModel } from '../shell/navigation/useOverlayNavigation'
+import type { MeetingChatModel } from './useMeetingChat'
+import { ChatThread } from './ChatThread'
 
 export function AgentChat({
   composer,
   navigation,
+  chat,
+  selection,
 }: {
   composer: OverlayComposerModel
   navigation: OverlayNavigationModel
+  chat: MeetingChatModel
+  selection: string
 }) {
   return (
     <section aria-label="Agent chat" className="agent-chat">
       <div className="pane-head">
-        <IconAsk />
-        Agent chat
-      </div>
-      <div className="chat-thread" role="log" aria-label="Chat thread" tabIndex={0}>
-        {composer.screen.state.error || composer.state.error ? (
-          <p className="ov-message ov-message--error" role="alert">
-            {composer.screen.state.error || composer.state.error}
-          </p>
+        <IconAsk /> Agent chat
+        {chat.failed ? (
+          <OverlayButton size="sm" onClick={chat.retry}>
+            Retry loading chat
+          </OverlayButton>
         ) : (
-          <p className="ov-empty">Answers appear in Suggestions.</p>
+          <span className="chat-disclosure">Chat steers suggestions · Chat isn’t saved</span>
         )}
       </div>
-      <OverlayComposer model={composer} navigation={navigation} />
+      <ChatThread
+        key={composer.meetingId}
+        turns={chat.snapshot?.turns ?? []}
+        error={composer.state.error || composer.screen.state.error || chat.error}
+      />
+      <OverlayComposer model={composer} navigation={navigation} chat={chat} selection={selection} />
     </section>
   )
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { overlayShortcut } from './overlay-shortcuts'
 
-export type Popover = 'preferences' | 'context' | 'capture' | 'status' | 'actions'
+export type Popover =
+  'preferences' | 'context' | 'capture' | 'status' | 'actions' | 'pins' | 'steering'
 export type OverlayNavigationModel = ReturnType<typeof useOverlayNavigation>
 
 export function useOverlayNavigation(

@@ -1,3 +1,5 @@
+import { CHAT_MESSAGE_MAX_CHARS } from '@shared/live-controls/chat'
+import type { MeetingChatModel } from '../useMeetingChat'
 import { OverlayTip } from '../../controls/OverlayTip'
 import { OverlayButton } from '../../controls/OverlayButton'
 import { OverlayTextArea } from '../../controls/OverlayTextArea'
@@ -9,8 +11,12 @@ import type { OverlayNavigationModel } from '../../shell/navigation/useOverlayNa
 
 export function OverlayComposer({
   model,
+  chat,
+  selection,
   navigation,
 }: {
+  chat: MeetingChatModel
+  selection: string
   model: OverlayComposerModel
   navigation: OverlayNavigationModel
 }): React.JSX.Element {
@@ -38,9 +44,16 @@ export function OverlayComposer({
         label="Ask Sanas"
         ref={model.inputRef}
         rows={1}
-        disabled={state.pending || meetingId === null}
-        maxLength={4000}
-        placeholder={meetingId === null ? 'Start a meeting to ask' : 'Ask a question…'}
+        readOnly={state.pending}
+        disabled={meetingId === null}
+        maxLength={CHAT_MESSAGE_MAX_CHARS}
+        placeholder={
+          meetingId === null
+            ? 'Start a meeting to ask'
+            : attached
+              ? 'Ask about this screen…'
+              : 'Ask or steer suggestions…'
+        }
         value={state.draft}
         onChange={(e) => model.edit(e.target.value)}
         onKeyDown={(e) => {
@@ -61,12 +74,29 @@ export function OverlayComposer({
           <IconScreen />
           {screen.state.attaching ? '…' : 'Grab'} <span aria-hidden="true">⌄</span>
         </OverlayButton>
-        <OverlayButton variant="icon" disabled aria-label="Add note">
-          <Glyph name="note" />
-        </OverlayButton>
-        <OverlayButton variant="icon" disabled aria-label="Pin selection">
-          <Glyph name="pin" />
-        </OverlayButton>
+        <OverlayTip text="Add note or manage pins">
+          <OverlayButton
+            variant="icon"
+            disabled={!chat.snapshot}
+            aria-label="Add note"
+            {...navigation.trigger('pins')}
+          >
+            <Glyph name="note" />
+            {!!chat.snapshot?.steering.pins.length && (
+              <span className="pin-count">{chat.snapshot.steering.pins.length}</span>
+            )}
+          </OverlayButton>
+        </OverlayTip>
+        <OverlayTip text="Pin current suggestion">
+          <OverlayButton
+            variant="icon"
+            disabled={!chat.snapshot || !selection.trim() || chat.pending}
+            aria-label="Pin current suggestion"
+            onClick={() => void chat.add(selection)}
+          >
+            <Glyph name="pin" />
+          </OverlayButton>
+        </OverlayTip>
         <OverlayButton variant="icon" disabled aria-label="Attach document">
           <IconContext />
         </OverlayButton>
