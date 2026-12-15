@@ -6,11 +6,14 @@ import {
   type SteeringView,
 } from '@shared/live-controls/chat'
 import type { ChatExchange } from '../../../assistant/live-controls/chat-prompts'
+import type { ChatStore } from './chat-store'
 import { Steering, type SteeringClock } from './steering'
 
 // The live meeting's Agent Chat: the bounded thread, its steering and the ordered event stream
 // the overlay reconciles against (shared/live-controls/chat.ts). Memory only, one meeting at a
-// time; Stop, a failed Start and a new meeting drop all of it (DECISIONS 2026-12-14).
+// time; Stop, a failed Start and a new meeting drop the thread and steering (DECISIONS
+// 2026-12-14). Messages and settled replies also go to the optional `store`, as text, so they
+// outlive the meeting's chat (DECISIONS 2026-12-15).
 
 type EventBody<E> = E extends ChatEvent ? Omit<E, 'meetingId' | 'seq'> : never
 type ChatEventBody = EventBody<ChatEvent>
@@ -25,8 +28,14 @@ export class MeetingChat {
   private seq = 0
   private readonly listeners = new Set<(event: ChatEvent) => void>()
 
+  private readonly settled = new Set<number>()
+
   /** `steeringChanged` runs on every steering revision change (LiveAssistance cancels coaching). */
-  constructor(clock: SteeringClock, steeringChanged: () => void) {
+  constructor(
+    clock: SteeringClock,
+    steeringChanged: () => void,
+    private readonly store?: ChatStore,
+  ) {
     this.steering = new Steering(clock, () => {
       this.emit({ kind: 'steering', steering: this.steering.view() })
       steeringChanged()
@@ -52,8 +61,14 @@ export class MeetingChat {
   /** The meeting is over (Stop or a Start that failed): drop everything and say so. */
   end(): void {
     const ended = this.meetingId
+    // a reply still streaming will never settle once the meeting is gone: keep what arrived
+    if (ended !== null)
+      for (const turn of this.turns)
+        if (turn.status === 'streaming' && !this.settled.has(turn.id))
+          this.store?.agentMessage(ended, { ...turn, status: 'partial' })
     this.steering.reset()
     this.turns = []
+    this.settled.clear()
     this.promptFloor = this.nextTurnId
     if (ended === null) return
     this.emit({ kind: 'reset' })
@@ -94,6 +109,7 @@ export class MeetingChat {
     this.turns.push({ ...turn })
     if (this.turns.length > CHAT_THREAD_MAX_TURNS) this.turns.shift()
     this.emit({ kind: 'turn', turn: { ...turn } })
+    this.store?.ownerMessage(this.meetingId!, turn)
     if (!steers) return
     const revision = this.steering.set(turn.ownerText)
     if (revision !== turn.steeringRevision)
@@ -102,6 +118,10 @@ export class MeetingChat {
 
   /** A turn changed state; ignored once it has left the thread. */
   update(turn: ChatTurn): void {
+    if (this.meetingId !== null && turn.status !== 'streaming' && !this.settled.has(turn.id)) {
+      this.settled.add(turn.id)
+      this.store?.agentMessage(this.meetingId, turn)
+    }
     const at = this.turns.findIndex((t) => t.id === turn.id)
     if (at < 0) return
     this.turns[at] = { ...turn }

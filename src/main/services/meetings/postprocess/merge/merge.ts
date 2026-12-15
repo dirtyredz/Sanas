@@ -7,6 +7,7 @@ import {
   reassignSuggestions,
   shiftSuggestionContextRevisions,
 } from '../../../../db/repos/suggestion/suggestions'
+import { reassignChatMessages } from '../../../../db/repos/meeting/meeting-chat-messages'
 import { reassignSpeakerNames } from '../../../../db/repos/transcript/speakers'
 import { isPostProcessing } from '../../status/post-processing'
 import { removeAudioFile } from '../../records/remove'
@@ -64,6 +65,7 @@ export function mergeMeetings(ids: number[]): MergeResult {
       } else if (step.context === 'unlink') clearSuggestionContextRevisions(step.from)
       reassignSegments(step.from, plan.keepId, step.timeOffsetMs, step.speakerOffset)
       reassignSuggestions(step.from, plan.keepId, step.timeOffsetMs)
+      reassignChatMessages(step.from, plan.keepId)
       reassignSpeakerNames(step.from, plan.keepId, step.speakerOffset)
       deleteMeeting(step.from) // its rows have moved, so nothing is left to cascade
     }

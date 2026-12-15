@@ -598,6 +598,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   (`suggestion/run-input.ts`), which the provider sees and the database never does. Validation
   errors in `ipc/live-controls/chat-validation.ts` never echo the text. A new chat path that
   builds a prompt must go through `run-input.ts`, not string-concatenate into `userContent`.
+- **Chat is stored as text with the meeting, in a table apart from suggestions** (`meeting_chat_messages`, repo `db/repos/meeting/meeting-chat-messages.ts`, v18). Never write image bytes or base64 into it (an attachment is `{source,label}` JSON), never a streaming partial (`MeetingChat.update` stores a reply once, when the turn settles; `end()` keeps a still-streaming reply as `partial`), and never copy chat text into `suggestions.request_text` or `prompt_window`. Writes go through `chat/chat-store.ts` and are best-effort: a failed write logs and never breaks the chat. Capped at 400 rows per meeting; extra rows are silently dropped.
 - **Only a positively framed suggestion is a suggestion.** A chat completion's text before the
   `<<<REPLY>>>` separator is published and stored; output without the separator is reply-only
   (overlay thread, partial turn) and never reaches suggestion IPC or history. So a chat card
