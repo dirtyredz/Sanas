@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useLayoutEffect, useReducer, useRef } from 'react'
 import { useCaptureDraft, type CaptureDraft } from '../../capture/useCaptureDraft'
 import {
   EMPTY_COMPOSER,
   composerReducer,
-  submitTypedQuestion,
+  submitComposer,
   type ComposerState,
 } from './composer-state'
 
@@ -26,18 +26,23 @@ export function useOverlayComposer(meetingId: number | null, busy: boolean): Ove
   const meetingRef = useRef(meetingId)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   meetingRef.current = meetingId
-  useEffect(() => dispatch({ type: 'reset' }), [meetingId])
+  useLayoutEffect(() => dispatch({ type: 'reset' }), [meetingId])
 
   const attached = screen.state.draft
   const canSend =
-    meetingId !== null && !busy && !state.pending && !!state.draft.trim() && !screen.state.attaching
+    meetingId !== null &&
+    (!attached || !busy) &&
+    !state.pending &&
+    !!state.draft.trim() &&
+    !screen.state.attaching
   const { cleared } = screen
   const submit = useCallback(async (): Promise<void> => {
     if (!canSend || meetingId === null) return
     dispatch({ type: 'begin' })
-    const outcome = await submitTypedQuestion(
+    const outcome = await submitComposer(
       { meetingId, text: state.draft, ...(attached ? { captureToken: attached.token } : {}) },
       {
+        send: (request) => window.sanas.chat.send(request),
         request: (request) => window.sanas.assist.request(request),
         isCurrent: (id) => meetingRef.current === id,
       },
