@@ -73,21 +73,23 @@ export const PAGE_SCRIPT = `(() => {
     },
     async layout() {
       const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-      const sel = () => { const i = q('.suggestion-index'); const b = q('.suggestion-content'); return (i ? i.textContent : '') + '|' + (b ? b.innerText.length : 0) }
+      const selectedId = () => { const b = q('.suggestion-content'); return b ? b.getAttribute('data-answer-id') : null }
+      const forward = () => q('[aria-label="Next answer"]') || q('.new-answer')
+      const go = async (btn) => {
+        const target = btn.getAttribute('data-target-id')
+        btn.click()
+        await frames()
+        return target ? selectedId() === target : null
+      }
       let selectionChanged = null
       const prev = q('[aria-label="Previous answer"]')
-      const next = q('[aria-label="Next answer"]') || q('.new-answer')
-      const first = sel()
+      const next = forward()
       if (prev && !prev.disabled) {
-        prev.click()
-        await frames()
-        selectionChanged = sel() !== first
-        const back = q('[aria-label="Next answer"]') || q('.new-answer')
+        selectionChanged = await go(prev)
+        const back = forward()
         if (back && !back.disabled) back.click()
       } else if (next && !next.disabled) {
-        next.click()
-        await frames()
-        selectionChanged = sel() !== first
+        selectionChanged = await go(next)
       }
       await frames()
       const ta = area()
