@@ -58,8 +58,7 @@ lifetime. It uses `useMeetingState` and leaves transcript events to the main Liv
 preserve reading position, drafts and screen attachments. The divider saves the suggestion
 share as `overlayWhisperRatio`. Double-click resets it to 46%. Local shortcuts focus a pane
 or open a popover. Global shortcuts stay in main and the `composerReady` handshake delivers
-cold-start compose intents when the textarea becomes available. Typed requests still use
-the manual answer path and display results in Suggestions.
+cold-start compose intents when the textarea becomes available. Text sends use Agent Chat. Only a question with an attached screen uses the manual typed request path.
 
 **Main-window reveal.** The overlay's Open Sanas invokes the parameterless typed channel
 `MainWindowShow` (`app.showMain()` in preload; handler in `ipc/shell/windows.ts`), which calls the
