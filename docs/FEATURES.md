@@ -131,7 +131,7 @@ suggestion card and a conversational reply in the chat thread. The message then 
 suggestions for 120 s (shown with its expiry; Clear ends it early; a new message replaces it).
 Expand the steering chip for the full active text, pin count and time left. Pin the current suggestion or use Add note to write and remove pins (2,000 characters combined). Pins survive Clear until removed or the meeting ends. A send while another
 requested answer runs is refused as busy and the composer keeps its text. Chat ends with the meeting. Saved suggestions may reflect chat and pins. The browser preview (`npm run dev:web`, `dev/mock-chat.ts`) fakes
-the whole flow deterministically.
+the whole flow deterministically. To measure steering latency, Clear, expiry and new-meeting behaviour on the installed app in a real meeting, run `scripts/validation/overlay-steering.ps1 -Run` (dry run without `-Run`; needs an installed build that includes Agent Chat).
 
 ## Releases and updates
 
