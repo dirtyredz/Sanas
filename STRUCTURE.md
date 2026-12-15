@@ -34,7 +34,7 @@ recovery tests. `meetings/capture/speaker-session.ts` owns mono connection mappi
 historical pins; `shared/meeting/speaker-identity.ts` carries main-owned confirmation/current/
 selected IDs. `app/meeting/speakers/LiveSpeakerControls.tsx` owns the live voice picker and
 awaited pin feedback; the page and overlay consume authoritative state.
-`lib/meeting/useTranscript.ts` applies confirmed selections to both transcript views;
+`lib/meeting/useTranscript.ts` applies confirmed selections (its sole consumer is the main Live page);
 its identity regression test sits beside it.
 
 Resumes are owned by the job: `db/repos/job/` (`job-resume.ts` + v11 schema), `ipc/jobs/resume/` (get/set + the main-owned PDF/DOCX import picker) and the
@@ -219,6 +219,7 @@ sanas/
 │   │   └── smoke/                          # packaged smoke.ps1
 │   ├── ci/                                 # run-store.mjs (ANU per-run file hand-off between jobs) + test
 │   ├── git-hooks/                          # prepare-time hook installer + pre-commit.sh
+│   ├── validation/                         # owner-run CDP validation drivers (overlay steering probe)
 │   ├── eval/                               # paid prompt evals (owner-run .ps1 + vitest-run .eval.ts)
 │   ├── rehearsal/                          # runner, credentials and fixture rendering
 │   │   ├── scenarios/                      # scripted/audio JSON
@@ -359,7 +360,9 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/overlay-app/shell/` — `OverlaySession` (composes every controller once), `OverlayShell` layout, header, persistent status, preferences popover, window state, Answer every question.
 - `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
 - `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
-- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip. `composer/` routes chat and attached screens. `context/` owns meeting context and pin popovers.
+- `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip.
+- `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat or, with a screen attached, to the capture request.
+- `src/renderer/src/overlay-app/chat/context/` — the meeting-context and pin popovers (`MeetingContextPopover`, `PinPopover`) opened from the chat header.
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
 - `src/renderer/src/overlay-app/styles/` — the overlay's four CSS layers, imported in order by `overlay.css`: `overlay-controls` → `overlay-shell` → `overlay-panels` → `overlay-suggestions`.
