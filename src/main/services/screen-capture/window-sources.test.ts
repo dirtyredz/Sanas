@@ -105,6 +105,13 @@ describe('WindowSources.acquire', () => {
     await expect(ws.acquire(w.token)).resolves.toMatchObject({ label: 'One' })
   })
 
+  it('a token is single-use', async () => {
+    const { ws } = setup([src('a', 'One')])
+    const [w] = await ws.list()
+    await expect(ws.acquire(w.token)).resolves.toMatchObject({ label: 'One' })
+    await expect(ws.acquire(w.token)).rejects.toThrow(GONE)
+  })
+
   it('a new list replaces earlier tokens', async () => {
     const { ws } = setup([src('a', 'One')])
     const [old] = await ws.list()
