@@ -258,7 +258,7 @@ it('a typed request waits for its past-meeting evidence, then starts with it and
   expect(admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'about AS9' })).toEqual({
     accepted: true,
   })
-  expect(typedEvidence).toHaveBeenCalledWith('about AS9', expect.any(Function))
+  expect(typedEvidence).toHaveBeenCalledWith('about AS9', expect.any(Function), undefined)
   expect(deps.start).not.toHaveBeenCalled()
   dispatch(EVIDENCE)
   const req = vi.mocked(deps.start).mock.calls[0][0]
@@ -293,4 +293,30 @@ it('More detail never retrieves again', () => {
   admitManual(deps, snap, { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 })
   expect(deps.typedEvidence).not.toHaveBeenCalled()
   expect(deps.start).toHaveBeenCalledOnce()
+})
+it('typed requests carry current steering; More detail replays without it', () => {
+  const steered: AssistSnapshot = { ...snap, steering: { revision: 3, block: 'STEER' } }
+  const typed = manualRequest(steered, settings, { meetingId: 1, kind: 'typed', text: 'Ask' })
+  expect(typed).toMatchObject({ steeringRevision: 3, privateInput: { lead: 'STEER' } })
+  const source: SuggestionGroundingRow = {
+    id: 9,
+    meetingId: 1,
+    tMs: 0,
+    trigger: 'hotkey',
+    purpose: 'answer',
+    text: 'old answer',
+    system: 'job',
+    cacheableContext: '',
+    promptWindow: 'old prompt',
+    groundingContextId: 4,
+    contextRevision: 1,
+  }
+  const detail = manualRequest(
+    steered,
+    settings,
+    { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 },
+    source,
+  )
+  expect(detail.steeringRevision).toBeUndefined()
+  expect(detail.privateInput).toBeUndefined()
 })

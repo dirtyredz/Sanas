@@ -8,6 +8,7 @@ import { registerMockInterviewIpc } from './mock-interview/mock-interview'
 import { registerUpdatesIpc } from './shell/updates'
 import { ipcMain } from 'electron'
 import { registerLiveControlsIpc } from './live-controls/live-controls'
+import { registerChatIpc } from './live-controls/chat'
 import { registerScreenCaptureIpc } from './screen-capture/screen-capture'
 import { registerPresentationHistoryIpc } from './history/presentation-history'
 import { registerHotkeysIpc } from './platform/hotkeys'
@@ -66,6 +67,7 @@ export function registerIpcHandlers(): void {
   registerPresentationHistoryIpc()
   registerHotkeysIpc()
   registerLiveControlsIpc()
+  registerChatIpc() // app lifetime: its event forwarding ends with the process
   registerScreenCaptureIpc()
   registerWindowsIpc()
   ipcMain.handle(IPC.SettingsGet, () => toView(loadSettings()))

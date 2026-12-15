@@ -2,6 +2,27 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-14 — Agent Chat: ephemeral, timer-expired steering, one call per message
+
+Context: the overlay gains an Agent Chat (plan `docs/plans/overlay-chat-unified.md`). Choices:
+
+- **Chat, pins and steering are meeting memory only; no DB.** Stop, a failed Start or a new
+  meeting drops them. No schema change, no migration, nothing in exports or history. Rejected:
+  persisting the thread (private owner text would outlive the meeting and enter search).
+- **Steering expires on a 120 s timer** unless replaced or cleared, bounded to 600 characters.
+  Rejected: "next N answers" (unpredictable in a fast meeting) and "until cleared" (a forgotten
+  instruction would quietly skew the rest of the meeting). The revision advances on every
+  change, expiry included, and never resets, even across meetings, so a stale card or buffered
+  next point is always distinguishable.
+- **One provider call returns both the suggestion and the reply,** split at a reserved separator.
+  Rejected: two calls (double cost and latency, and the two could disagree).
+- **A chat request's steering block holds the pins only;** the message itself is the lead, so it
+  is not repeated as the "active instruction".
+- **A chat card is stored as `manual_kind = 'typed'` with no request text** and the neutral,
+  replayable `CHAT_INSTRUCTION` as its prompt. More detail replays from that prompt without the
+  private message; the card cannot recover what the owner asked, by design.
+- **Chat IPC answers the overlay window only,** and chat events go to the overlay alone.
+
 ## 2026-12-10 — CI and release run on the ANU self-hosted runner (dk-fd1e51a5)
 
 Owner ruling 2026-11-25: CI runs on ANU, not GitHub-hosted runners. `ci.yml` and `release.yml` use

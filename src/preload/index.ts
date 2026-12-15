@@ -18,6 +18,15 @@ import type {
   MeetingContext,
 } from '../shared/live-controls/types'
 import type { CaptureAttachResult, CaptureStatus } from '../shared/live-controls/capture'
+import type {
+  ChatAdmission,
+  ChatEvent,
+  ChatPinRemoveRequest,
+  ChatPinRequest,
+  ChatSendRequest,
+  ChatSnapshot,
+  SteeringView,
+} from '../shared/live-controls/chat'
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { PresentationHistory } from '../shared/presentation/types'
@@ -92,6 +101,20 @@ const api = {
       ipcRenderer.invoke(IPC.MeetingContextUpdate, request),
     onChanged: (cb: (context: MeetingContext) => void): (() => void) =>
       subscribe(IPC.MeetingContextChanged, cb),
+  },
+  /** Agent Chat (overlay only). Subscribe with onEvent before calling get, then apply events
+   *  per the reconciliation rule in shared/live-controls/chat.ts. */
+  chat: {
+    get: (meetingId: number): Promise<ChatSnapshot> => ipcRenderer.invoke(IPC.ChatGet, meetingId),
+    send: (request: ChatSendRequest): Promise<ChatAdmission> =>
+      ipcRenderer.invoke(IPC.ChatSend, request),
+    clearSteering: (meetingId: number): Promise<SteeringView> =>
+      ipcRenderer.invoke(IPC.ChatSteeringClear, meetingId),
+    addPin: (request: ChatPinRequest): Promise<SteeringView> =>
+      ipcRenderer.invoke(IPC.ChatPinAdd, request),
+    removePin: (request: ChatPinRemoveRequest): Promise<SteeringView> =>
+      ipcRenderer.invoke(IPC.ChatPinRemove, request),
+    onEvent: (cb: (event: ChatEvent) => void): (() => void) => subscribe(IPC.ChatEvent, cb),
   },
   screenCapture: {
     /** Capture screen: captures the display under the overlay and asks for an answer. */

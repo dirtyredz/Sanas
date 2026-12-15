@@ -23,6 +23,7 @@ const fakes = vi.hoisted(() => ({
   onTranscript: null as null | ((transcript: Record<string, unknown>) => void),
   liveFinal: vi.fn(),
   begin: vi.fn(),
+  endChat: vi.fn(),
   broadcast: vi.fn(),
   priority: vi.fn(),
   jobResumes: new Map<number, { name: string; text: string }>(),
@@ -113,6 +114,7 @@ vi.mock('./assist/live-session', () => ({
     }
     begin = fakes.begin
     closing = vi.fn(() => ({ window: [], prompt: '' }))
+    endChat = fakes.endChat
     final = fakes.liveFinal
     relabel = vi.fn()
   },
@@ -352,10 +354,19 @@ describe('meeting capture health', () => {
     vi.mocked(deleteMeeting).mockClear()
     vi.mocked(endMeeting).mockClear()
     vi.mocked(sttProvider.start).mockRejectedValueOnce(new Error('STT unreachable'))
+    fakes.endChat.mockClear()
     const state = await startMeeting(undefined, 1, { meetingContext: 'Agenda: pilot scope' })
     expect(state).toMatchObject({ meetingId: null, status: 'error', error: 'STT unreachable' })
     expect(deleteMeeting).toHaveBeenCalledWith(7)
     expect(endMeeting).not.toHaveBeenCalled()
+    expect(fakes.endChat).toHaveBeenCalledOnce() // the failed Start's chat goes with it
+  })
+
+  it('Stop ends the meeting chat', async () => {
+    await startMeeting(undefined, 1)
+    fakes.endChat.mockClear()
+    await stopMeeting()
+    expect(fakes.endChat).toHaveBeenCalledOnce()
   })
 
   it('keeps coaching fed while the capture warning is active', async () => {
