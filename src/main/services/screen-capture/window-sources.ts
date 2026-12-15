@@ -70,6 +70,7 @@ export class WindowSources<I extends EncodableImage = EncodableImage> {
   async acquire(token: string, timeoutMs = CAPTURE_TIMEOUT_MS): Promise<AcquiredCapture> {
     const choice = this.choices.get(token)
     if (!choice || choice.expiresAt <= this.deps.now()) throw new Error(GONE)
+    this.choices.delete(token)
     const sources = await withDeadline(
       this.deps.getSources({
         types: ['window'],
