@@ -7,6 +7,7 @@ import {
   TYPED_INSTRUCTION,
 } from '../../../assistant/live-controls/prompts'
 import {
+  ATTACHMENT_DETAIL_NOTE,
   CAPTURE_DETAIL_NOTE,
   CAPTURE_INSTRUCTION,
   CHAT_IMAGE_RULES,
@@ -19,6 +20,7 @@ import {
   chatTail,
   type ChatExchange,
 } from '../../../assistant/live-controls/chat-prompts'
+import type { AttachmentSource } from '@shared/live-controls/capture'
 import type { AssistImage } from '../../../assistant/types'
 import { renderTranscriptWindow } from '../../../turns/transcript-format'
 import {
@@ -62,6 +64,8 @@ export interface ChatInput {
   /** An image sent with this message (from a main-owned composer draft): it rides this one
    *  provider call and is never stored or sent again. */
   image?: AssistImage
+  /** What the image is, so a saved answer is classed as a screen or an attachment answer. */
+  imageSource?: AttachmentSource
 }
 export type AssistInput = ManualRequest | CaptureInput | ChatInput
 
@@ -95,6 +99,9 @@ export interface ManualAdmissionDeps {
  *  (prose plus one fix block); one owner for the number: capture-prompts.ts. */
 const DETAIL_MAX_TOKENS = CAPTURE_MAX_TOKENS
 
+/** Source answers More detail may expand: plain ones and those that carried an image. */
+const IMAGE_OR_TYPED: ReadonlySet<string> = new Set(['typed', 'capture', 'attachment'])
+
 export function manualRequest(
   snap: AssistSnapshot,
   settings: AssistSettings,
@@ -109,7 +116,7 @@ export function manualRequest(
       !source ||
       source.meetingId !== input.meetingId ||
       source.purpose !== 'answer' ||
-      (source.manualKind && source.manualKind !== 'typed' && source.manualKind !== 'capture') ||
+      (source.manualKind && !IMAGE_OR_TYPED.has(source.manualKind)) ||
       !source.groundingContextId
     )
       throw new Error('This answer cannot be expanded.')
@@ -131,7 +138,8 @@ export function manualRequest(
         '\n</original-request>\n<source-answer>\n' +
         source.text +
         '\n</source-answer>' +
-        (source.manualKind === 'capture' ? '\n' + CAPTURE_DETAIL_NOTE : ''),
+        (source.manualKind === 'capture' ? '\n' + CAPTURE_DETAIL_NOTE : '') +
+        (source.manualKind === 'attachment' ? '\n' + ATTACHMENT_DETAIL_NOTE : ''),
       maxTokens: DETAIL_MAX_TOKENS,
     }
   }
@@ -216,11 +224,15 @@ export function manualRequest(
   }
 }
 
-/** How the stored card is classed: a chat message is a typed answer, or a capture answer when
- *  it carried an image (so More detail knows the image was not kept). */
+/** How the stored card is classed: a chat message is a typed answer, a capture answer when it
+ *  carried a screen or window grab, or an attachment answer when it carried an image file or a
+ *  pasted image (so More detail knows the image was not kept and what to ask for). */
 function manualKind(input: AssistInput): SuggestionRequest['manualKind'] {
   if (input.kind !== 'chat') return input.kind
-  return input.image ? 'capture' : 'typed'
+  if (!input.image) return 'typed'
+  return input.imageSource === 'file' || input.imageSource === 'clipboard'
+    ? 'attachment'
+    : 'capture'
 }
 
 export function admitManual(

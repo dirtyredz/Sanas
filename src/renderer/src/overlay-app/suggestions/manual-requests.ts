@@ -12,7 +12,10 @@ export function canRequestDetail(s: SuggestionView | null): boolean {
     s.purpose === 'answer' &&
     !s.streaming &&
     !s.error &&
-    (!s.manualKind || s.manualKind === 'typed' || s.manualKind === 'capture')
+    (!s.manualKind ||
+      s.manualKind === 'typed' ||
+      s.manualKind === 'capture' ||
+      s.manualKind === 'attachment')
   )
 }
 

@@ -16,6 +16,7 @@ const MANUAL_LABELS: Record<ManualKind, string> = {
   detail: 'More detail',
   audience: 'Ask the audience',
   capture: 'Screen answer',
+  attachment: 'Attachment answer',
 }
 
 /** The suggestion's name: "Next point" | "Answer" | "Whisper" | the manual action's name. */

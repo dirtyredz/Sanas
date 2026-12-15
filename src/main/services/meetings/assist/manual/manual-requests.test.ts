@@ -361,3 +361,32 @@ it('typed requests carry current steering; More detail replays without it', () =
   expect(detail.steeringRevision).toBeUndefined()
   expect(detail.privateInput).toBeUndefined()
 })
+
+it('More detail on a screen answer asks for a new capture; on an attachment answer, for the image again', () => {
+  const detailOf = (manualKind: 'capture' | 'attachment'): string => {
+    const source: SuggestionGroundingRow = {
+      id: 9,
+      meetingId: 1,
+      tMs: 0,
+      trigger: 'hotkey',
+      purpose: 'answer',
+      manualKind,
+      text: 'old answer',
+      system: 'job',
+      cacheableContext: '',
+      promptWindow: 'old prompt',
+      groundingContextId: 4,
+      contextRevision: 1,
+    }
+    return manualRequest(
+      snap,
+      settings,
+      { meetingId: 1, kind: 'detail', sourceSuggestionId: 9 },
+      source,
+    ).userContent
+  }
+  expect(detailOf('capture')).toContain('capture the screen again')
+  expect(detailOf('capture')).not.toContain('attach it again')
+  expect(detailOf('attachment')).toContain('attach it again')
+  expect(detailOf('attachment')).not.toContain('capture the screen again')
+})

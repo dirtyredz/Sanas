@@ -88,7 +88,7 @@ sanas/
 │   │   │   ├── live-controls/              # context, admission, capture, visibility-ack and overlay-only Agent Chat IPC
 │   │   │   ├── mock-interview/             # mock commands + validation
 │   │   │   ├── platform/                   # global-hotkey status
-│   │   │   ├── screen-capture/             # screen-capture IPC + validation
+│   │   │   ├── screen-capture/             # screen, window, file and clipboard capture IPC + validation
 │   │   │   └── shell/                      # overlay/main windows (toggle, resize, ghost, compose handshake) and updater IPC
 │   │   ├── services/
 │   │   │   ├── stt/                        # SttProvider seam, endpointing and keyterm budget
@@ -146,7 +146,7 @@ sanas/
 │   │   │   ├── history/                    # grounded ask-your-history retrieval and answers
 │   │   │   │   └── live/                   # live same-job evidence: hits, excerpts, deadline session, read-only worker
 │   │   │   ├── audio-store/                # WAV recording of accepted capture audio
-│   │   │   └── screen-capture/             # display choice, one-shot screenshot and encoding
+│   │   │   └── screen-capture/             # display and window capture, image file and clipboard intake, encoding
 │   │   ├── db/                             # async open/backup/migrations and SQLite helpers
 │   │   │   ├── migrations/                 # runner + versioned DDL (schema only, no queries)
 │   │   │   ├── repos/                      # entity repositories and all SQL strings
@@ -361,7 +361,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
 - `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
 - `src/renderer/src/overlay-app/chat/` — `useMeetingChat` and `chat-state` reconcile overlay events and snapshots for `ChatThread` and the Suggestions steering chip.
-- `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat (optional image token; handles paste and preview) or, with a screen attached, to the capture request.
+- `src/renderer/src/overlay-app/chat/composer/` — the overlay composer: `OverlayComposer`, `useOverlayComposer` and `composer-state` route a Send to Agent Chat (text, an image token, or both; handles paste and preview). Typed capture is a separate entry point to the capture request.
 - `src/renderer/src/overlay-app/chat/context/` — the meeting-context and pin popovers (`MeetingContextPopover`, `PinPopover`) opened from the chat header.
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
