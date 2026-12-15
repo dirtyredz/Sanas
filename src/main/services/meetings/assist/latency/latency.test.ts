@@ -104,7 +104,7 @@ describe('latency tracker', () => {
     expect(logged[0]).not.toMatch(/Sarah|secret|Falcon|\$4M/)
   })
 
-  it('replaces usage rather than adding a later report to an earlier one', () => {
+  it('a retried attempt adds to the first attempt’s usage instead of overwriting it', () => {
     const t = new LatencyTracker()
     t.run({
       kind: 'begin',
@@ -114,15 +114,75 @@ describe('latency tracker', () => {
       trigger: 'hotkey',
       spans: [],
       at: 0,
+      requestKind: 'chat',
     })
-    t.run({ kind: 'usage', id: 9, meetingId: 1, usage: { outputCount: 5, partial: true } })
-    t.run({ kind: 'usage', id: 9, meetingId: 1, usage: { outputCount: 40, partial: false } })
+    // the first attempt completed but spent its whole budget thinking (claude.ts budget retry)
+    t.run({
+      kind: 'usage',
+      id: 9,
+      meetingId: 1,
+      usage: { inputCount: 100, outputCount: 1_200, cacheReadCount: 3_000, partial: false },
+    })
+    t.run({
+      kind: 'usage',
+      id: 9,
+      meetingId: 1,
+      usage: { inputCount: 100, outputCount: 300, cacheWriteCount: 7, partial: false },
+    })
     t.run({ kind: 'settled', id: 9, meetingId: 1, outcome: 'done', at: 10 })
     expect(t.records()[0]).toMatchObject({
       path: 'manual',
+      requestKind: 'chat',
       classification: 'n/a',
-      usage: { outputCount: 40, partial: false },
+      usageReports: 2,
+      usage: {
+        inputCount: 200,
+        outputCount: 1_500,
+        cacheReadCount: 3_000,
+        cacheWriteCount: 7,
+        partial: false,
+      },
     })
+    const cancelled = new LatencyTracker()
+    cancelled.run({
+      kind: 'begin',
+      id: 1,
+      meetingId: 1,
+      purpose: 'answer',
+      trigger: 'ambient',
+      spans: [],
+      at: 0,
+    })
+    cancelled.run({ kind: 'usage', id: 1, meetingId: 1, usage: { outputCount: 5, partial: false } })
+    cancelled.run({ kind: 'usage', id: 1, meetingId: 1, usage: { partial: true } })
+    cancelled.run({ kind: 'settled', id: 1, meetingId: 1, outcome: 'error', at: 3 })
+    expect(cancelled.records()[0].usage).toEqual({ outputCount: 5, partial: true })
+  })
+
+  it('records the request kind and the first-text, first-readable and settle stages', () => {
+    const t = new LatencyTracker()
+    t.run({
+      kind: 'begin',
+      id: 4,
+      meetingId: 1,
+      purpose: 'answer',
+      trigger: 'hotkey',
+      spans: [],
+      at: 1_000,
+      requestKind: 'answer-now',
+    })
+    t.run({ kind: 'first-text', id: 4, meetingId: 1, at: 2_500 })
+    t.run({ kind: 'first-readable', id: 4, meetingId: 1, at: 4_100 })
+    t.run({ kind: 'settled', id: 4, meetingId: 1, outcome: 'done', at: 9_000 })
+    expect(t.records()[0]).toMatchObject({
+      requestKind: 'answer-now',
+      requestToFirstTextMs: 1_500,
+      firstTextToFirstReadableMs: 1_600,
+      requestToFirstReadableMs: 3_100,
+      requestToSettledMs: 8_000,
+    })
+    expect(t.records()[0].usage).toBeUndefined()
+    expect(t.records()[0].usageReports).toBeUndefined()
   })
 
   it('stays bounded and counts what it dropped', () => {

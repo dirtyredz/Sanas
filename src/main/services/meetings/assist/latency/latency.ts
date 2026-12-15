@@ -4,7 +4,7 @@ import type { SuggestionVisibilityState } from '@shared/live-controls/visibility
 import { randomUUID } from 'node:crypto'
 import type { MalformedShape } from '../../../assistant/classifier/classifier-verdict'
 import type { ProviderUsage, ProviderTiming } from '../../../assistant/types'
-import type { EffectiveProfile } from '../../observation/run-observation'
+import type { EffectiveProfile, RequestKind } from '../../observation/run-observation'
 import type { TurnAssemblyTiming, TurnCompletion } from '../../../turns/types'
 import {
   subscribeAssistance,
@@ -69,6 +69,8 @@ export interface LatencyRecord {
   retries?: number
   purpose?: SuggestionPurpose
   path?: RunPath
+  /** What was asked: chat, Answer now, automatic, detail, … (run-observation.ts). */
+  requestKind?: RequestKind
   /** 'n/a' for Answer now and next points, which bypass the classifier. */
   classification: 'applies' | 'n/a'
   /** Canonical verdict ("question room", "none") or failure category ("timeout"). */
@@ -93,9 +95,16 @@ export interface LatencyRecord {
    *  broadcast is a proxy for visibility, not renderer paint. */
   closeToFirstReadableMs?: number
   requestToFirstReadableMs?: number
+  /** First provider text → first readable broadcast: framing or no-op holds, not the model. */
+  firstTextToFirstReadableMs?: number
+  /** Run start → settlement (the whole run, published or not). */
+  requestToSettledMs?: number
   /** The last final's arrival → first readable: includes the turn-close delay. */
   lastFinalToFirstReadableMs?: number
+  /** Every attempt's usage added together: a budget retry is a second paid attempt. */
   usage?: ProviderUsage
+  /** How many usage reports `usage` adds up (more than one only after a retry). */
+  usageReports?: number
   classifierUsage?: ProviderUsage
 }
 
@@ -132,6 +141,7 @@ interface Run {
   storedSuggestionId?: number
   purpose: SuggestionPurpose
   path: RunPath
+  requestKind?: RequestKind
   candidateId?: number
   fallbackOf?: number
   startAt?: number
@@ -140,6 +150,22 @@ interface Run {
   firstReadableAt?: number
   discard?: DiscardCategory
   usage?: ProviderUsage
+  usageReports?: number
+}
+
+const sumKnown = (a?: number, b?: number): number | undefined =>
+  a === undefined ? b : b === undefined ? a : a + b
+
+/** Adds one attempt's usage to the run's total. A count is summed where any report knows it
+ *  (unknown stays unknown, never zero); the total is partial when any attempt was. */
+function addUsage(total: ProviderUsage | undefined, next: ProviderUsage): ProviderUsage {
+  if (!total) return { ...next }
+  const out: ProviderUsage = { partial: total.partial || next.partial }
+  for (const k of ['inputCount', 'outputCount', 'cacheReadCount', 'cacheWriteCount'] as const) {
+    const v = sumKnown(total[k], next[k])
+    if (v !== undefined) out[k] = v
+  }
+  return out
 }
 
 function capSet<K, V>(map: Map<K, V>, key: K, value: V): number {
@@ -266,6 +292,7 @@ export class LatencyTracker {
         meetingId: e.meetingId,
         effective: e.effective,
         purpose: e.purpose,
+        requestKind: e.requestKind,
         path: e.speculative
           ? 'speculative'
           : e.trigger === 'hotkey'
@@ -290,12 +317,14 @@ export class LatencyTracker {
     if (e.kind === 'first-text') r.firstTextAt ??= e.at
     else if (e.kind === 'first-readable') r.firstReadableAt ??= e.at
     else if (e.kind === 'promoted') r.promotedAt ??= e.at
-    else if (e.kind === 'usage') r.usage = { ...e.usage }
-    else if (e.kind === 'settled') {
+    else if (e.kind === 'usage') {
+      r.usage = addUsage(r.usage, e.usage)
+      r.usageReports = (r.usageReports ?? 0) + 1
+    } else if (e.kind === 'settled') {
       r.storedSuggestionId = e.storedSuggestionId
       this.runs.delete(r.id)
       capSet(this.recentRuns, r.id, r)
-      this.push(this.runRecord(r, e.outcome))
+      this.push(this.runRecord(r, e.outcome, e.at))
     }
   }
 
@@ -352,7 +381,7 @@ export class LatencyTracker {
     })
   }
 
-  private runRecord(r: Run, outcome: SuggestionOutcome): LatencyRecord {
+  private runRecord(r: Run, outcome: SuggestionOutcome, settledAt: number): LatencyRecord {
     const c = r.candidateId === undefined ? undefined : this.candidates.get(r.candidateId)
     const terminal = !!c && !c.terminalRecorded && (outcome !== 'discarded' || !!c.turnedDown)
     // a published answer ends its candidate; a discarded speculation leaves it for the fallback
@@ -388,6 +417,7 @@ export class LatencyTracker {
       retries: r.attempts === undefined ? undefined : Math.max(0, r.attempts - 1),
       purpose: r.purpose,
       path: r.path,
+      requestKind: r.requestKind,
       fallbackOf: r.fallbackOf,
       outcome,
       discard: outcome === 'discarded' ? (r.discard ?? 'other') : undefined,
@@ -398,6 +428,8 @@ export class LatencyTracker {
       closeToPromotionMs: diff(r.promotedAt, closedAt),
       closeToFirstReadableMs: diff(r.firstReadableAt, closedAt),
       requestToFirstReadableMs: diff(r.firstReadableAt, r.startAt),
+      firstTextToFirstReadableMs: diff(r.firstReadableAt, r.firstTextAt),
+      requestToSettledMs: diff(settledAt, r.startAt),
       lastFinalToFirstReadableMs: diff(r.firstReadableAt, lastFinalAt),
       questionEndToFirstReadableLowerMs:
         c?.captureEndpoint?.status === 'valid' && r.firstReadableAt !== undefined
@@ -408,6 +440,7 @@ export class LatencyTracker {
           ? Math.ceil(r.firstReadableAt - c.captureEndpoint.lowerMs)
           : undefined,
       usage: r.usage,
+      usageReports: r.usageReports,
     }
   }
 

@@ -22,6 +22,24 @@ chat during a meeting was lost at Stop. **Supersedes the "memory only; no DB" de
 - Rejected: an opt-in per-meeting setting (the owner chose always-on; the note that prompted
   this was not predicted).
 
+## 2026-12-15 — Initial live answers run at low effort
+
+Owner decision (2026-12-15, ~10:42 AM CT): "Build B (low effort on live answers, measured
+quality tradeoff is OK)". Supersedes the 2026-11-09 "medium effort" for live answers only:
+Full automatic answers, Answer now, typed asks and Agent Chat text messages now send
+`effort: low` on the same configured answer model and budgets (1,200; chat 2,400). More
+detail and image answers (screen capture, attachments, chat with an image) keep the Full
+profile's medium; Smart, Points, next points, audience and the classifier were already low.
+Saved settings, the Full profile's model and budget, and the 600 ms endpoint are unchanged.
+The rule lives in one place, `answerBase` (suggestion-requests.ts); no toggle.
+
+Why: meeting 83 (v0.1.28, Full/Opus) measured a 6.7 s median request-to-readable, with
+about 5 s before the first text at medium. Low effort is not disabled thinking: the
+model-specific thinking policy in `claude.ts` is untouched. Condition: the validator checks
+answer quality and Enter-to-first-readable on the installed app against meeting 83
+(docs/plans/overlay-answer-speed.md); a request kind whose quality degrades goes back to
+medium on the owner's call.
+
 ## 2026-12-14 — Chat image attachments: main-owned, one call, never kept
 
 Plan `docs/plans/overlay-chat-unified.md` increment 2 (S6a/S7a).
