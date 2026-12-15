@@ -157,7 +157,7 @@ it('builds a code-aware capture request that carries the image once, without ret
   expect(req.userContent).not.toContain('cGl4') // the image is never inlined in the text
   expect(req.system).toBe('stable job') // nor in the cached system blocks
 })
-it('puts the typed question first when the screen was attached in the composer', () => {
+it('sends the composer message with an attached screen as private input only', () => {
   const image = { mediaType: 'image/jpeg' as const, base64: 'eA==' }
   const req = manualRequest(snap, settings, {
     meetingId: 1,
@@ -165,9 +165,12 @@ it('puts the typed question first when the screen was attached in the composer',
     text: " what's wrong here? ",
     image,
   })
-  expect(req.requestText).toBe("what's wrong here?")
+  expect(req.requestText).toBeUndefined()
   expect(req.userContent).toContain('Answer the typed request first')
-  expect(req.userContent).toContain("<typed-request>\nwhat's wrong here?\n</typed-request>")
+  expect(req.userContent).not.toContain("what's wrong here?")
+  expect(req.privateInput).toEqual({
+    tail: "<typed-request>\nwhat's wrong here?\n</typed-request>",
+  })
 })
 it('expands a capture answer from its saved text and says the screenshot was not kept', () => {
   const source: SuggestionGroundingRow = {
@@ -250,10 +253,12 @@ const EVIDENCE = '\n\nHistorical same-job evidence\n[transcript: Kickoff · 2026
 
 it('a typed request waits for its past-meeting evidence, then starts with it and records it', () => {
   let dispatch: (evidence: string) => void = () => undefined
-  const typedEvidence = vi.fn((_text: string, d: (evidence: string) => void) => {
-    dispatch = d
-    return true
-  })
+  const typedEvidence = vi.fn(
+    (_text: string, d: (evidence: string, start: ManualAdmissionDeps['start']) => void) => {
+      dispatch = (evidence) => d(evidence, deps.start)
+      return true
+    },
+  )
   const deps = manualDeps({ typedEvidence })
   expect(admitManual(deps, snap, { meetingId: 1, kind: 'typed', text: 'about AS9' })).toEqual({
     accepted: true,
