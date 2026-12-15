@@ -85,7 +85,14 @@ describe('evaluateContinuing', () => {
   })
 })
 
-const okLayout = { primaryPanes: 2, transcriptSurfaces: 0, navigationReturnsToTyping: true }
+const okCompact = { primaryPanes: 2, transcriptSurfaces: 0, actionsReachable: true }
+const okLayout = {
+  primaryPanes: 2,
+  transcriptSurfaces: 0,
+  navigationReturnsToTyping: true,
+  contextAttachment: true,
+  compact: okCompact,
+}
 const okClear = { chipGone: true, goneMs: 5, staysGone: true }
 const shot = { arrived: true, ms: 8000, length: 120, screenshot: '09-advice.png' }
 const fullAdvice = { afterSteer: shot, afterClear: shot, afterExpiry: shot }
@@ -117,6 +124,37 @@ describe('evaluateOverall', () => {
       { ...okLayout, primaryPanes: 0 },
       { ...okLayout, transcriptSurfaces: 1 },
       undefined,
+    ]) {
+      const r = overall({ layout })
+      expect(r.verdict).toBe('FAIL')
+      expect(r.exitCode).toBe(2)
+    }
+  })
+  it('fails when return to typing is false, even with every other check positive', () => {
+    const r = overall({ layout: { ...okLayout, navigationReturnsToTyping: false } })
+    expect(r.verdict).toBe('FAIL')
+    expect(r.exitCode).toBe(2)
+    expect(r.failed).toEqual(['A answer navigation returns to typing'])
+  })
+  it('is INCOMPLETE when context attachment or compact size is unobserved', () => {
+    for (const [layout, name] of [
+      [{ ...okLayout, contextAttachment: null }, 'A context attachment from the chat pane'],
+      [
+        { ...okLayout, compact: null },
+        'A compact 280x230 size (2 panes, 0 transcript, actions reachable)',
+      ],
+    ] as const) {
+      const r = overall({ layout })
+      expect(r.verdict).toBe('INCOMPLETE')
+      expect(r.exitCode).toBe(3)
+      expect(r.open).toEqual([name])
+    }
+  })
+  it('fails when context attachment fails or the compact size is wrong', () => {
+    for (const layout of [
+      { ...okLayout, contextAttachment: false },
+      { ...okLayout, compact: { ...okCompact, primaryPanes: 1 } },
+      { ...okLayout, compact: { ...okCompact, actionsReachable: false } },
     ]) {
       const r = overall({ layout })
       expect(r.verdict).toBe('FAIL')

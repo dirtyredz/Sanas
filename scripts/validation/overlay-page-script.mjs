@@ -48,8 +48,29 @@ export const PAGE_SCRIPT = `(() => {
       const r = el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     },
-    layout() {
+    compact() {
+      const inView = (sel) => { const el = q(sel); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1 }
+      return {
+        viewport: window.innerWidth + 'x' + window.innerHeight,
+        ...this.layoutCounts(),
+        actionsReachable: inView('.overlay-composer textarea') && inView('.composer-send') && inView('[aria-label="Add note"]'),
+      }
+    },
+    rectByText(sel, text) {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === text)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    pinPopoverText() { const d = q('[aria-label="Pinned context"]'); return d ? d.innerText : null },
+    layoutCounts() {
       const shown = (sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+      return {
+        primaryPanes: shown('section[aria-label="Suggestions"], section[aria-label="Agent chat"]').length,
+        transcriptSurfaces: shown('[aria-label*="ranscript" i], [class*="transcript" i]').length,
+      }
+    },
+    layout() {
       const prev = q('[aria-label="Previous answer"]')
       if (prev && !prev.disabled) prev.click()
       const next = q('[aria-label="Next answer"]') || q('.new-answer')
@@ -57,8 +78,7 @@ export const PAGE_SCRIPT = `(() => {
       const ta = area()
       if (ta) ta.focus()
       return {
-        primaryPanes: shown('section[aria-label="Suggestions"], section[aria-label="Agent chat"]').length,
-        transcriptSurfaces: shown('[aria-label*="ranscript" i], [class*="transcript" i]').length,
+        ...this.layoutCounts(),
         navigationReturnsToTyping: !!ta && document.activeElement === ta,
       }
     },

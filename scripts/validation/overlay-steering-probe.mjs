@@ -176,6 +176,11 @@ async function main() {
     say(`New meeting: chip ${newMeeting.chipAbsent ? 'absent' : 'NOT confirmed absent'}.`)
   }
 
+  layout.contextAttachment = await attachContext()
+  say(`Context attachment (pin a note from the chat pane): ${layout.contextAttachment}`)
+  layout.compact = await compactSize()
+  say(`Compact 280x230: ${JSON.stringify(layout.compact)}`)
+
   const steering = evaluateSteering(runs)
   const continuing = evaluateContinuing({ chipShown, clear, expiry, newMeeting })
   const overall = evaluateOverall({ steering, continuing, layout, advice })
@@ -202,6 +207,57 @@ async function main() {
   say(`Overall: ${overall.verdict}. ${verdictText(overall)}`)
   page.close()
   return overall.exitCode
+}
+
+/** Pins a note through the chat pane's Add note control, checks it appears, then removes it.
+ *  true = attached, false = the control was present but the note never appeared, null = unobserved. */
+async function attachContext() {
+  const note = 'validation note'
+  try {
+    const open = await ev('window.__steer.rect("[aria-label=\\"Add note\\"]")')
+    if (!open) return null
+    await page.click(open.x, open.y)
+    if (!(await waitFor('!!document.querySelector(".pin-popover textarea")', 3000, 100)))
+      return false
+    await ev('document.querySelector(".pin-popover textarea").focus(), true')
+    await page.insertText(note)
+    await pause(300)
+    const pin = await ev('window.__steer.rectByText(".pin-popover button", "Pin note")')
+    if (!pin) return false
+    await page.click(pin.x, pin.y)
+    const attached = await waitFor(
+      `(window.__steer.pinPopoverText() || '').includes(${JSON.stringify(note)})`,
+      5000,
+      100,
+    )
+    const remove = await ev('window.__steer.rect("[aria-label^=\\"Remove pin\\"]")')
+    if (remove) await page.click(remove.x, remove.y)
+    await pause(500)
+    const done = await ev('window.__steer.rectByText(".pin-popover button", "Done")')
+    if (done) await page.click(done.x, done.y)
+    return attached
+  } catch {
+    return null
+  }
+}
+
+/** Resizes the overlay to the compact 280x230 through the app's own IPC, records panes, transcript
+ *  surfaces and whether the composer, Send and Add note stay reachable, then restores 380x460. */
+async function compactSize() {
+  try {
+    await ev('window.sanas.overlay.resize({ width: 280, height: 230 }).then(() => true)')
+    await pause(1000)
+    const state = await ev('window.__steer.compact()')
+    await shot('compact-280x230')
+    return state
+  } catch {
+    return null
+  } finally {
+    await ev('window.sanas.overlay.resize({ width: 380, height: 460 }).then(() => true)').catch(
+      () => {},
+    )
+    await pause(500)
+  }
 }
 
 async function clearChip() {
