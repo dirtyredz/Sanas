@@ -202,3 +202,52 @@ it('keeps meeting coverage exclusively in coach prompts and leaves speculative e
   expect(coach.userContent).toContain('Never introduce a technology')
   expect(coach.userContent).toContain('Shown suggestions are not spoken evidence')
 })
+
+describe('steering in requests', () => {
+  const steered = (revision: number, block: string): AssistSnapshot => ({
+    ...snapshot(),
+    steering: { revision, block },
+  })
+  const turn = {
+    text: 'What did the pilot cost?',
+    speaker: 1,
+    startMs: 0,
+  } as unknown as CompletedTurn
+
+  it('answers and next points carry the block as private input and the revision as a tag', () => {
+    const answer = answerRequest(steered(4, 'STEER: be brief'), settings, 'hotkey')
+    const coach = coachRequest(
+      steered(4, 'STEER: be brief'),
+      settings,
+      { excerpt: 'x', reason: 'long' },
+      () => true,
+    )
+    for (const req of [answer, coach]) {
+      expect(req.steeringRevision).toBe(4)
+      expect(req.privateInput).toEqual({ lead: 'STEER: be brief' })
+      expect(req.userContent).not.toContain('STEER')
+    }
+  })
+
+  it('an empty block keeps the revision but sends nothing private', () => {
+    const req = answerRequest(steered(5, ''), settings, 'ambient')
+    expect(req.steeringRevision).toBe(5)
+    expect(req).not.toHaveProperty('privateInput')
+  })
+
+  it('without steering a request is exactly what it was before', () => {
+    const req = answerRequest(snapshot(), settings, 'hotkey')
+    expect(req).not.toHaveProperty('steeringRevision')
+    expect(req).not.toHaveProperty('privateInput')
+    expect(promptMismatchCategories(req, answerRequest(snapshot(), settings, 'hotkey'))).toEqual([])
+  })
+
+  it('a speculation never matches a rebuild under another steering revision or block', () => {
+    const at = (snap: AssistSnapshot): SuggestionRequest =>
+      automaticAnswerRequest(snap, settings, turn, [turn])
+    expect(promptMismatchCategories(at(steered(1, 'a')), at(steered(1, 'a')))).toEqual([])
+    expect(promptMismatchCategories(at(steered(1, 'a')), at(steered(2, 'a')))).toEqual(['steering'])
+    expect(promptMismatchCategories(at(steered(1, 'a')), at(steered(1, 'b')))).toEqual(['steering'])
+    expect(promptMismatchCategories(at(snapshot()), at(steered(1, '')))).toEqual(['steering'])
+  })
+})
