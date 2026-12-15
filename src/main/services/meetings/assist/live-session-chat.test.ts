@@ -126,9 +126,18 @@ afterEach(() => {
   f.exports.length = 0
 })
 
-it('a Send with an attached screen: the message reaches the provider, never the stored row or export', async () => {
+it('a Send with an attached screen: question and steering reach the provider, never the stored row or export', async () => {
   const { session } = started()
   const PHRASE = 'kumquat-attached-91'
+  const INSTRUCTION = 'persimmon-instruction-47'
+  const PIN = 'quince-pin-58'
+  f.scripts.push({ deltas: ['**A**\n<<<REPLY>>>\nok'] })
+  session.sendChat(1, INSTRUCTION)
+  await flush()
+  session.chat.addPin(1, PIN)
+  f.requests.length = 0
+  f.stored.length = 0
+  f.broadcasts.length = 0
   const drafts = new CaptureDrafts(() => 'draft-1')
   const captures = new CaptureRequests({
     serialize: (fn) => fn(),
@@ -161,19 +170,23 @@ it('a Send with an attached screen: the message reaches the provider, never the 
 
   expect(f.requests).toHaveLength(1)
   expect(f.requests[0].userContent).toContain(PHRASE)
+  expect(f.requests[0].userContent).toContain(INSTRUCTION)
+  expect(f.requests[0].userContent).toContain(PIN)
   expect(f.requests[0].image).toEqual(image)
   expect(f.stored).toHaveLength(1)
   expect(f.stored[0]).toMatchObject({
     manualKind: 'capture',
     text: '**The build failed on step 3.**',
   })
-  expect(JSON.stringify(f.stored)).not.toContain(PHRASE)
-  expect(JSON.stringify(suggestionEvents())).not.toContain(PHRASE)
+  for (const secret of [PHRASE, INSTRUCTION, PIN]) {
+    expect(JSON.stringify(f.stored)).not.toContain(secret)
+    expect(JSON.stringify(suggestionEvents())).not.toContain(secret)
+  }
 
   await exportMeetingMarkdown(1)
   expect(f.exports).toHaveLength(1)
   expect(f.exports[0]).toContain('The build failed on step 3.')
-  expect(f.exports[0]).not.toContain(PHRASE)
+  for (const secret of [PHRASE, INSTRUCTION, PIN]) expect(f.exports[0]).not.toContain(secret)
   session.assistance.halt()
 })
 
