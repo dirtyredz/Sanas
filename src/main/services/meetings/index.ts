@@ -507,7 +507,7 @@ export function stopMeeting(): Promise<MeetingState> {
     if (endedId !== null) {
       setLiveMeeting(null) // released first: a failure below must not strand the lifecycle
       capture.meetingChanged() // composer drafts go with the meeting; a capture in flight is dropped
-      live.endChat() // chat and steering are meeting memory only
+      live.endChat() // the thread and steering end; stored chat messages stay with the meeting
       try {
         endMeeting(endedId)
       } catch (e) {

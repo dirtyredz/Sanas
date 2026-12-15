@@ -39,9 +39,10 @@ export interface AssistRequest {
   maxRetries?: number
   /** Streaming callback; omit for one-shot completions (e.g. summaries). */
   onDelta?: (text: string) => void
-  /** Best-effort usage report, at most once per call: on completion, or partial on
-   *  failure/cancellation when the provider saw some. Never sent anywhere; a throwing
-   *  callback cannot fail generation. */
+  /** Best-effort usage report, at most once per provider attempt: on completion, or partial
+   *  on failure/cancellation when the provider saw some. A budget retry is a second attempt
+   *  with its own report, so consumers add reports, never replace them. Never sent anywhere;
+   *  a throwing callback cannot fail generation. */
   onUsage?: (usage: ProviderUsage) => void
   /** Local transport evidence; never prompt content. */
   onTiming?: (event: ProviderTiming) => void

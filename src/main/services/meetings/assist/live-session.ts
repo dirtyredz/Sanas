@@ -22,6 +22,7 @@ import {
   type ManualRun,
 } from './manual/manual-requests'
 import { MeetingChat } from './chat/meeting-chat'
+import { createDbChatStore } from './chat/chat-store'
 import { sendChat, type ChatAttachment } from './chat/chat-requests'
 import type { ChatAdmission } from '@shared/live-controls/chat'
 import { getMeetingContext } from '../../../db/repos/meeting/meeting-context'
@@ -108,6 +109,7 @@ export class LiveSession {
         clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       },
       () => this.assistance.steeringChanged(),
+      createDbChatStore(() => Date.now()),
     )
     this.assistance = new LiveAssistance({
       coverage: this.answers,
