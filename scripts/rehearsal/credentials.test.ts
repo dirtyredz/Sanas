@@ -8,6 +8,8 @@ function run(body: string): string {
     'powershell.exe',
     [
       '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
       '-Command',
       `
     $ErrorActionPreference = 'Stop'
