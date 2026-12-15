@@ -15,7 +15,12 @@ import {
 import { LiveEvidence } from '../../history/live/live-evidence'
 import type { Admission, MeetingContext } from '@shared/live-controls/types'
 import type { AssistSnapshot, EvidenceHandle } from './suggestion/suggestion-requests'
-import { admitManual, type AssistInput, type ManualRun } from './manual/manual-requests'
+import {
+  admitManual,
+  type AssistInput,
+  type ManualAdmissionDeps,
+  type ManualRun,
+} from './manual/manual-requests'
 import { MeetingChat } from './chat/meeting-chat'
 import { sendChat, type ChatAttachment } from './chat/chat-requests'
 import type { ChatAdmission } from '@shared/live-controls/chat'
@@ -34,7 +39,7 @@ import { broadcast } from '../../../windows/broadcast'
 import { isLiveMeeting, liveMeetingId } from '../status/live-meeting'
 import { clearPostProcessing, markPostProcessing } from '../status/post-processing'
 import { LiveAssistance } from './automatic/live-assistance'
-import { SuggestionRunner } from './suggestion/suggestion-runner'
+import { SuggestionRunner, type LaneHold } from './suggestion/suggestion-runner'
 import { exchangeText } from './suggestion/source-pull'
 import { MeetingPrompts } from './meeting-prompts'
 import { observeLatency } from './latency/latency'
@@ -68,9 +73,11 @@ export class LiveSession {
     vocab: PastMeetingVocabulary
     evidence: LiveEvidence
   } | null = null
-  /** A typed or chat request waiting on past-meeting evidence: the hotkey lane reads busy
-   *  meanwhile. `dropped` tells its owner when it is cancelled instead of dispatched. */
-  private typedPending: { handle: EvidenceHandle; dropped?: () => void } | null = null
+  /** A typed or chat request waiting on past-meeting evidence. It holds the hotkey lane in the
+   *  runner from admission to dispatch, so Answer now and every other caller read it busy.
+   *  `dropped` tells its owner when it is cancelled instead of dispatched. */
+  private typedPending: { handle: EvidenceHandle; hold: LaneHold; dropped?: () => void } | null =
+    null
   /** The meeting's Agent Chat thread and steering; its snapshot steers every later request. */
   readonly chat: MeetingChat
 
@@ -194,7 +201,7 @@ export class LiveSession {
 
   /** True while no requested answer holds the hotkey lane (checked before a capture). */
   canRequest(): boolean {
-    return !this.typedPending && this.runner.canStart('hotkey')
+    return this.runner.canStart('hotkey')
   }
 
   request(input: AssistInput, run?: ManualRun): Admission {
@@ -231,31 +238,38 @@ export class LiveSession {
     this.chat.end()
   }
 
-  /** Searches past meetings for a typed or chat request (25 ms) and holds the lane until
-   *  `dispatch` runs, if the meeting and the lane are still the request's; otherwise `dropped`
-   *  runs. False when nothing is searched. */
+  /** Searches past meetings for a typed or chat request (25 ms), holding the hotkey lane until
+   *  `dispatch` starts on it, if the meeting is still the request's; otherwise `dropped` runs.
+   *  False when nothing is searched. */
   private typedEvidence(
     meetingId: number,
     text: string,
-    dispatch: (evidence: string) => void,
+    dispatch: (evidence: string, start: ManualAdmissionDeps['start']) => void,
     dropped?: () => void,
   ): boolean {
     const handle = this.retrieve(meetingId, text, false)
     if (!handle) return false
-    const pending = (this.typedPending = { handle, dropped })
+    const hold = this.runner.reserve('hotkey')
+    if (!hold) {
+      handle.cancel()
+      return false
+    }
+    const pending = (this.typedPending = { handle, hold, dropped })
     void handle.ready.then((evidence) => {
       if (this.typedPending !== pending) return
       this.typedPending = null
-      if (liveMeetingId() !== meetingId || !this.runner.canStart('hotkey')) {
-        console.warn('[sanas] typed request dropped: the meeting or the lane changed')
-        dropped?.()
-        return
-      }
       try {
-        dispatch(evidence)
+        if (liveMeetingId() !== meetingId) {
+          console.warn('[sanas] typed request dropped: the meeting changed')
+          dropped?.()
+          return
+        }
+        dispatch(evidence, (request, lifecycle) => this.runner.start(request, lifecycle, hold))
       } catch (e) {
         console.warn('[sanas] typed request failed to start:', e)
         dropped?.()
+      } finally {
+        hold.release()
       }
     })
     return true
@@ -264,6 +278,7 @@ export class LiveSession {
   private cancelTyped(): void {
     const pending = this.typedPending
     this.typedPending = null
+    pending?.hold.release()
     pending?.handle.cancel()
     pending?.dropped?.()
   }

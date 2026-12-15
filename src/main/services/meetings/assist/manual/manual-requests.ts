@@ -42,7 +42,8 @@ import { pullSources } from '../suggestion/source-pull'
 export interface CaptureInput {
   meetingId: number
   kind: 'capture'
-  /** The typed question when the screen was attached in the composer. */
+  /** The composer message sent with an attached screen. Like a chat message it reaches the
+   *  provider as private input only: never `requestText`, `promptWindow` or an export. */
   text?: string
   image: AssistImage
 }
@@ -80,9 +81,14 @@ export interface ManualAdmissionDeps {
   admitted(): void
   start(request: SuggestionRequest, lifecycle?: SuggestionLifecycle): SuggestionHandle | null
   /** A typed or chat request's past-meeting evidence: the caller searches, holds the lane and
-   *  calls `dispatch` once the evidence is frozen, or `dropped` when the request went stale.
-   *  False when nothing is searched, so the request starts at once. */
-  typedEvidence?(text: string, dispatch: (evidence: string) => void, dropped?: () => void): boolean
+   *  calls `dispatch` once the evidence is frozen, with a `start` that runs on the held lane,
+   *  or `dropped` when the request went stale. False when nothing is searched, so the request
+   *  starts at once. */
+  typedEvidence?(
+    text: string,
+    dispatch: (evidence: string, start: ManualAdmissionDeps['start']) => void,
+    dropped?: () => void,
+  ): boolean
 }
 
 /** A detail request may expand a screenshot answer, so it gets at least the capture budget
@@ -136,16 +142,17 @@ export function manualRequest(
       ...base,
       sourcePull: sources.sourcePull,
       image: input.image,
-      requestText: question || undefined,
       maxTokens: CAPTURE_MAX_TOKENS,
       // one explicit action, one provider call: a screenshot is never resent behind the
       // owner's back. This builder owns the decision; the provider just honours maxRetries.
       maxRetries: 0,
+      ...(question
+        ? { privateInput: { tail: '<typed-request>\n' + question + '\n</typed-request>' } }
+        : {}),
       userContent:
         (question ? TYPED_CAPTURE_INSTRUCTION : CAPTURE_INSTRUCTION) +
         '\n' +
         context +
-        (question ? '\n<typed-request>\n' + question + '\n</typed-request>' : '') +
         sources.context,
     }
   }
@@ -250,8 +257,8 @@ export function admitManual(
     (input.kind === 'typed' || input.kind === 'chat') &&
     deps.typedEvidence?.(
       input.text,
-      (evidence) => {
-        if (!deps.start(build(evidence), run.lifecycle)) run.dropped?.()
+      (evidence, start) => {
+        if (!start(build(evidence), run.lifecycle)) run.dropped?.()
       },
       run.dropped,
     )
