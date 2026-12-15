@@ -33,6 +33,7 @@ param(
   [int]$Port = 9333, [string]$AppPath
 )
 $ErrorActionPreference = 'Stop'
+# REAL-PROFILE: deliberately drives the owner's installed app on the real profile in a real meeting (a packaged build cannot be redirected).
 . (Join-Path $PSScriptRoot '../rehearsal/owner-run.ps1')
 Initialize-OwnerRun 'overlay-steering'
 

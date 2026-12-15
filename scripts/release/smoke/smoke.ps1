@@ -1,5 +1,6 @@
 param([int]$TimeoutSeconds = 60)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'profile-guard.ps1')
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $exe = Join-Path $root 'release/win-unpacked/Sanas.exe'
 $folder = Join-Path $root ('.tmp/smoke/' + [guid]::NewGuid().ToString('N'))
@@ -11,7 +12,7 @@ $resolvedUserData = [IO.Path]::GetFullPath($userData)
 if (-not $resolvedUserData.StartsWith($resolvedFolder, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid smoke userData path' }
 $process = New-Object System.Diagnostics.Process
 $process.StartInfo.FileName = $exe
-$process.StartInfo.Arguments = '--smoke --smoke-report="' + $report + '" --smoke-user-data="' + $userData + '"'
+$process.StartInfo.Arguments = Get-IsolatedSanasArguments $userData $report
 $process.StartInfo.UseShellExecute = $false
 $process.StartInfo.CreateNoWindow = $true
 $process.StartInfo.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden

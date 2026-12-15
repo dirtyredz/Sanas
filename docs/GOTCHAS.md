@@ -360,6 +360,14 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   `electron.exe out/main/index.js --dev-user-data=C:\...\.tmp\native\profile --remote-debugging-port=9333`.
   A different userData also means a separate single-instance lock, so it can run beside the
   installed app — but its global shortcuts then fail to register (the installed app owns them).
+- **A packaged Sanas ignores `--user-data-dir` and `--dev-user-data`: an "isolated" packaged launch opens
+  the owner's REAL profile** (`%APPDATA%sanas`). `configureUserData` (`src/main/lifecycle/user-data.ts`) uses the
+  real path unless `--smoke` + `--smoke-user-data=<dir>` (any build) or `--dev-user-data=<dir>` (unpackaged only)
+  is passed. On 2026-12-15 a v0.1.30 post-install check launched the installed exe with `--user-data-dir` and ran
+  the v17->v18 migration on the real DB. Isolate a packaged run only through
+  `scripts/release/smoke/profile-guard.ps1` (`Get-IsolatedSanasArguments` always redirects and refuses the real
+  profile); `profile-guard.test.ts` fails on any script using `--user-data-dir` or starting `Sanas.exe` without a
+  redirect (a deliberate real-profile run needs a `# REAL-PROFILE:` marker, as `overlay-steering.ps1` has).
 - **You cannot screenshot the overlay from the OS:** content protection omits it (a
   `CopyFromScreen` of its rectangle shows what is underneath). Use CDP
   `Page.captureScreenshot` on the `overlay.html` target. Electron's CDP has no `Browser`
