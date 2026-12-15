@@ -37,6 +37,7 @@ export const PAGE_SCRIPT = `(() => {
   window.__steer = {
     arm() { Object.assign(s, { t0: null, ackAt: null, sugAt: null, replyAt: null, replyLen: 0, armed: true, base: suggestion().sig, baseTurns: turnNodes().length }) },
     get() { return { ...s, complete: s.t0 !== null && s.ackAt !== null && s.sugAt !== null && s.replyAt !== null } },
+    suggestionState() { const sg = suggestion(); const box = q('.suggestion-content'); return { sig: sg.sig, readable: sg.readable, length: box ? box.innerText.trim().length : 0 } },
     live() { const ta = area(); return !!ta && !ta.disabled },
     idle() { const ta = area(); return !!ta && !ta.readOnly && !document.querySelector('.chat-thread .updating') },
     composerEmpty() { const ta = area(); return !!ta && ta.value === '' },

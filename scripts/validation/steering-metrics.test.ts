@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   evaluateContinuing,
+  evaluateOverall,
   evaluateSteering,
   formatMarkdown,
   median,
@@ -84,26 +85,99 @@ describe('evaluateContinuing', () => {
   })
 })
 
+const okLayout = { primaryPanes: 2, transcriptSurfaces: 0, navigationReturnsToTyping: true }
+const okClear = { chipGone: true, goneMs: 5, staysGone: true }
+const shot = { arrived: true, ms: 8000, length: 120, screenshot: '09-advice.png' }
+const fullAdvice = { afterSteer: shot, afterClear: shot, afterExpiry: shot }
+const fullContinuing = () =>
+  evaluateContinuing({
+    chipShown: [true, true],
+    clear: okClear,
+    expiry: { chipGone: true, elapsedMs: 121_000, staysGone: true },
+    newMeeting: { chipAbsent: true },
+  })
+const overall = (over: Record<string, unknown> = {}) =>
+  evaluateOverall({
+    steering: evaluateSteering(good),
+    continuing: fullContinuing(),
+    layout: okLayout,
+    advice: fullAdvice,
+    ...over,
+  })
+
+describe('evaluateOverall', () => {
+  it('passes only with every leg passing and advice evidence captured', () => {
+    const r = overall()
+    expect(r.verdict).toBe('PASS')
+    expect(r.exitCode).toBe(0)
+    expect(r.legs.at(-1)?.status).toBe('EVIDENCE CAPTURED (human review)')
+  })
+  it('fails a layout with zero visible panes or transcript surfaces', () => {
+    for (const layout of [
+      { ...okLayout, primaryPanes: 0 },
+      { ...okLayout, transcriptSurfaces: 1 },
+      undefined,
+    ]) {
+      const r = overall({ layout })
+      expect(r.verdict).toBe('FAIL')
+      expect(r.exitCode).toBe(2)
+    }
+  })
+  it('is INCOMPLETE, never PASS, when expiry or the new meeting was skipped', () => {
+    const continuing = evaluateContinuing({
+      chipShown: [true],
+      clear: okClear,
+      expiry: null,
+      newMeeting: { chipAbsent: false, notObserved: true },
+    })
+    const r = overall({ continuing, advice: { afterSteer: shot, afterClear: shot } })
+    expect(r.verdict).toBe('INCOMPLETE')
+    expect(r.exitCode).toBe(3)
+    expect(r.open).toEqual(['expiry auto-clears the chip', 'new meeting starts with no chip'])
+  })
+  it('is INCOMPLETE when no advice arrived after the steer, and FAIL beats INCOMPLETE', () => {
+    const r = overall({ advice: { ...fullAdvice, afterSteer: { arrived: false } } })
+    expect(r.verdict).toBe('INCOMPLETE')
+    expect(r.open).toContain('steering changes subsequent advice')
+    expect(overall({ advice: {}, layout: undefined }).verdict).toBe('FAIL')
+  })
+  it('fails when a steer reply is missing or the chip persists after Clear', () => {
+    const bad = [{ ...good[0], replyOk: false }, good[1], good[2]]
+    expect(overall({ steering: evaluateSteering(bad) }).verdict).toBe('FAIL')
+    const stale = evaluateContinuing({
+      chipShown: [true],
+      clear: { ...okClear, staysGone: false },
+      expiry: { chipGone: true, elapsedMs: 120_000, staysGone: true },
+      newMeeting: { chipAbsent: true },
+    })
+    expect(overall({ continuing: stale }).verdict).toBe('FAIL')
+  })
+})
+
 describe('formatMarkdown', () => {
-  it('renders runs, verdicts and the baseline', () => {
+  it('renders runs, legs, the verdict and the baseline', () => {
     const steering = evaluateSteering(good)
     const continuing = evaluateContinuing({
       chipShown: [true],
-      clear: { chipGone: true, goneMs: 5, staysGone: true },
+      clear: okClear,
       expiry: null,
       newMeeting: null,
     })
+    const advice = { afterSteer: shot, afterClear: shot }
     const md = formatMarkdown({
       startedAt: 't',
       runs: good,
       steering,
       continuing,
-      pass: true,
-      layout: { primaryPanes: 2, transcriptSurfaces: 0, navigationReturnsToTyping: true },
+      advice,
+      overall: evaluateOverall({ steering, continuing, layout: okLayout, advice }),
+      layout: okLayout,
     })
     expect(md).toContain('| 2 | 60 ms | 2900 ms | yes |')
     expect(md).toContain('capability absent')
-    expect(md).toContain('Overall: **PASS**')
+    expect(md).toContain('Overall: **INCOMPLETE**')
+    expect(md).toContain('expiry auto-clears the chip: SKIPPED')
+    expect(md).toContain('needs human review')
     expect(md).toContain('Not run: expiry, newMeeting')
   })
 })

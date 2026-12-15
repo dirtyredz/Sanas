@@ -5,7 +5,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, findTarget, pause } from './cdp-client.mjs'
 import { PAGE_SCRIPT } from './overlay-page-script.mjs'
-import { evaluateContinuing, evaluateSteering, formatMarkdown } from './steering-metrics.mjs'
+import {
+  evaluateContinuing,
+  evaluateOverall,
+  evaluateSteering,
+  formatMarkdown,
+  verdictText,
+} from './steering-metrics.mjs'
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -28,6 +34,26 @@ let page
 async function shot(name) {
   const file = `${String(++shots).padStart(2, '0')}-${name}.png`
   writeFileSync(join(outDir, file), await page.screenshot())
+  return file
+}
+
+/** The next AUTOMATIC suggestion (no steer is sent here): its arrival time, final text length and
+ *  a screenshot, for the owner to judge relevance. Waits up to 90 s while the owner keeps talking. */
+async function captureNextSuggestion(label) {
+  await waitFor('window.__steer.idle()', 30_000)
+  const base = (await ev('window.__steer.suggestionState()')).sig
+  say(`PROMPT: Keep talking; waiting up to 90 s for the next automatic suggestion (${label}).`)
+  const start = Date.now()
+  const arrived = await waitFor(
+    `(() => { const s = window.__steer.suggestionState(); return s.readable && s.sig !== ${JSON.stringify(base)} })()`,
+    90_000,
+    500,
+  )
+  if (!arrived) return { arrived: false }
+  const arrivedMs = Date.now() - start
+  await pause(4000) // let the streamed card settle before reading its length
+  const length = (await ev('window.__steer.suggestionState()')).length
+  return { arrived: true, ms: arrivedMs, length, screenshot: await shot(`advice-${label}`) }
 }
 const ev = (code) => page.evaluate(code)
 async function waitFor(code, timeoutMs, stepMs = 250) {
@@ -106,9 +132,13 @@ async function main() {
   const layout = await ev('window.__steer.layout()')
   await shot('two-pane-layout')
 
+  const advice = {}
+  advice.afterSteer = await captureNextSuggestion('after-steer')
+
   say('Checking Clear ...')
   const clear = await clearChip()
   await shot('after-clear')
+  advice.afterClear = await captureNextSuggestion('after-clear')
 
   let expiry = null
   if (!args['skip-expiry']) {
@@ -125,6 +155,7 @@ async function main() {
     }
     say(`Expiry: chip ${gone ? 'cleared' : 'STILL SHOWN'} after ${Math.round(elapsedMs / 1000)} s.`)
     await shot('after-expiry')
+    advice.afterExpiry = await captureNextSuggestion('after-expiry')
   }
 
   let newMeeting = null
@@ -147,6 +178,7 @@ async function main() {
 
   const steering = evaluateSteering(runs)
   const continuing = evaluateContinuing({ chipShown, clear, expiry, newMeeting })
+  const overall = evaluateOverall({ steering, continuing, layout, advice })
   const result = {
     startedAt: new Date().toISOString(),
     app: args['app-version'] || undefined,
@@ -161,16 +193,15 @@ async function main() {
     layout,
     steering,
     continuing,
-    pass: steering.pass && continuing.pass,
+    advice,
+    overall,
   }
   writeFileSync(join(outDir, 'results.json'), JSON.stringify(result, null, 2))
   writeFileSync(join(outDir, 'results.md'), formatMarkdown(result))
   say(`RESULTS: ${join(outDir, 'results.md')}`)
-  say(
-    `Overall: ${result.pass ? 'PASS' : 'FAIL'} (steering ${steering.pass ? 'PASS' : 'FAIL'}, continuing ${continuing.pass ? 'PASS' : 'FAIL'})`,
-  )
+  say(`Overall: ${overall.verdict}. ${verdictText(overall)}`)
   page.close()
-  return result.pass ? 0 : 2
+  return overall.exitCode
 }
 
 async function clearChip() {
