@@ -43,6 +43,12 @@ export function endedSince(rows, installUtc = INSTALL_UTC) {
   return rows.filter((r) => r.ended_at && r.started_at > installUtc).sort((a, b) => a.id - b.id)
 }
 
+/** The meetings to measure: the newest ended post-install meeting, or all of them when pooling. */
+export function pickMeetings(rows, installUtc = INSTALL_UTC, pool = false) {
+  const eligible = endedSince(rows, installUtc)
+  return pool ? eligible : eligible.slice(-1)
+}
+
 const isManual = (r) => r.kind === 'run' && r.path === 'manual' && r.purpose === 'answer'
 const isDone = (r) => r.outcome === 'done'
 const sumUsage = (runs) => {
@@ -81,7 +87,6 @@ export function summarizeMeeting(records) {
     (r) => r.kind === 'run' && r.classification === 'applies' && isDone(r) && r.path !== 'manual',
   )
   return {
-    runs: runs.length,
     manual: {
       total: manual.length,
       outcomes: Object.fromEntries(
@@ -97,7 +102,6 @@ export function summarizeMeeting(records) {
     nextPoint: distribution(nextPoints.map((r) => r.requestToFirstReadableMs)),
     automaticDelivered: {
       closeToFirstReadable: distribution(automatic.map((r) => r.closeToFirstReadableMs)),
-      requestToFirstReadable: distribution(automatic.map((r) => r.requestToFirstReadableMs)),
     },
     usage: sumUsage(runs),
   }
@@ -113,7 +117,6 @@ export function baselineFrom(records) {
     p90: d.p90,
     reportedMs: REPORTED_BASELINE_MS,
     deltaVsReportedMs: d.median === null ? null : d.median - REPORTED_BASELINE_MS,
-    chatOnlyAvailable: false,
   }
 }
 

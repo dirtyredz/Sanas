@@ -2,7 +2,7 @@
 .SYNOPSIS
 Compare answer speed in the installed Sanas app's latest real meeting with the meeting 83 baseline (read-only).
 .DESCRIPTION
-Copies the real profile's sanas.db (+ -wal/-shm) and main logs to <repo>\.tmp\answer-speed\<stamp>\ and reads only
+Copies the real profile's sanas.db (+ -wal/-shm) to ONE scratch folder <repo>\.tmp\answer-speed\<stamp>\ (main logs only once a meeting qualifies; deleted on exit) and reads only
 the copies; never writes the profile and never launches Sanas. Picks the newest ENDED meeting that started after the
 v0.1.30 install (12:20 PM CT 2026-12-15; the DB stores UTC, default 2026-12-15 18:20:00), takes its "[sanas] latency"
 records, and compares median/p90 ask-to-first-readable of manual answers (per request kind and pooled), the chat
