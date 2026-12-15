@@ -31,9 +31,9 @@ and pauses of at least two seconds; streaming behavior is unchanged.
 | Speculative automatic answers (all verdicts)     | ✅     | one neutral prompt built beside the classifier; promoted for all six accepted verdicts when nothing moved (2026-11-05)                                                                                                                                        |
 | Stage-timing evidence                            | ✅     | allowlisted per-candidate latency records and summary in the main log, rehearsal report and Mock; no text                                                                                                                                                     |
 | Always-on-top overlay window                     | ✅     | frameless, position/size memory, resize grips; requests current meeting state when opened                                                                                                                                                                     |
-| Answer-first overlay with workspace rail         | ✅     | Answer · Ask · Screen · Transcript · Context; answer preview + draggable divider above the rest (Slide retired 2026-11-04)                                                                                                                                    |
+| Two-pane overlay                                 | ✅     | Suggestions above Agent chat with a draggable divider. Transcript stays in the library.                                                                                                                                                                       |
 | Pause / resume hotkey (global)                   | ✅     | Ctrl+Shift+P (configurable): pauses a live meeting from main; while paused it asks the Sanas window to run its Resume, since only the renderer can reopen the mic (window may be minimised, not closed); 1 s repeat guard                                     |
-| Overlay local shortcuts                          | ✅     | while focused: Ctrl+1–3, 5, 6 workspaces (Ctrl+4 unbound since Slide was retired), Ctrl+, preferences, Esc back to Answer; listed in Settings → Hotkeys                                                                                                       |
+| Overlay local shortcuts                          | ✅     | Ctrl+1 Suggestions, Ctrl+2 Agent chat, Ctrl+3 capture, Ctrl+6 meeting context, Ctrl+, preferences. Escape closes a popover or releases focus.                                                                                                                 |
 | Overlay hidden from screen capture               | ✅     | always excluded from screen shares, screenshots and recordings; no toggle                                                                                                                                                                                     |
 | Deepgram auto-reconnect                          | ✅     | backoff, up to 30 seconds of unsent PCM replay with WAV-aligned timestamps; buffer overflow pauses                                                                                                                                                            |
 | Stalled-STT recovery                             | ✅     | 9 s without Results while audio flows retires the socket and reconnects; unsent audio replays; already handed-off lost text is not recoverable; long-silence behaviour awaits live check                                                                      |
@@ -125,13 +125,12 @@ meeting context (nonempty initial text or any applied revision, a later clear in
 merged meeting keeps that context history, placed at that part's time on the merged timeline.
 Two or more meetings with context are refused with a readable message.
 
-**Agent Chat (backend; the overlay UI lands in S5).** During a live or paused meeting the owner
+**Agent Chat.** During a live or paused meeting the owner
 can message the agent from the overlay. One answer comes back in two parts: a refreshed
 suggestion card and a conversational reply in the chat thread. The message then steers later
 suggestions for 120 s (shown with its expiry; Clear ends it early; a new message replaces it).
-Pinned notes (up to 2,000 characters together) steer until removed. A send while another
-requested answer runs is refused as busy and the composer keeps its text. Nothing of the chat is
-saved: it ends with the meeting. The browser preview (`npm run dev:web`, `dev/mock-chat.ts`) fakes
+Expand the steering chip for the full active text, pin count and time left. Pin the current suggestion or use Add note to write and remove pins (2,000 characters combined). Pins survive Clear until removed or the meeting ends. A send while another
+requested answer runs is refused as busy and the composer keeps its text. Chat ends with the meeting. Saved suggestions may reflect chat and pins. The browser preview (`npm run dev:web`, `dev/mock-chat.ts`) fakes
 the whole flow deterministically.
 
 ## Releases and updates

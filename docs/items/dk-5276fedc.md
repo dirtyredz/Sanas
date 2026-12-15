@@ -2,7 +2,7 @@
 id: dk-5276fedc
 type: task
 created: 2026-12-14
-status: wip
+status: done
 since: 2026-12-14
 area:
 priority: P2
