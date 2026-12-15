@@ -8,6 +8,7 @@ export function OverlayCaptureAction({
   answering,
   capturing,
   failed = false,
+  onCapture,
 }: {
   meetingId: number | null
   live: boolean
@@ -16,15 +17,18 @@ export function OverlayCaptureAction({
   capturing: boolean
   /** The last capture failed: the same action reads as a retry. */
   failed?: boolean
+  onCapture: () => void
 }): React.JSX.Element {
   return (
     <OverlayTip text="Capture the screen under the overlay and explain it">
       <OverlayButton
+        size="sm"
         variant="primary"
         className="capture-screen"
         busy={capturing}
         disabled={!live || meetingId === null || answering}
         onClick={() => {
+          onCapture()
           if (meetingId !== null) void window.sanas.screenCapture.capture(meetingId).catch(() => {})
         }}
       >

@@ -10,21 +10,19 @@ export function connectComposerActivation(bridge: ComposeBridge, activate: () =>
   return remove
 }
 
-/** The Ask shortcut's handshake, mounted above every workspace so it never depends on which
- *  view is showing. An activation opens Ask (via `open`) and focuses the textarea once it is
- *  mounted and available; until then the intent waits. */
+/** Keep a cold-start focus request until the composer is enabled. */
 export function useComposerActivation(
-  open: () => void,
+  close: () => void,
   input: React.RefObject<HTMLTextAreaElement | null>,
   available: boolean,
 ): void {
   const [pendingFocus, setPendingFocus] = useState(false)
-  const openRef = useRef(open)
-  openRef.current = open
+  const closePopoverRef = useRef(close)
+  closePopoverRef.current = close
   useEffect(
     () =>
       connectComposerActivation(window.sanas.overlay, () => {
-        openRef.current()
+        closePopoverRef.current()
         setPendingFocus(true)
       }),
     [],
