@@ -197,6 +197,12 @@ it('a Send with an attached screen: question and steering reach the provider, ne
   // the chat message itself is kept with the meeting (DECISIONS 2026-12-15); pins are not
   expect(f.exports[0]).toContain(INSTRUCTION)
   for (const secret of [PHRASE, PIN]) expect(f.exports[0]).not.toContain(secret)
+  // exactly the chat message, once: no steering block, no private attached-question text
+  expect(f.exports[0].split(INSTRUCTION)).toHaveLength(2)
+  for (const hidden of ['<owner-steering>', '<instruction>', '<pinned-notes>', 'eA=='])
+    expect(f.exports[0]).not.toContain(hidden)
+  expect(JSON.stringify(f.chatRows)).not.toContain(PHRASE)
+  expect(JSON.stringify(f.chatRows)).not.toContain(PIN)
   session.assistance.halt()
 })
 
@@ -240,6 +246,8 @@ it('a chat Send with an image: one call carries it, a later turn never does, not
   expect(durable).not.toContain('Build log')
   await exportMeetingMarkdown(1)
   expect(f.exports[0]).not.toContain(BASE64)
+  for (const hidden of ['<owner-steering>', '<instruction>'])
+    expect(f.exports[0]).not.toContain(hidden)
   expect(JSON.stringify(f.chatRows)).not.toContain(BASE64)
   expect(f.chatRows.map((r) => [r.turnId, r.role, r.text, r.attachment])).toEqual([
     [1, 'owner', `what broke in ${PHRASE}?`, { source: 'window', label: 'Build log' }],
