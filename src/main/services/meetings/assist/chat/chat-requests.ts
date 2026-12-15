@@ -48,10 +48,12 @@ export function sendChat(
   const { chat } = deps
   if (chat.activeMeeting() !== meetingId)
     return { accepted: false, reason: 'unavailable', message: 'This meeting is no longer active.' }
-  const text = message.trim() || (attachment ? ATTACHMENT_DEFAULT_REQUEST : '')
-  const turn = chat.propose(text, deps.now())
+  // an attachment sent alone asks the default question and steers nothing later
+  const steers = message.trim() !== '' || !attachment
+  const text = steers ? message.trim() : ATTACHMENT_DEFAULT_REQUEST
+  const turn = chat.propose(text, deps.now(), steers)
   if (attachment) turn.attachment = { source: attachment.source, label: attachment.label }
-  const run = new ChatRun(chat, meetingId, turn)
+  const run = new ChatRun(chat, meetingId, turn, steers)
   let admission: Admission
   try {
     admission = deps.admit(
@@ -60,7 +62,7 @@ export function sendChat(
         kind: 'chat',
         text,
         turnId: turn.id,
-        steering: chat.steering.preview(),
+        steering: steers ? chat.steering.preview() : chat.steering.snapshot(),
         exchanges: chat.promptExchanges(),
         ...(attachment ? { image: attachment.image } : {}),
       },
@@ -90,11 +92,12 @@ class ChatRun implements SuggestionSplit, SuggestionLifecycle {
     private readonly chat: MeetingChat,
     private readonly meetingId: number,
     private readonly turn: ChatTurn,
+    private readonly steers: boolean,
   ) {}
 
   commit(): void {
     this.committed = true
-    this.chat.commit(this.turn)
+    this.chat.commit(this.turn, this.steers)
   }
 
   push(delta: string): string {

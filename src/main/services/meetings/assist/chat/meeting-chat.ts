@@ -72,25 +72,29 @@ export class MeetingChat {
   }
 
   /** The turn a message would become, not yet in the thread: it joins only once its request is
-   *  admitted (`commit`), carrying the steering revision that commit will set. */
-  propose(ownerText: string, sentAt: number): ChatTurn {
+   *  admitted (`commit`), carrying the steering revision that commit will set. `steers` false
+   *  (an attachment sent with no text): the turn runs under the current steering and changes
+   *  none of it. */
+  propose(ownerText: string, sentAt: number, steers = true): ChatTurn {
     return {
       id: this.nextTurnId,
       ownerText,
       reply: '',
       status: 'streaming',
-      steeringRevision: this.steering.revision + 1,
+      steeringRevision: this.steering.revision + (steers ? 1 : 0),
       sentAt,
     }
   }
 
-  /** An admitted message joins the thread and becomes the active instruction. */
-  commit(turn: ChatTurn): void {
+  /** An admitted message joins the thread and, when it `steers`, becomes the active
+   *  instruction. */
+  commit(turn: ChatTurn, steers = true): void {
     if (turn.id !== this.nextTurnId) throw new Error('Chat turn committed out of order.')
     this.nextTurnId++
     this.turns.push({ ...turn })
     if (this.turns.length > CHAT_THREAD_MAX_TURNS) this.turns.shift()
     this.emit({ kind: 'turn', turn: { ...turn } })
+    if (!steers) return
     const revision = this.steering.set(turn.ownerText)
     if (revision !== turn.steeringRevision)
       throw new Error('Chat steering revision moved while the message was admitted.')

@@ -24,7 +24,7 @@ vi.mock('fs', async (importOriginal) => ({
 }))
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AssistRequest } from '../../assistant/types'
-import type { ChatEvent } from '@shared/live-controls/chat'
+import { ATTACHMENT_DEFAULT_REQUEST, type ChatEvent } from '@shared/live-controls/chat'
 import type { SuggestionEvent } from '@shared/types'
 import type { StoredSuggestion } from './suggestion/suggestion-runner'
 const f = vi.hoisted(() => ({
@@ -146,7 +146,8 @@ it('a Send with an attached screen: the message reaches the provider, never the 
   const image = { mediaType: 'image/png' as const, base64: 'eA==' }
   const draft = drafts.put(1, image, {
     thumbnail: '',
-    display: 'Display 1',
+    source: 'screen',
+    label: 'Display 1',
     width: 1,
     height: 1,
   })
@@ -174,6 +175,77 @@ it('a Send with an attached screen: the message reaches the provider, never the 
   expect(f.exports).toHaveLength(1)
   expect(f.exports[0]).toContain('The build failed on step 3.')
   expect(f.exports[0]).not.toContain(PHRASE)
+  session.assistance.halt()
+})
+
+it('a chat Send with an image: one call carries it, a later turn never does, nothing private kept', async () => {
+  const { session } = started()
+  const PHRASE = 'persimmon-chat-77'
+  const BASE64 = 'UNIQUEIMAGEBYTES123'
+  const attachment = {
+    image: { mediaType: 'image/png' as const, base64: BASE64 },
+    source: 'window' as const,
+    label: 'Build log',
+  }
+  f.scripts.push({ deltas: ['**Step 3 timed out.**\n<<<REPLY>>>\nThe log shows a timeout.'] })
+  expect(session.sendChat(1, `what broke in ${PHRASE}?`, attachment)).toMatchObject({
+    accepted: true,
+  })
+  await flush()
+  expect(f.requests).toHaveLength(1)
+  expect(f.requests[0]).toMatchObject({ image: attachment.image, maxRetries: 0 })
+  expect(f.requests[0].userContent).toContain(PHRASE)
+  expect(session.chat.snapshot(1).turns[0].attachment).toEqual({
+    source: 'window',
+    label: 'Build log',
+  })
+
+  f.scripts.push({ deltas: ['**B**\n<<<REPLY>>>\nsecond'] })
+  session.sendChat(1, 'and now?')
+  await flush()
+  session.request({ meetingId: 1, kind: 'typed', text: 'next?' })
+  await flush()
+  expect(f.requests).toHaveLength(3)
+  for (const later of f.requests.slice(1)) {
+    expect(later.image).toBeUndefined()
+    expect(JSON.stringify(later)).not.toContain(BASE64)
+  }
+
+  const durable = JSON.stringify([f.stored, suggestionEvents()])
+  expect(durable).not.toContain(PHRASE)
+  expect(durable).not.toContain(BASE64)
+  expect(durable).not.toContain('Build log')
+  await exportMeetingMarkdown(1)
+  expect(f.exports[0]).not.toContain(PHRASE)
+  expect(f.exports[0]).not.toContain(BASE64)
+  session.assistance.halt()
+})
+
+it('an image sent with no text asks the default question and steers nothing later', async () => {
+  const { session } = started()
+  f.scripts.push({ deltas: ['**A**\n<<<REPLY>>>\nfirst'] })
+  session.sendChat(1, 'keep it short')
+  await flush()
+  const revision = session.chat.snapshot(1).steering.revision
+  f.scripts.push({ deltas: ['**B**\n<<<REPLY>>>\nabout the image'] })
+  const image = { mediaType: 'image/png' as const, base64: 'eA==' }
+  session.sendChat(1, '  ', { image, source: 'clipboard', label: 'Pasted image' })
+  await flush()
+  expect(f.requests[1].userContent).toContain(ATTACHMENT_DEFAULT_REQUEST)
+  expect(f.requests[1].userContent).toContain('keep it short') // runs under current steering
+  const snap = session.chat.snapshot(1)
+  expect(snap.turns[1]).toMatchObject({
+    ownerText: ATTACHMENT_DEFAULT_REQUEST,
+    steeringRevision: revision,
+    status: 'done',
+  })
+  expect(snap.steering.revision).toBe(revision)
+  expect(snap.steering.instruction?.text).toBe('keep it short')
+
+  session.request({ meetingId: 1, kind: 'typed', text: 'what next?' })
+  await flush()
+  expect(f.requests[2].userContent).toContain('keep it short')
+  expect(f.requests[2].userContent).not.toContain(ATTACHMENT_DEFAULT_REQUEST)
   session.assistance.halt()
 })
 

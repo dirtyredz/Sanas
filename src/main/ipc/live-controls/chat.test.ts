@@ -87,3 +87,23 @@ it('forwards chat events to the overlay only, until unsubscribed', () => {
   teardown()
   expect(unsubscribe).toHaveBeenCalledOnce()
 })
+
+const TOKEN = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b'
+it('delegates an attachment-only send and returns an expired-attachment reply unchanged', async () => {
+  registerChatIpc()
+  await call(IPC.ChatSend, { meetingId: 4, text: '', attachmentToken: TOKEN })
+  expect(h.facade.sendChat).toHaveBeenCalledWith({ meetingId: 4, text: '', attachmentToken: TOKEN })
+  const expired = { accepted: false, reason: 'attachment-expired', message: 'Gone.' }
+  h.facade.sendChat.mockResolvedValueOnce(expired as never)
+  await expect(
+    call(IPC.ChatSend, { meetingId: 4, text: 'hi', attachmentToken: TOKEN }),
+  ).resolves.toBe(expired)
+})
+
+it('refuses a send with an attachment from a window that is not the overlay', () => {
+  registerChatIpc()
+  expect(() => call(IPC.ChatSend, { meetingId: 4, text: '', attachmentToken: TOKEN }, {})).toThrow(
+    /only available in the overlay/,
+  )
+  expect(h.facade.sendChat).not.toHaveBeenCalled()
+})
