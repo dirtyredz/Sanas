@@ -9,6 +9,7 @@ import {
 import {
   CAPTURE_DETAIL_NOTE,
   CAPTURE_INSTRUCTION,
+  CHAT_IMAGE_RULES,
   CAPTURE_MAX_TOKENS,
   TYPED_CAPTURE_INSTRUCTION,
 } from '../../../assistant/live-controls/capture-prompts'
@@ -57,6 +58,9 @@ export interface ChatInput {
   steering: SnapshotSteering
   /** Finished exchanges since the last Clear, oldest first (chat-prompts.ts selects). */
   exchanges: readonly ChatExchange[]
+  /** An image sent with this message (from a main-owned composer draft): it rides this one
+   *  provider call and is never stored or sent again. */
+  image?: AssistImage
 }
 export type AssistInput = ManualRequest | CaptureInput | ChatInput
 
@@ -92,7 +96,7 @@ export function manualRequest(
   source?: SuggestionGroundingRow,
   evidence = '',
 ): SuggestionRequest {
-  const base = answerBase(snap, settings, 'hotkey', input.kind === 'chat' ? 'typed' : input.kind)
+  const base = answerBase(snap, settings, 'hotkey', manualKind(input))
   const context = renderTranscriptWindow(snap.window, 12000, snap.names) + meetingContext(snap)
   if (input.kind === 'detail') {
     if (
@@ -160,8 +164,10 @@ export function manualRequest(
         ...(input.steering.block ? { lead: input.steering.block } : {}),
         tail: chatTail(input.text, input.exchanges),
       },
+      ...(input.image ? { image: input.image } : {}),
       userContent:
         CHAT_INSTRUCTION +
+        (input.image ? '\n' + CHAT_IMAGE_RULES : '') +
         '\n' +
         context +
         '\n' +
@@ -195,6 +201,13 @@ export function manualRequest(
       compactContract(snap.assistanceMode ?? 'interview') +
       sources.context,
   }
+}
+
+/** How the stored card is classed: a chat message is a typed answer, or a capture answer when
+ *  it carried an image (so More detail knows the image was not kept). */
+function manualKind(input: AssistInput): SuggestionRequest['manualKind'] {
+  if (input.kind !== 'chat') return input.kind
+  return input.image ? 'capture' : 'typed'
 }
 
 export function admitManual(

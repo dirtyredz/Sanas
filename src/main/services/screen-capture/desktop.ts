@@ -70,25 +70,33 @@ export async function captureDisplay<I extends EncodableImage>(
     width: Math.round(display.size.width * display.scaleFactor),
     height: Math.round(display.size.height * display.scaleFactor),
   }
+  const sources = await withDeadline(
+    deps.getSources({ types: ['screen'], thumbnailSize: fitSize(pixels, MAX_EDGE, MAX_AREA) }),
+    timeoutMs,
+    'Capturing the screen took too long — try again.',
+  )
+  const source = sources.find((s) => s.display_id === String(display.id))
+  if (!source) throw new Error("Couldn't find the overlay's screen to capture — try again.")
+  if (source.thumbnail.isEmpty())
+    throw new Error(
+      'Windows returned an empty capture (the screen may be locked or protected) — try again.',
+    )
+  return { image: source.thumbnail, display: displayLabel(display) }
+}
+
+/** Rejects with `message` when `work` has not settled within `timeoutMs`; a later result is
+ *  discarded. */
+export async function withDeadline<T>(
+  work: Promise<T>,
+  timeoutMs: number,
+  message: string,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error('Capturing the screen took too long — try again.')),
-      timeoutMs,
-    )
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs)
   })
   try {
-    const sources = await Promise.race([
-      deps.getSources({ types: ['screen'], thumbnailSize: fitSize(pixels, MAX_EDGE, MAX_AREA) }),
-      deadline,
-    ])
-    const source = sources.find((s) => s.display_id === String(display.id))
-    if (!source) throw new Error("Couldn't find the overlay's screen to capture — try again.")
-    if (source.thumbnail.isEmpty())
-      throw new Error(
-        'Windows returned an empty capture (the screen may be locked or protected) — try again.',
-      )
-    return { image: source.thumbnail, display: displayLabel(display) }
+    return await Promise.race([work, deadline])
   } finally {
     clearTimeout(timer)
   }

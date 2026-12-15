@@ -27,7 +27,7 @@ export function OverlayComposer({
       {attached && (
         <figure className="composer-attachment">
           <img src={attached.thumbnail} alt="Attached screen" />
-          <figcaption>{attached.display}</figcaption>
+          <figcaption>{attached.label}</figcaption>
           <OverlayButton
             size="sm"
             variant="quiet"

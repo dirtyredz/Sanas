@@ -1,4 +1,5 @@
 import {
+  ATTACHMENT_DEFAULT_REQUEST,
   CHAT_MESSAGE_MAX_CHARS,
   CHAT_PINS_MAX_CHARS,
   CHAT_THREAD_MAX_TURNS,
@@ -9,6 +10,7 @@ import {
   type SteeringView,
 } from '@shared/live-controls/chat'
 import type { SuggestionEvent } from '@shared/types'
+import type { MockDrafts } from './mock-screen-capture'
 
 type SanasApi = Window['sanas']
 type Body<E> = E extends ChatEvent ? Omit<E, 'meetingId' | 'seq'> : never
@@ -23,7 +25,11 @@ const CARD =
   '**Let’s start with ten seats on Monday. Can we review the results together on Friday?**\nI’ll send a one-page pilot plan this afternoon.'
 const STEP_MS = 150
 
-export function mockChat(getMeetingId: () => number | null, emit: (ev: SuggestionEvent) => void) {
+export function mockChat(
+  getMeetingId: () => number | null,
+  emit: (ev: SuggestionEvent) => void,
+  drafts?: MockDrafts,
+) {
   const listeners = new Set<(event: ChatEvent) => void>()
   let meetingId: number | null = null
   let seq = 0,
@@ -90,11 +96,18 @@ export function mockChat(getMeetingId: () => number | null, emit: (ev: Suggestio
       live(id)
       return { meetingId: id, seq, turns, steering }
     },
-    send: async ({ meetingId: id, text }) => {
-      const message = text.trim()
-      if (!message) throw new Error('Type a message first.')
-      if (message.length > CHAT_MESSAGE_MAX_CHARS)
+    send: async ({ meetingId: id, text, attachmentToken }) => {
+      const typed = text.trim()
+      if (!typed && !attachmentToken) throw new Error('Type a message first.')
+      if (typed.length > CHAT_MESSAGE_MAX_CHARS)
         throw new Error(`Text must be at most ${CHAT_MESSAGE_MAX_CHARS} characters.`)
+      const attachment = attachmentToken ? drafts?.get(id, attachmentToken) : undefined
+      if (attachmentToken && !attachment)
+        return {
+          accepted: false,
+          reason: 'attachment-expired',
+          message: 'The attachment is no longer available — attach it again or remove it.',
+        }
       if (id !== getMeetingId())
         return {
           accepted: false,
@@ -104,9 +117,12 @@ export function mockChat(getMeetingId: () => number | null, emit: (ev: Suggestio
       live(id)
       if (turns.some((t) => t.status === 'streaming'))
         return { accepted: false, reason: 'busy', message: 'Wait for the current reply first.' }
+      if (attachmentToken) drafts?.discard(id, attachmentToken)
+      const message = typed || ATTACHMENT_DEFAULT_REQUEST
       const suggestionId = ++cardSeq
       let turn: ChatTurn = {
         id: ++turnSeq,
+        ...(attachment ? { attachment } : {}),
         ownerText: message,
         reply: '',
         status: 'streaming',

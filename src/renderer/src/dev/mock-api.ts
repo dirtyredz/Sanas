@@ -41,7 +41,7 @@ import {
   transcriptListeners,
   type Listener,
 } from './mock-live-meeting'
-import { mockScreenCapture } from './mock-screen-capture'
+import { MockDrafts, mockScreenCapture } from './mock-screen-capture'
 import { mockUpdates } from './mock-updates'
 
 // Browser preview of the renderer WITHOUT Electron: `npm run dev:web` (plain Vite) serves
@@ -65,7 +65,8 @@ const jobResumes = new Map<number, MeetingResume>()
 const meetingResumes = new Map<number, MeetingResume>()
 
 const controls = mockLiveControls(() => getMeetingState().meetingId, emitSuggestion)
-const chat = mockChat(() => getMeetingState().meetingId, emitSuggestion)
+const drafts = new MockDrafts()
+const chat = mockChat(() => getMeetingState().meetingId, emitSuggestion, drafts)
 const api: SanasApi = {
   mockInterview: {
     setup: async () => ({
@@ -99,7 +100,7 @@ const api: SanasApi = {
   chat: chat.chat,
   // Presentation mode is retired: no recorded slide history in the preview.
   presentation: { getHistory: async () => ({ events: [], versions: {} }) },
-  screenCapture: mockScreenCapture(() => getMeetingState().meetingId, emitSuggestion),
+  screenCapture: mockScreenCapture(() => getMeetingState().meetingId, emitSuggestion, drafts),
   hotkeys: { getStatus: async () => [] },
   settings: {
     get: async () => settings,

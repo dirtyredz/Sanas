@@ -6,7 +6,8 @@ const view = (token: string): CaptureDraftView => ({
   meetingId: 1,
   token,
   thumbnail: 'data:image/png;base64,AA==',
-  display: 'Laptop (2560×1440)',
+  source: 'screen',
+  label: 'Laptop (2560×1440)',
   width: 1568,
   height: 882,
 })

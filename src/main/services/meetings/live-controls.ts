@@ -17,7 +17,7 @@ import { IPC } from '@shared/ipc'
 import { getMeetingContext, saveMeetingContext } from '../../db/repos/meeting/meeting-context'
 import { broadcast } from '../../windows/broadcast'
 import type { LiveSession } from './assist/live-session'
-import type { TypedQuestionWithScreen } from './assist/manual/capture-ports'
+import type { DraftSends } from './assist/manual/capture-ports'
 import { applyContext } from './context/session'
 import { isLiveMeeting, liveMeetingId } from './status/live-meeting'
 
@@ -25,7 +25,7 @@ interface LiveControlsDeps {
   serialize<T>(fn: () => Promise<T>): Promise<T>
   clockMs(): number
   live: LiveSession
-  captures: TypedQuestionWithScreen
+  captures: DraftSends
 }
 
 /** Thin facade for controls that act on the running meeting without owning its lifecycle. */
@@ -79,8 +79,19 @@ export function createLiveControls(deps: LiveControlsDeps): {
       }),
     // Agent Chat: each call names its meeting and fails for any meeting but the live one
     getChat: (meetingId) => chat.snapshot(meetingId),
-    sendChat: (request) =>
-      deps.serialize(async () => deps.live.sendChat(request.meetingId, request.text)),
+    sendChat: ({ meetingId, text, attachmentToken }) =>
+      deps.serialize(async () =>
+        // an attached image rides this message's one call; a stale token refuses the send
+        attachmentToken
+          ? deps.captures.withDraft(meetingId, attachmentToken, ({ image, view }) =>
+              deps.live.sendChat(meetingId, text, {
+                image,
+                source: view.source,
+                label: view.label,
+              }),
+            )
+          : deps.live.sendChat(meetingId, text),
+      ),
     clearSteering: (meetingId) => deps.serialize(async () => chat.clearSteering(meetingId)),
     addPin: (request) => deps.serialize(async () => chat.addPin(request.meetingId, request.text)),
     removePin: (request) =>

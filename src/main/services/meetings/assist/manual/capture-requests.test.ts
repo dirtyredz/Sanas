@@ -9,7 +9,8 @@ import type { AssistInput } from './manual-requests'
 const shot = (n = 1): AcquiredCapture => ({
   image: { mediaType: 'image/png', base64: `img${n}` },
   thumbnail: `data:image/png;base64,thumb${n}`,
-  display: 'Laptop (2560×1440)',
+  source: 'screen',
+  label: 'Laptop (2560×1440)',
   width: 1568,
   height: 882,
 })
@@ -82,7 +83,7 @@ describe('Capture screen', () => {
     const first = twice.coordinator.capture()
     await expect(twice.coordinator.capture()).resolves.toMatchObject({
       reason: 'busy',
-      message: 'A screen capture is already in progress.',
+      message: 'An attachment is already being prepared.',
     })
     expect(twice.acquire).toHaveBeenCalledOnce()
     twice.release()

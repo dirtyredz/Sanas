@@ -5,6 +5,7 @@ import {
   type ChatPinRequest,
   type ChatSendRequest,
 } from '@shared/live-controls/chat'
+import { requireCaptureToken } from '../screen-capture/screen-capture-validation'
 import { requireId } from '../validate'
 
 // Agent Chat payloads from the overlay. Each is rebuilt field by field, so extra properties
@@ -24,12 +25,18 @@ function boundedText(value: unknown, max: number, empty: string): string {
   return trimmed
 }
 
+/** Text is required unless an attachment is sent (then it may be empty). */
 export function requireChatSend(raw: unknown): ChatSendRequest {
   const r = object(raw)
-  return {
-    meetingId: requireId(r.meetingId, 'meetingId'),
-    text: boundedText(r.text, CHAT_MESSAGE_MAX_CHARS, 'Type a message first.'),
-  }
+  const meetingId = requireId(r.meetingId, 'meetingId')
+  if (r.attachmentToken === undefined)
+    return { meetingId, text: boundedText(r.text, CHAT_MESSAGE_MAX_CHARS, 'Type a message first.') }
+  const attachmentToken = requireCaptureToken(r.attachmentToken)
+  const text =
+    typeof r.text === 'string' && !r.text.trim()
+      ? ''
+      : boundedText(r.text, CHAT_MESSAGE_MAX_CHARS, 'Type a message first.')
+  return { meetingId, text, attachmentToken }
 }
 
 export function requireChatPin(raw: unknown): ChatPinRequest {
