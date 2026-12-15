@@ -183,9 +183,10 @@ sanas/
 │   │       ├── interviewer-app/            # offline-speech/caption/share/control entry
 │   │       ├── overlay-app/                # separate small overlay bundle
 │   │       │   ├── shell/                  # session composition, layout, header, status, preferences
-│   │       │   │   └── navigation/         # workspace reducer, local shortcuts, rail, compose handshake
+│   │       │   │   └── navigation/         # pane focus, popovers, compose handshake
 │   │       │   ├── suggestions/            # answer surface, history coordination, manual requests
-│   │       │   ├── workspaces/             # frame + secondary views (Screen, Transcript, Context)
+│   │       │   ├── chat/                   # Agent chat pane and tools
+│   │       │   │   ├── context/            # meeting context popover
 │   │       │   │   └── composer/           # Ask: draft state, submission, view
 │   │       │   ├── controls/               # overlay control wrappers and icons
 │   │       │   ├── layout/                 # opacity, divider ratio/drag, resize grips
@@ -354,16 +355,15 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `src/renderer/src/interviewer-app/` — local OS speech, captions and shares; no provider/network calls.
 - `src/renderer/src/overlay-app/` — deliberately small, separate overlay bundle; `no-native-popups.test.ts` scans every file under it for native tooltip/select/dialog UI that would leak into screen shares.
 - `src/renderer/src/overlay-app/shell/` — `OverlaySession` (composes every controller once), `OverlayShell` layout, header, persistent status, preferences popover, window state, Answer every question.
-- `src/renderer/src/overlay-app/shell/navigation/` — pure workspace reducer, local shortcut table/dispatch, the rail, and the compose readiness/focus handshake.
-- `src/renderer/src/overlay-app/suggestions/` — the answer surface (full and preview) with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
-- `src/renderer/src/overlay-app/workspaces/` — the frame that keeps secondary views mounted (`WorkspacePanel` + `Empty`; `OverlayWorkspaces` takes explicit slices, not the whole session) plus one file per view (`OverlayCapturePanel`, `OverlayTranscript`, `OverlayContext`).
-- `src/renderer/src/overlay-app/workspaces/composer/` — Ask: draft state, submission and view; kept as a folder because it has several files.
+- `src/renderer/src/overlay-app/shell/navigation/` — local shortcut dispatch, popover dismissal and the compose readiness/focus handshake.
+- `src/renderer/src/overlay-app/suggestions/` — the permanent Suggestions pane with its action row (`AnswerActions`: history, More detail, Back to source), history/reading coordination and manual-request (detail/audience) policy.
+- `src/renderer/src/overlay-app/chat/` — Agent chat, `composer/` for typed requests and screen drafts, `context/` for the meeting context popover.
 - `src/renderer/src/overlay-app/controls/` — the overlay's small control wrappers (button variants, in-DOM `OverlayTip` tooltip, labelled textarea, Open Sanas) and local icons; not a general component framework.
 - `src/renderer/src/overlay-app/layout/` — overlay opacity and divider-ratio persistence, divider drag/measurement, and the three resize grips.
 - `src/renderer/src/overlay-app/styles/` — the overlay's four CSS layers, imported in order by `overlay.css`: `overlay-controls` → `overlay-shell` → `overlay-panels` → `overlay-suggestions`.
-- `src/renderer/src/overlay-app/capture/` — Capture screen action, capture status subscription/helpers and the composer's screen-attachment state (hooks only; the Screen view lives in `workspaces/`).
+- `src/renderer/src/overlay-app/capture/` — Grab menu, Capture screen action, capture status subscription/helpers and the composer's screen-attachment state.
 - `src/renderer/src/audio/` — renderer capture and AudioWorklet downsampling.
-- `src/renderer/src/lib/` — shared renderer helpers and small shared components, grouped into the folders below (loose: `overlay-workspaces.ts` workspace names and the local shortcut table shared by the overlay and Settings → Hotkeys; `ipc-error.ts`, `glossary-input.ts`, `icons.tsx`, `SummaryMarkdown.tsx`).
+- `src/renderer/src/lib/` — shared renderer helpers and small shared components, grouped into the folders below (loose: `overlay-shortcuts.ts` for the local shortcut table shared by the overlay and Settings → Hotkeys; `ipc-error.ts`, `glossary-input.ts`, `icons.tsx`, `SummaryMarkdown.tsx`).
 - `src/renderer/src/lib/format/` — `format-time.ts` (clock/when), `speaker-label.ts`, `hotkey-label.ts`: pure label/format helpers.
 - `src/renderer/src/lib/meeting/` — live-meeting state: `meeting-state.ts` + `useMeetingState.ts` (reducer/hook), `useTranscript.ts`, `meeting-status.ts` (`describeMeetingStatus`: the one status wording for the app and overlay headers), `useJobHasResume.ts` (whether the selected job has a saved resume, Live's Interview default, stale-reply safe); the two folders below hold the rest.
 - `src/renderer/src/lib/meeting/context/` — `meeting-context-draft.ts` + `useMeetingContextDraft.ts` are the draft/apply/reload/conflict logic shared by the Live page's `MeetingContextEditor` and the overlay's Context; `meeting-context-state.ts`, `useMeetingContext.ts`.
@@ -439,8 +439,6 @@ a separate check, rather than ordinary Vitest loading of `better-sqlite3`.
 ## Structural debt
 
 - `db/repos/job/` holds 13 children and `renderer/src/app/jobs/` 11; grouping resume + reference doc under a job-documents parent is a deferred cleanup (not done).
-- `.workspace-body` / `.workspace-actions` sit in `overlay-app/styles/overlay-panels.css` while the
-  workspace frame is in `overlay-shell.css`.
 - The provider-neutral seam still carries Anthropic vocabulary: `ProviderTiming`'s `'policy'` variant
   (`assistant/types.ts`) names Anthropic's `effort` levels and `thinking` modes (`between_tools`). Widen
   it to opaque provider-tagged strings when a second `AssistantProvider` arrives; until then
@@ -451,9 +449,6 @@ a separate check, rather than ordinary Vitest loading of `better-sqlite3`.
   than reading `anthropicApiKey`/`anthropicWorkspaceId`, but model names (`nudgeModel`, `answerModel`,
   `classifierModel`) are still Anthropic ids; a second provider widens `AssistSettings`, not the coordinators.
 - `services/assistant/` has seven subfolders and one root file (`types.ts`); `live-controls/` could nest under `prompts/` if the root grows again. `meetings/` is grouped (records/, postprocess/) and `meetings/assist/` is split into automatic/, manual/, coach/, suggestion/ and latency/ (dk-c0cd0363).
-- `shell/` and `workspaces/` share tab/panel ids and `SecondaryWorkspace` through
-  `lib/overlay-workspaces.ts`; `OverlaySession` still imports the composer hook. Workspaces take
-  explicit slices, not the session model (dk-ac7c7c73).
 - `services/` has 10 children (platform integrations are grouped and transcript formatting lives in `turns/`); adding another sibling means nesting under an existing parent.
 - `src/shared/` has 8 domain folders plus three root contracts (`ipc.ts`, `types.ts`, `settings-limits.ts`) — the documented convention; a new domain becomes a folder, not a root file. `src/main/ipc/` is grouped by feature (jobs/, history/, live-controls/, mock-interview/, platform/, screen-capture/, shell/) with `index.ts` and `validate.ts` at the root.
 - `app/settings/sections/` holds 13 code files and is intentionally flat: one file per Settings section.
