@@ -526,19 +526,19 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 
 ## Overlay shell
 
+- **The overlay is a permanent two-pane split** (`OverlayShell`): Suggestions above the
+  divider, Agent chat (thread + composer) below. Both panes are always mounted and visible;
+  there are no workspaces or tabs to hide them. Context, pins, preferences, status and the
+  capture menu are popovers over the split.
 - **Overlay controllers live in `OverlaySession`, not in views.** Drafts, the screen attachment,
-  history selection and capture status must survive workspace switches, so their hooks are
-  composed once above the workspaces; a view that owns a subscription or a draft loses it
-  when hidden. Meeting-owned state resets on a meeting change, and async replies (typed send,
-  attach, More detail, audience) are dropped when they land after the meeting changed.
-- **Hidden workspaces are `inert` + `visibility: hidden`, not unmounted or `display: none`.**
-  That keeps drafts and scroll positions and removes them from the tab order. Focus cannot
-  land in an inert subtree, so the compose activation waits until Ask is active before
-  focusing the textarea.
+  history selection and capture status are composed once above both panes, so a popover or a
+  pane re-render never drops them. Meeting-owned state resets on a meeting change, and async
+  replies (chat send, attach, More detail, audience) are dropped when they land after the
+  meeting changed.
 - **`scrollbar-color`/`scrollbar-width` disable `::-webkit-scrollbar` styling in current
   Chromium** (and bring back arrow buttons). The overlay layer uses only the webkit pseudos.
-- **`overlayWhisperRatio` now means the answer preview's share above the divider.** The name
-  is kept for settings compatibility; it always meant "the answer's share".
+- **`overlayWhisperRatio` now means the Suggestions pane's share above the split divider.** The
+  name is kept for settings compatibility; it always meant "the answer's share".
 - **Vitest configures the `@shared` alias** (`vitest.config.ts`), so renderer tests may import
   runtime `@shared/...` modules directly; only Electron imports still need mocks.
 - **Open Sanas must not route or reload the main renderer.** The Live and Mock pages own
@@ -586,7 +586,7 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 - Composer activation may precede renderer startup: retain the intent until readiness. Passive reveals and streaming/context/navigation events never focus the window. Native Windows focus behavior still requires owner acceptance.
 - Screen capture: bounds are DIP (negative on monitors left/above the primary); encoding limits apply to the returned image's actual pixels, since Electron does not guarantee the requested thumbnail size. Match displays by `display_id`, never by source order. Windows can return an empty or black capture (locked desktop, protected content, remote session) while reporting access as granted: surface the failure, never disable overlay content protection as a workaround.
 - Dense 4K screens can be unreadable at the 1,568 px limit; the prompt asks the owner to enlarge and recapture instead of guessing.
-- A screen answer is stored as `manual_kind = 'typed'` with a `[Screen capture]` request-text marker (no schema change). Only `db/repos/` encodes/decodes it via `db/repos/suggestion/manual-kind.ts`; a raw SQL reader sees "typed".
+- A screen answer is stored as `manual_kind = 'typed'` with a `[Screen capture]` request-text marker (no schema change). Only `db/repos/` encodes/decodes it via `db/repos/suggestion/manual-kind.ts`; a raw SQL reader sees "typed". The composer message sent with an attached screen is private chat text: it reaches the provider as `privateInput` and is never in `request_text`, `prompt_window` or an export (the stored marker has no text after it).
 - Capture admission is checked before acquisition only. A requested answer that starts while a capture is being taken wins; the capture then reports busy. A composer send with a stale draft token is refused (`attachment-expired`), never sent as text alone.
 - v7 migration and repository behavior need disposable Electron-ABI checks; mocked unit tests do not establish SQLite foreign-key/rollback guarantees. See the live-controls plan for native acceptance assertions.
 
@@ -597,6 +597,14 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   (`suggestion/run-input.ts`), which the provider sees and the database never does. Validation
   errors in `ipc/live-controls/chat-validation.ts` never echo the text. A new chat path that
   builds a prompt must go through `run-input.ts`, not string-concatenate into `userContent`.
+- **Only a positively framed suggestion is a suggestion.** A chat completion's text before the
+  `<<<REPLY>>>` separator is published and stored; output without the separator is reply-only
+  (overlay thread, partial turn) and never reaches suggestion IPC or history. So a chat card
+  appears only once the separator arrives, not token by token.
+- **A typed or chat request waiting on past-meeting evidence holds the hotkey lane in the
+  runner** (`SuggestionRunner.reserve`), and its dispatch starts on that hold. Answer now,
+  capture and coaching see the lane busy meanwhile; do not add a second, session-side "pending"
+  check that other callers can miss.
 - **The steering revision never resets,** not even between meetings (one `LiveSession`, and so one
   `Steering`, lives for the whole app run; the browser mock matches). Code that compares revisions may assume a
   higher one is newer; resetting it to 0 would let a stale card pass as current.
