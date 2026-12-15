@@ -6,7 +6,6 @@ export const meetingChatSchema = `
   CREATE TABLE IF NOT EXISTS meeting_chat_messages (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
-    turn_id    INTEGER NOT NULL,
     role       TEXT NOT NULL CHECK (role IN ('owner', 'agent')),
     text       TEXT NOT NULL,
     created_at INTEGER NOT NULL,

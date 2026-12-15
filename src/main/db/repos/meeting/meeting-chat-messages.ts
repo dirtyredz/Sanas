@@ -3,7 +3,6 @@ import { CHAT_STORED_MAX_MESSAGES } from '@shared/live-controls/chat'
 import type { AttachmentSource } from '@shared/live-controls/capture'
 
 export interface ChatMessageRow {
-  turnId: number
   role: 'owner' | 'agent'
   text: string
   /** Epoch milliseconds. */
@@ -18,13 +17,12 @@ export interface ChatMessageRow {
 export function insertChatMessage(meetingId: number, row: ChatMessageRow): void {
   getDb()
     .prepare(
-      `INSERT INTO meeting_chat_messages (meeting_id, turn_id, role, text, created_at, status, attachment)
-       SELECT ?, ?, ?, ?, ?, ?, ?
+      `INSERT INTO meeting_chat_messages (meeting_id, role, text, created_at, status, attachment)
+       SELECT ?, ?, ?, ?, ?, ?
        WHERE (SELECT COUNT(*) FROM meeting_chat_messages WHERE meeting_id = ?) < ?`,
     )
     .run(
       meetingId,
-      row.turnId,
       row.role,
       row.text,
       row.createdAt,
@@ -38,7 +36,7 @@ export function insertChatMessage(meetingId: number, row: ChatMessageRow): void 
 export function listChatMessages(meetingId: number): ChatMessageRow[] {
   const rows = getDb()
     .prepare(
-      `SELECT turn_id AS turnId, role, text, created_at AS createdAt, status, attachment
+      `SELECT role, text, created_at AS createdAt, status, attachment
        FROM meeting_chat_messages WHERE meeting_id = ? ORDER BY created_at, id`,
     )
     .all(meetingId) as (Omit<ChatMessageRow, 'status' | 'attachment'> & {

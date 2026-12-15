@@ -162,7 +162,7 @@ class ChatRun implements SuggestionSplit, SuggestionLifecycle {
   }
 
   private publish(): void {
-    if (this.committed) this.chat.update(this.turn)
+    if (this.committed) this.chat.update(this.meetingId, this.turn)
   }
 }
 
