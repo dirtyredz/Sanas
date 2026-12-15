@@ -1,4 +1,4 @@
-import { BrowserWindow, screen, type Rectangle } from 'electron'
+import { BrowserWindow, screen, type Rectangle, type WebContents } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { OverlayResizeRequest } from '@shared/types'
 import { loadSettings, saveSettings } from '../config/settings'
@@ -98,6 +98,23 @@ function clampOpacity(o: number): number {
  *  capture uses it to pick the display under the overlay. */
 export function overlayBounds(): Rectangle | null {
   return overlay && !overlay.isDestroyed() ? overlay.getBounds() : null
+}
+
+/** True only for the overlay's own renderer: overlay-only commands (Agent Chat) refuse every
+ *  other window. */
+export function isOverlaySender(sender: WebContents): boolean {
+  return !!overlay && !overlay.isDestroyed() && overlay.webContents === sender
+}
+
+/** Sends to the overlay alone, if it exists. Never creates, shows or focuses it (passive
+ *  reveal and content protection stay as they are); a renderer being torn down is ignored. */
+export function sendToOverlay(channel: string, payload: unknown): void {
+  if (!overlay || overlay.isDestroyed()) return
+  try {
+    overlay.webContents.send(channel, payload)
+  } catch {
+    // renderer going away: it fetches a fresh snapshot when it comes back
+  }
 }
 
 /** Live-applies opacity when settings change (no-op if overlay not open). */

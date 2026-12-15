@@ -24,6 +24,7 @@ import {
 import { mockJobApplications } from './jobs/mock-job-applications'
 import { mockJobDeletion } from './jobs/mock-job-deletion'
 import { mockLiveControls } from './mock-live-controls'
+import { mockChat } from './mock-chat'
 import {
   emit,
   getMeetingState,
@@ -66,6 +67,7 @@ const jobResumes = new Map<number, MeetingResume>()
 const meetingResumes = new Map<number, MeetingResume>()
 
 const controls = mockLiveControls(() => getMeetingState().meetingId, emitSuggestion)
+const chat = mockChat(() => getMeetingState().meetingId, emitSuggestion)
 const api: SanasApi = {
   mockInterview: {
     setup: async () => ({
@@ -96,6 +98,7 @@ const api: SanasApi = {
   },
   updates: mockUpdates,
   meetingContext: controls.meetingContext,
+  chat: chat.chat,
   // Presentation mode is retired: no recorded slide history in the preview.
   presentation: { getHistory: async () => ({ events: [], versions: {} }) },
   screenCapture: mockScreenCapture(() => getMeetingState().meetingId, emitSuggestion),
@@ -140,7 +143,10 @@ const api: SanasApi = {
     },
     pause: async () => pauseScript(),
     resume: async (_channels) => resumeScript(),
-    stop: async () => stopScript(),
+    stop: async () => {
+      chat.reset()
+      return stopScript()
+    },
     pinSpeaker: async (speaker, isUser) => pinSpeaker(speaker, isUser),
     bindCapture: async () => true,
     onCaptureProbe: () => () => {},
@@ -370,7 +376,10 @@ export const mockDriver = {
   },
   transcript: (event: TranscriptEvent): void => emit(event),
   suggestion: emitSuggestion,
-  reset: (meetingId: number): void => controls.reset(meetingId, false),
+  reset: (meetingId: number): void => {
+    chat.reset()
+    controls.reset(meetingId, false)
+  },
 }
 
 /** Installs the mock as window.sanas, plus a silent microphone so "Start listening"
