@@ -55,4 +55,32 @@ describe('latency summary', () => {
     })
     expect(s).toMatchObject({ fallbacks: 1, missingUsage: 3, overflow: 2 })
   })
+
+  it('groups shown runs by request kind; legacy records are unknown', () => {
+    const run = (requestKind: LatencyRecord['requestKind'], ms: number): LatencyRecord =>
+      ({
+        kind: 'run',
+        classification: 'n/a',
+        requestKind,
+        outcome: 'done',
+        requestToFirstTextMs: ms,
+        firstTextToFirstReadableMs: 1_000,
+        requestToFirstReadableMs: ms + 1_000,
+      }) as LatencyRecord
+    const s = summarizeLatency([
+      run('chat', 4_000),
+      run('chat', 6_000),
+      { ...run('chat', 100), outcome: 'error' },
+      run(undefined, 2_000),
+    ])
+    expect(s.byRequestKind).toEqual({
+      chat: {
+        count: 2,
+        requestToFirstTextMs: 5_000,
+        firstTextToFirstReadableMs: 1_000,
+        requestToFirstReadableMs: 6_000,
+      },
+      unknown: expect.objectContaining({ count: 1, requestToFirstReadableMs: 3_000 }),
+    })
+  })
 })

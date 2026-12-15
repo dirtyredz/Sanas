@@ -38,6 +38,8 @@ export const STAGE_FIELDS = [
   'requestToFirstTextMs',
   'closeToPromotionMs',
   'requestToFirstReadableMs',
+  'firstTextToFirstReadableMs',
+  'requestToSettledMs',
   'closeToFirstReadableMs',
   'lastFinalToFirstReadableMs',
   'questionEndToFirstReadableLowerMs',
@@ -118,6 +120,21 @@ export function summarizeLatency(records: readonly LatencyRecord[], overflow = 0
     missingUsage: runs.filter((r) => !r.usage).length,
     partialUsage: runs.filter((r) => r.usage?.partial).length,
     byVerdictAndPath: groups,
+    /** Finished runs that showed, by what was asked; legacy records count as 'unknown'. */
+    byRequestKind: Object.fromEntries(
+      [...new Set(runs.map((r) => r.requestKind ?? 'unknown'))].map((k) => {
+        const g = runs.filter((r) => (r.requestKind ?? 'unknown') === k && r.outcome === 'done')
+        return [
+          k,
+          {
+            count: g.length,
+            requestToFirstTextMs: median(g.map((r) => r.requestToFirstTextMs)),
+            firstTextToFirstReadableMs: median(g.map((r) => r.firstTextToFirstReadableMs)),
+            requestToFirstReadableMs: median(g.map((r) => r.requestToFirstReadableMs)),
+          },
+        ]
+      }),
+    ),
   }
 }
 
