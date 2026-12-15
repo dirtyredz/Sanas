@@ -113,6 +113,12 @@ export function meetingContext(snap: AssistSnapshot, coach = false): string {
   return meetingContextBlock(snap.meetingText ?? '', coach)
 }
 
+/** Requests that deliberately trade speed for depth (More detail, an image answer) keep the
+ *  profile's effort. Every other answer is an initial live answer (automatic, Answer now,
+ *  typed or Agent Chat text) and runs at low effort on the same configured model (owner
+ *  decision 2026-12-15, docs/DECISIONS.md). Low effort is not disabled thinking (claude.ts). */
+const DELIBERATE_KINDS: ReadonlySet<string> = new Set(['detail', 'capture', 'attachment'])
+
 /** What every request on the answer lane shares: identity, model, grounding, lane and
  *  provider budget, but not the user turn. An automatic or Answer now request adds a
  *  transcript prompt; a manual request adds its own instruction. `manualKind` is a parameter,
@@ -137,7 +143,7 @@ export function answerBase(
     contextRevision: snap.contextRevision,
     // points/smart ambient output stays terse; full mode and hotkey answers get code room
     maxTokens: profile.maxTokens,
-    effort: profile.effort,
+    effort: manualKind && DELIBERATE_KINDS.has(manualKind) ? profile.effort : 'low',
     timeoutMs: suggestionTimeoutMs(trigger, profile.kind === 'full'),
     delivery: 'stream',
     allowNoop: trigger === 'ambient',

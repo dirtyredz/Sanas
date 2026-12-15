@@ -1,4 +1,4 @@
-import { effectiveProfile, observeRun } from '../../observation/run-observation'
+import { effectiveProfile, observeRun, requestKind } from '../../observation/run-observation'
 import type { LiveSuggestionTags, SuggestionMetadata } from '@shared/live-controls/types'
 import type { SuggestionEvent, SuggestionPurpose, SuggestionTrigger } from '@shared/types'
 import type { AssistantProvider, AssistImage } from '../../../assistant/types'
@@ -216,6 +216,7 @@ export class SuggestionRunner {
       trigger: req.trigger,
       spans: req.diagnosticTurns ?? [],
       effective: effectiveProfile(req),
+      requestKind: requestKind(req),
       ...(speculative ? { speculative: true } : {}),
       at: this.now(),
     })
