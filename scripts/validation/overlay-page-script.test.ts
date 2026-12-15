@@ -74,6 +74,88 @@ const layout = async (win: Record<string, unknown>) =>
     win.__steer as { layout: () => Promise<{ navigationSelectionChanged: boolean | null }> }
   ).layout()
 
+/** A page whose selected answer the test drives; `step` re-renders and runs the probe's frame
+ *  check at a given renderer time. */
+function steeringPage() {
+  let now = 0
+  const view = { id: '5', label: 'Whisper', text: 'an older automatic answer text' }
+  const textarea = { readOnly: false, disabled: false, value: '' }
+  let keydown: (e: unknown) => void = () => {}
+  let mutated: () => void = () => {}
+  const content = {
+    getAttribute: (n: string) => (n === 'data-answer-id' ? view.id : null),
+    get innerText() {
+      return view.text
+    },
+    querySelector: (s: string) =>
+      s.includes('.suggestion-label') ? { textContent: view.label } : null,
+  }
+  const doc = {
+    body: {},
+    querySelector: (s: string) =>
+      ({ '.overlay-composer textarea': textarea, '.suggestion-content': content })[s] ?? null,
+    querySelectorAll: (s: string) => (s.includes('data-answer-id') ? [content] : []),
+    addEventListener: (_: string, fn: (e: unknown) => void) => (keydown = fn),
+  }
+  const win: Record<string, unknown> = {}
+  new Function(
+    'window',
+    'document',
+    'requestAnimationFrame',
+    'MutationObserver',
+    'performance',
+    PAGE_SCRIPT,
+  )(
+    win,
+    doc,
+    (cb: (n: number) => void) => (cb(now), 0),
+    class {
+      constructor(cb: () => void) {
+        mutated = cb
+      }
+      observe() {}
+    },
+    { now: () => now },
+  )
+  const steer = win.__steer as {
+    arm: () => void
+    get: () => { t0: number | null; sugAt: number | null; answerId: number | null }
+  }
+  return {
+    steer,
+    enter: (at: number) => ((now = at), keydown({ key: 'Enter', target: textarea })),
+    step: (at: number, next: Partial<typeof view>) => {
+      now = at
+      Object.assign(view, next)
+      mutated()
+    },
+  }
+}
+
+describe('steering timing is tied to the Enter’s own answer id', () => {
+  it('ignores a concurrent automatic arrival and an unreadable start, then times its own answer', () => {
+    const p = steeringPage()
+    p.steer.arm()
+    p.enter(100)
+    p.step(300, { id: '6', label: 'Whisper', text: 'a new automatic whisper arriving now' })
+    expect(p.steer.get().sugAt).toBeNull()
+    p.step(500, { id: '7', label: 'Typed answer', text: 'Say' })
+    expect(p.steer.get()).toMatchObject({ sugAt: null, answerId: 7 })
+    p.step(700, { id: '8', label: 'Typed answer', text: 'a different requested answer here' })
+    expect(p.steer.get().sugAt).toBeNull()
+    p.step(900, { id: '7', label: 'Typed answer', text: 'Say we can move the rollout up a week' })
+    expect(p.steer.get()).toMatchObject({ t0: 100, sugAt: 900, answerId: 7 })
+  })
+  it('an answer that existed before arming never counts', () => {
+    const p = steeringPage()
+    p.step(0, { id: '9', label: 'Typed answer', text: 'an earlier typed answer, long enough' })
+    p.steer.arm()
+    p.enter(100)
+    p.step(400, { text: 'an earlier typed answer, long enough, now edited' })
+    expect(p.steer.get()).toMatchObject({ sugAt: null, answerId: null })
+  })
+})
+
 describe('overlay navigation evidence', () => {
   it('passes when the exact destination answer becomes selected', async () => {
     const { win } = setup()

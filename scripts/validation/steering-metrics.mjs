@@ -9,6 +9,10 @@ export const TARGETS = Object.freeze({
   expiryToleranceMs: 15_000,
 })
 
+/** The answer-speed goal (docs/plans/overlay-answer-speed.md), reported beside the verdict,
+ *  never part of it. */
+export const SPEED_GOAL_MS = 2000
+
 export const BASELINE =
   'capability absent at 2ca19be (no steering chat, chip, Clear or expiry; nothing measured)'
 
@@ -19,12 +23,17 @@ export function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-/** runs: [{ pendingAckMs, firstSuggestionMs, replyOk }] with null for a stage that never happened. */
+/** runs: [{ pendingAckMs, firstSuggestionMs, answerId, replyOk }] with null for a stage that
+ *  never happened. `firstSuggestionMs` is Enter to the first readable frame of that Enter's own
+ *  answer (`answerId`). `correlatedAnswers` counts runs timed against a distinct answer id. */
 export function evaluateSteering(runs) {
   const medianFirst = median(runs.map((r) => r.firstSuggestionMs))
   const acks = runs.map((r) => r.pendingAckMs)
   const maxAck = acks.every((v) => Number.isFinite(v)) && acks.length ? Math.max(...acks) : null
   const paired = runs.filter((r) => r.replyOk && Number.isFinite(r.firstSuggestionMs)).length
+  const timedIds = runs
+    .filter((r) => Number.isFinite(r.firstSuggestionMs) && r.answerId != null)
+    .map((r) => r.answerId)
   const checks = {
     medianFirstSuggestion: medianFirst !== null && medianFirst <= TARGETS.medianFirstSuggestionMs,
     pendingAck: maxAck !== null && maxAck <= TARGETS.maxPendingAckMs,
@@ -34,6 +43,8 @@ export function evaluateSteering(runs) {
     medianFirstSuggestionMs: medianFirst,
     maxPendingAckMs: maxAck,
     pairedReplies: paired,
+    correlatedAnswers: new Set(timedIds).size,
+    meetsSpeedGoal: medianFirst !== null && medianFirst <= SPEED_GOAL_MS,
     runs: runs.length,
     checks,
     pass: Object.values(checks).every(Boolean),
@@ -180,14 +191,16 @@ export function formatMarkdown(result) {
     '',
     '## B. Steering responsiveness',
     '',
-    '| Run | Pending ack | First changed suggestion | Paired reply |',
-    '| --- | --- | --- | --- |',
+    '| Run | Pending ack | First readable own answer | Answer id | Paired reply |',
+    '| --- | --- | --- | --- | --- |',
     ...result.runs.map(
       (r, i) =>
-        `| ${i + 1} | ${ms(r.pendingAckMs)} | ${ms(r.firstSuggestionMs)} | ${r.replyOk ? 'yes' : 'no'} |`,
+        `| ${i + 1} | ${ms(r.pendingAckMs)} | ${ms(r.firstSuggestionMs)} | ${r.answerId ?? 'none'} | ${r.replyOk ? 'yes' : 'no'} |`,
     ),
     '',
-    `- Median first changed suggestion: ${ms(steering.medianFirstSuggestionMs)} (target <= ${TARGETS.medianFirstSuggestionMs} ms): ${mark(steering.checks.medianFirstSuggestion)}`,
+    `- Median first readable own answer: ${ms(steering.medianFirstSuggestionMs)} (target <= ${TARGETS.medianFirstSuggestionMs} ms): ${mark(steering.checks.medianFirstSuggestion)}`,
+    `- Answers correlated to their own Enter: ${steering.correlatedAnswers}/${steering.runs}`,
+    `- Speed goal (informational, not part of the verdict): median <= ${SPEED_GOAL_MS} ms: ${steering.meetsSpeedGoal ? 'MET' : 'NOT MET'}`,
     `- Max pending acknowledgement: ${ms(steering.maxPendingAckMs)} (target <= ${TARGETS.maxPendingAckMs} ms): ${mark(steering.checks.pendingAck)}`,
     `- Paired agent replies: ${steering.pairedReplies}/${steering.runs} (target ${TARGETS.requiredPairedReplies}/${TARGETS.requiredPairedReplies}): ${mark(steering.checks.pairedReplies)}`,
     '- Relevance of each suggestion to the discussion is not machine-judged: read the screenshots.',

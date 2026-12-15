@@ -40,6 +40,24 @@ describe('evaluateSteering', () => {
       evaluateSteering([{ ...good[0], replyOk: false }, good[1], good[2]]).checks.pairedReplies,
     ).toBe(false)
   })
+  it('counts answers timed against distinct ids and reports the 2 s goal outside the verdict', () => {
+    const ids = good.map((g, i) => ({ ...g, answerId: 10 + i }))
+    const r = evaluateSteering(ids)
+    expect(r).toMatchObject({ correlatedAnswers: 3, meetsSpeedGoal: false, pass: true })
+    const dup = evaluateSteering([
+      ids[0],
+      { ...ids[1], answerId: 10 },
+      { ...ids[2], answerId: null },
+    ])
+    expect(dup.correlatedAnswers).toBe(1)
+    const fast = evaluateSteering(ids.map((g) => ({ ...g, firstSuggestionMs: 1500 })))
+    expect(fast.meetsSpeedGoal).toBe(true)
+    expect(Object.keys(fast.checks)).toEqual([
+      'medianFirstSuggestion',
+      'pendingAck',
+      'pairedReplies',
+    ])
+  })
   it('fails when a stage never happened', () => {
     const r = evaluateSteering([
       { pendingAckMs: null, firstSuggestionMs: null, replyOk: false },
@@ -229,7 +247,8 @@ describe('formatMarkdown', () => {
       overall: evaluateOverall({ steering, continuing, layout: okLayout, advice }),
       layout: okLayout,
     })
-    expect(md).toContain('| 2 | 60 ms | 2900 ms | yes |')
+    expect(md).toContain('| 2 | 60 ms | 2900 ms | none | yes |')
+    expect(md).toContain('Speed goal (informational, not part of the verdict)')
     expect(md).toContain('capability absent')
     expect(md).toContain('Overall: **INCOMPLETE**')
     expect(md).toContain('expiry auto-clears the chip: SKIPPED')

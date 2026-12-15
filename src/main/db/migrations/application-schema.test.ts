@@ -28,8 +28,8 @@ function link(jobId: number, applicationId: string): void {
 
 it('creates v13 on a fresh database', () => {
   database()
-  expect(schemaVersion).toBe(17)
-  expect(mock.db.pragma('user_version', { simple: true })).toBe(17)
+  expect(schemaVersion).toBe(18)
+  expect(mock.db.pragma('user_version', { simple: true })).toBe(18)
   const job = createJob('Acme').id
   link(job, 'acme-1')
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM job_applications').get()).toEqual({ n: 1 })
@@ -43,7 +43,7 @@ it('upgrades v12 without touching jobs or meetings', () => {
   const job = createJob('Acme').id
   sqlite.prepare('INSERT INTO meetings (job_id, title) VALUES (?, ?)').run(job, 'Old')
   runMigrations(mock.db)
-  expect(mock.db.pragma('user_version', { simple: true })).toBe(17)
+  expect(mock.db.pragma('user_version', { simple: true })).toBe(18)
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM meetings').get()).toEqual({ n: 1 })
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM job_applications').get()).toEqual({ n: 0 })
 })

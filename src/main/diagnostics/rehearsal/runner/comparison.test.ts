@@ -21,7 +21,7 @@ it('runs all matched requests through the canned rehearsal provider with effecti
     outcome: 'done',
     cacheObserved: 'unknown',
     timing: {
-      effective: { profile: 'full', model: 'claude-opus-5-5', maxTokens: 1200, effort: 'medium' },
+      effective: { profile: 'full', model: 'claude-opus-5-5', maxTokens: 1200, effort: 'low' },
     },
   })
   expect(report.samples[1]).toMatchObject({

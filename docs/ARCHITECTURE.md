@@ -466,13 +466,14 @@ token sends that exact image and consumes the draft on acceptance. Drafts drop o
 and renderer destruction. Status (`capturing`/`analyzing`/`failed`) is broadcast and also fetched on
 overlay mount. Screen answers persist as typed answers with a request-text marker (no schema change).
 
-### Agent Chat and steering (memory only)
+### Agent Chat and steering
 
 The overlay's Agent Chat is the composer's send path for text, an image or both. A message with
 text refreshes the suggestion card and steers later assistance for a while. An attachment-only send
 (empty text plus an attachment token) asks the default question under the current steering and
 does not change it. Typed capture (a typed question with an attached screen) is a separate entry
-point through the capture request. Nothing of chat is persisted.
+point through the capture request. The live thread and steering are memory only; the messages
+themselves are also stored as text (see Stored chat below).
 
 **IPC.** `ipc/live-controls/chat.ts` serves `chat.get/send/clearSteering/addPin/removePin` to
 the overlay window only (`isOverlaySender`); `chat-validation.ts` rebuilds each payload (positive
@@ -507,10 +508,18 @@ cancels buffered coaching, and Answer-now reuse requires a matching revision.
 contract and the steering block out of `promptWindow`, `requestText` and logs. A chat card is
 stored as `manual_kind = 'typed'` with no request text and the neutral `CHAT_INSTRUCTION` as its
 prompt, so More detail replays without the chat. Stop, a failed Start or a new meeting ends the
-chat (`LiveSession.endChat`) and the overlay receives `reset`. A chat send that carried an image
+thread and steering (`LiveSession.endChat`) and the overlay receives `reset`; the stored rows stay. A chat send that carried an image
 file or pasted image is stored as an attachment answer (typed plus an `[Attachment]` request-text
 marker), a screen or window grab as a screen answer; More detail on either says the image was not
 kept and asks the owner to attach it or capture again.
+
+**Stored chat.** `MeetingChat` takes a `ChatStore` (`chat/chat-store.ts`, database-backed in
+`LiveSession`): an admitted owner message is written at `commit`, the agent reply once when its
+turn settles (final text only; a reply still streaming when `end()` runs is written as `partial`).
+Rows live in `meeting_chat_messages` (v18: meeting id, turn id, role owner/agent, text, epoch ms,
+status, attachment metadata JSON; FK cascade, 400 rows per meeting). Attachment bytes never reach
+it. `records/export.ts` adds them as an `## Agent Chat` section (`export-chat.ts`); a merge moves
+them to the kept meeting.
 
 ## Release and update boundary
 

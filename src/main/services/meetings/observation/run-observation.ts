@@ -15,6 +15,29 @@ export interface EffectiveProfile {
   effort: 'low' | 'medium' | 'high'
 }
 
+/** What the owner (or the meeting) asked for, as evidence vocabulary: an Agent Chat message is
+ *  'chat' (or 'chat-image' with an image) even though its stored card is a typed answer. */
+export type RequestKind =
+  | 'automatic'
+  | 'next-point'
+  | 'answer-now'
+  | 'chat'
+  | 'chat-image'
+  | 'typed'
+  | 'capture'
+  | 'attachment'
+  | 'detail'
+  | 'audience'
+
+export function requestKind(
+  req: Pick<SuggestionRequest, 'purpose' | 'trigger' | 'manualKind' | 'chatTurnId'>,
+): RequestKind {
+  if (req.purpose === 'next-point') return 'next-point'
+  if (req.trigger === 'ambient') return 'automatic'
+  if (req.chatTurnId !== undefined) return req.manualKind === 'typed' ? 'chat' : 'chat-image'
+  return req.manualKind ?? 'answer-now'
+}
+
 // `at` is the runner's monotonic clock where the event happened (latency evidence). The
 // 'visible' event carries broadcast text: consumers must not serialize it wholesale.
 export type RunObservation =
@@ -29,6 +52,7 @@ export type RunObservation =
       speculative?: boolean
       at: number
       effective?: EffectiveProfile
+      requestKind?: RequestKind
     }
   | { kind: 'visible'; event: SuggestionEvent }
   /** The provider's first non-empty text, shown or not (held no-op prefix, speculation). */
@@ -37,7 +61,8 @@ export type RunObservation =
    *  delimiters alone). Main broadcast is a proxy for visibility, not renderer paint. */
   | { kind: 'first-readable'; id: number; meetingId: number; at: number }
   | { kind: 'promoted'; id: number; meetingId: number; at: number }
-  /** Provider usage for the run, partial when it did not complete. */
+  /** Provider usage for one attempt of the run, partial when it did not complete. A budget
+   *  retry reports its second attempt separately (assistant/provider/claude.ts). */
   | { kind: 'usage'; id: number; meetingId: number; usage: ProviderUsage }
   | { kind: 'provider'; id: number; meetingId: number; timing: ProviderTiming }
   | {
