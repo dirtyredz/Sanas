@@ -1,6 +1,7 @@
 param([switch]$DryRun)
 . (Join-Path $PSScriptRoot '../../owner/owner-run.ps1')
 . (Join-Path $PSScriptRoot 'install-version.ps1')
+. (Join-Path $PSScriptRoot 'backup-retention.ps1')
 function Assert-SanasExited {
   $active = @(Get-CimInstance Win32_Process | Where-Object {
     $_.Name -ieq 'Sanas.exe' -or
@@ -23,6 +24,7 @@ Invoke-OwnerRun 'install-latest' {
   if ($LASTEXITCODE -ne 0) { throw 'Installer metadata verification failed.' }
   Assert-SanasExited
   $source = Join-Path $env:APPDATA 'sanas'
+  $verifiedBackup = $null
   if (Test-Path -LiteralPath $source) {
     if ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'User data root is a reparse point; backup needs manual inspection.' }
     $backup = Join-Path $env:APPDATA ('sanas-backups/' + [guid]::NewGuid().ToString('N'))
@@ -47,6 +49,7 @@ Invoke-OwnerRun 'install-latest' {
     }
     ConvertTo-Json -InputObject $manifest -Depth 3 | Set-Content -LiteralPath ($backup + '.manifest.json')
     Write-OwnerLog "Verified cold backup: $backup"
+    $verifiedBackup = $backup
   }
   Assert-SanasExited
   $installer = Join-Path $folder "Sanas-$version-x64-Setup.exe"
@@ -56,5 +59,12 @@ Invoke-OwnerRun 'install-latest' {
   if (-not (Test-Path -LiteralPath $installed)) { throw 'Installed executable not found at expected per-user path.' }
   $installedVersion = (Get-Item -LiteralPath $installed).VersionInfo.ProductVersion
   if (-not (Test-SanasInstalledVersion -InstalledVersion $installedVersion -ReleaseVersion $version)) { throw 'Installed version mismatch.' }
+  if ($verifiedBackup) {
+    try {
+      Remove-OldSanasBackups -Current $verifiedBackup -ProfileRoot ([Environment]::GetFolderPath('UserProfile'))
+    } catch {
+      Write-OwnerLog 'Backup retention incomplete. Inspect sanas-backups manually.'
+    }
+  }
   Write-OwnerLog "Installed $version. Launch Sanas and confirm existing jobs, meetings, transcripts and recordings."
 }

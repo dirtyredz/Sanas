@@ -215,7 +215,7 @@ sanas/
 ├── scripts/                                # repository, release and owner-operation tooling
 │   ├── release/                            # release tooling by responsibility
 │   │   ├── publish/                        # version, assets, GitHub client, publish, package-check, start.ps1 + tests
-│   │   ├── install/                        # install-latest/-version .ps1, validate-download.mjs
+│   │   ├── install/                        # owner install, backup retention and download validation
 │   │   └── smoke/                          # packaged smoke.ps1
 │   ├── ci/                                 # run-store.mjs (ANU per-run file hand-off between jobs) + test
 │   ├── git-hooks/                          # prepare-time hook installer + pre-commit.sh
@@ -389,7 +389,7 @@ are deliberately not homes. `src/main/` is a home only for the process entry (`i
 - `scripts/` — repository tooling plus release and owner-operation entry points.
 - `scripts/release/publish/` — `repo.mjs` (the one derivation of the GitHub owner/repo from `electron-builder.yml`; `Get-ReleaseRepo` in `owner/owner-run.ps1` shells to it), versioning, asset inventory, GitHub client, publication, package check and the owner-run `start.ps1` dispatch.
 - `scripts/owner/constellation-notes-cleanup.{ps1,cjs}` — show-only owner step: reads a COPY of the live DB, writes `.tmp/a2/notes-cleanup-diff.md` + `notes-archive.md` for the job 3 always-on Notes/Talking points cleanup; `-Apply` (guarded, backs up first) is the only write path.
-- `scripts/release/install/` — owner-run `install-latest.ps1`/`install-version.ps1` and `validate-download.mjs` (imports `../publish/assets.mjs`).
+- `scripts/release/install/` — owner-run `install-latest.ps1`, version checks, `backup-retention.ps1` and `validate-download.mjs` (imports `../publish/assets.mjs`).
 - `scripts/release/smoke/` — owner/CI-run packaged `smoke.ps1` and `smoke.test.ts` (guards against hardcoded schema versions), plus `profile-guard.ps1` (the only way a script isolates a packaged launch; refuses the real profile) and `profile-guard.test.ts` (fails on `--user-data-dir` or a `Sanas.exe` launch with no redirect). Contract: `diagnostics/smoke.ts` reports `expectedSchemaVersion` from `db/migrations`, and `smoke.ps1` compares `schemaVersion` against it, so the two change together.
 - `scripts/git-hooks/` — `install.mjs` (wired to `npm run prepare`; copies hook sources into git's hooks dir, runs from any cwd), `pre-commit.sh` (lint-staged + full typecheck gate) and `install.test.ts`.
 - `scripts/validation/` — owner-run `overlay-steering.ps1` (dry-run default; `-Run` relaunches the INSTALLED app with a loopback debug port during a real meeting and measures steering latency, Clear/expiry/new-meeting and the two-pane workflow) calling `overlay-steering-probe.mjs` (flow), `overlay-page-script.mjs` (in-page frame-aligned timers), `cdp-client.mjs` and pure `steering-metrics.mjs` (+ test). Results land in `.tmp/owner-runs/overlay-steering-<stamp>/`. `answer-speed-compare.ps1` (+ `.mjs` IO, pure `answer-speed-metrics.mjs` + test) is read-only: copies the real profile DB and logs to `.tmp/answer-speed/`, reports the newest ended post-install meeting's manual ask-to-first-readable against the meeting 83 baseline; `-DryRun`, `-WaitForMeetingEnd -TimeoutMinutes N`.

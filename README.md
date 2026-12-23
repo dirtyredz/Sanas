@@ -80,7 +80,9 @@ pwsh -NoProfile -File scripts/release/install/install-latest.ps1
 
 The script verifies installer hashes/metadata, cold-copies the complete APPDATA/sanas directory
 (including settings, recordings and WAL/SHM) into a unique APPDATA/sanas-backups directory, verifies
-its hash manifest, installs and checks the executable version. Dry runs only write logs. Launch
+its hash manifest, installs and checks the executable version. After both checks pass it keeps the
+three newest complete backups by sibling manifest write time. The current backup, ties at the cutoff
+and incomplete or ambiguous pairs are preserved. Dry runs only write logs. Launch
 Sanas and confirm existing jobs, meetings, transcripts and playable recordings; no import is needed.
 Unsigned installers may show SmartScreen warnings. Do not share backups: they contain private data.
 
