@@ -637,6 +637,9 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   --smoke really opens SQLite, probes a row and checks integrity in a unique temporary userData. It
   skips the instance lock, windows, settings, providers, audio, retention and updater. Only its temp
   directory is removed; reports remain under the worktree .tmp/smoke directory.
+- Install backup manifests are siblings of the 32-hex directories under the profile's
+  `AppData/Roaming/sanas-backups`. Retention skips redirected roots and reparse points.
+  Migration and job-deletion copies live separately in `sanas/backups`.
 - Unsigned installers can trigger SmartScreen. Update SHA-512 integrity is not publisher identity;
   win.verifyUpdateCodeSignature is false explicitly. No tokens ship in the public updater feed.
 - Restart is explicit and blocked by live/paused meetings or any background meeting write. Ordinary

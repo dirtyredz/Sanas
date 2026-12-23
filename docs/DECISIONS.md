@@ -2,6 +2,13 @@
 
 _Design/architecture decisions, newest first. Why we chose what we chose, and what we rejected._
 
+## 2026-12-22 — Keep three complete install backups
+
+Full profile copies include recordings and can fill the drive. After verifying both the new copy
+and installed version, keep the newest three complete pairs plus the current copy and cutoff ties.
+The writer hashes the new copy. Retention checks older manifests for SHA-256 format and exact file
+membership without rereading every recording.
+
 ## 2026-12-15 — Agent Chat messages are kept with the meeting (text only)
 
 Owner ruling 2026-12-15 ("yeah lets save those chat/notes"; Docket dk-60890dc0): a note left in the
