@@ -381,6 +381,10 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 
 ## APIs
 
+- An Anthropic SDK error's `message` is the HTTP status plus the raw response body (a mid-stream
+  error has the body and `type` but no status). Never send it to a renderer: map it with
+  `assistant/provider/user-error-message.ts` and log the original (dk-2a9e3f26).
+
 - **Anthropic request options reject unusable values even when they look absent.** In particular,
   passing `timeout: undefined` fails with "timeout must be an integer". The provider seam's
   `requestOptions` includes `timeout` only for a finite positive value and rounds it to an integer;
