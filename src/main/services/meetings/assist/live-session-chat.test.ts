@@ -464,7 +464,7 @@ it('a provider failure ends the turn failed, or partial when reply text already 
   await flush()
   expect(session.chat.snapshot(1).turns[0]).toMatchObject({
     status: 'failed',
-    notice: 'overloaded',
+    notice: 'Could not get an answer — try again.',
   })
 
   f.scripts.push({ deltas: ['**A**\n<<<REPLY>>>\nhalf a'], fail: 'connection lost' })
@@ -474,7 +474,7 @@ it('a provider failure ends the turn failed, or partial when reply text already 
   expect(session.chat.snapshot(1).turns[1]).toMatchObject({
     status: 'partial',
     reply: 'half a',
-    notice: expect.stringContaining('connection lost'),
+    notice: 'The reply was cut off: Could not get an answer — try again.',
   })
   expect(f.stored).toEqual([])
   session.assistance.halt()

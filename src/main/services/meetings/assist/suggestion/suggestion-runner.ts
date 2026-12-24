@@ -2,6 +2,7 @@ import { effectiveProfile, observeRun, requestKind } from '../../observation/run
 import type { LiveSuggestionTags, SuggestionMetadata } from '@shared/live-controls/types'
 import type { SuggestionEvent, SuggestionPurpose, SuggestionTrigger } from '@shared/types'
 import type { AssistantProvider, AssistImage } from '../../../assistant/types'
+import { userErrorMessage } from '../../../assistant/provider/user-error-message'
 import { hasReadableText, isNoSuggestion } from '@shared/live-controls/readable-suggestion'
 import { RunPublication } from './run-publication'
 import {
@@ -323,13 +324,12 @@ export class SuggestionRunner {
         if (cancelled) return 'cancelled'
         const timedOut = controller.signal.aborted
         if (streamed) {
+          if (!timedOut) this.deps.log(`answer failed: ${e instanceof Error ? e.message : e}`)
           emit(
             'error',
             timedOut
               ? `Answer timed out after ${req.timeoutMs / 1000} seconds — try again.`
-              : e instanceof Error
-                ? e.message
-                : String(e),
+              : userErrorMessage(e),
           )
         } else {
           // a next point that failed is simply not shown; no error card per failure
