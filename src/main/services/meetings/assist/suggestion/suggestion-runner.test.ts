@@ -273,7 +273,10 @@ describe('suggestion runner', () => {
     const failed = t.runner.start(answer())!
     t.pending[1].reject(new Error('overloaded'))
     await expect(failed.done).resolves.toBe('error')
-    expect(t.events.at(-1)).toMatchObject({ kind: 'error', text: 'overloaded' })
+    expect(t.events.at(-1)).toMatchObject({
+      kind: 'error',
+      text: 'Could not get an answer — try again.',
+    })
 
     const coachTimeout = t.runner.start(coach())!
     await vi.advanceTimersByTimeAsync(8_000)
