@@ -2,8 +2,8 @@
 id: dk-d8dd4a56
 type: task
 created: 2026-12-03
-status: wip
-since: 2026-12-10
+status: verify
+since: 2026-12-27
 area: assistant
 priority: P1
 rank: zzz
@@ -21,3 +21,7 @@ relates: []
 ### 2026-12-22T08:50:27.016Z · open · agent
 
 Sweep 2026-12-22 (code read only, not device-checked): appears built (0982fd1, fc2deab, v0.1.31, src/main/services/assistant/provider/claude.ts:108 and :181). Step left: Approve the cost estimate and authorize 15 paid live replays of manual request 72:891.
+
+### 2026-12-23T15:01:47.775Z · open · agent
+
+WIP reconcile 2026-12-23: Pending: released (0982fd1, fc2deab); 15 paid live replays of 72:891 need owner OK on cost.
