@@ -141,5 +141,3 @@ export const IPC = {
   OverlayClickThrough: 'overlay:click-through',
   OverlayGhostState: 'overlay:ghost-state',
 } as const
-
-export type IpcChannel = (typeof IPC)[keyof typeof IPC]

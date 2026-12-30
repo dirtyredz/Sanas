@@ -8,7 +8,6 @@ import { claudeProvider } from '../assistant/provider/claude'
 import { HISTORY_SYSTEM, buildHistoryPrompt } from '../assistant/prompts/prompts'
 import { retrieveHistory } from './retrieval'
 import { renderExcerpts } from './excerpts'
-export { retrieveHistory, renderExcerpts }
 
 // Your history: ranked search over every transcript, and "what did we decide about X?"
 // answered from the transcripts rather than from memory. Retrieval is FTS5 (bm25) over

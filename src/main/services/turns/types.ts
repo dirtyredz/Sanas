@@ -70,6 +70,3 @@ export interface TurnAssemblyTiming {
    *  final arrived. Not speech-end latency; never mixed with monotonic times. */
   audioCursorGapMs?: number
 }
-
-/** What happened in response to one input: turns that completed because of it. */
-export type TurnOutput = CompletedTurn[]

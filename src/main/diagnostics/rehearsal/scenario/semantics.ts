@@ -51,5 +51,3 @@ export function semanticMatch(rubric: Rubric, text: string): boolean {
       return /start|availability|available/i.test(text)
   }
 }
-
-export { proseWords } from '../../../services/mock-interview/turns/request-outcome'
