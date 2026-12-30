@@ -53,6 +53,8 @@ export type RunObservation =
       at: number
       effective?: EffectiveProfile
       requestKind?: RequestKind
+      /** Size of the text prompt sent (never the text; images excluded). */
+      promptChars?: number
     }
   | { kind: 'visible'; event: SuggestionEvent }
   /** The provider's first non-empty text, shown or not (held no-op prefix, speculation). */

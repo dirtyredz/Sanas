@@ -319,6 +319,18 @@ describe('suggestion runner: speculative answers', () => {
   const auto = (over: Partial<SuggestionRequest> = {}): SuggestionRequest =>
     answer({ allowNoop: true, ...over })
 
+  it('records the prompt size of a discard cancelled before the provider reported usage', async () => {
+    const latency = observeLatency()
+    const run = harness().runner.speculate(auto())!
+    run.cancel()
+    await run.done
+    latency.stop()
+    expect(latency.tracker.records()).toEqual([
+      expect.objectContaining({ outcome: 'discarded', promptChars: 'syswindow'.length }),
+    ])
+    expect(latency.tracker.records()[0].usage).toBeUndefined()
+  })
+
   it('owns the ambient lane and holds the meeting, but shows nothing until promoted', async () => {
     const { runner, pending, events, stored, holds } = harness()
     const run = runner.speculate(auto())!

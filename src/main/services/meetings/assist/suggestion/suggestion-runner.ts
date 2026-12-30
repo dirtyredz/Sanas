@@ -209,6 +209,7 @@ export class SuggestionRunner {
     let storedSuggestionId: number | undefined
     const metadata = runMetadata(req)
     const tags = runTags(req)
+    const input = providerInput(req, sid)
     observeRun({
       kind: 'begin',
       id: sid,
@@ -218,6 +219,8 @@ export class SuggestionRunner {
       spans: req.diagnosticTurns ?? [],
       effective: effectiveProfile(req),
       requestKind: requestKind(req),
+      promptChars:
+        input.system.length + (input.cacheableContext?.length ?? 0) + input.userContent.length,
       ...(speculative ? { speculative: true } : {}),
       at: this.now(),
     })
@@ -295,7 +298,7 @@ export class SuggestionRunner {
     const run = async (): Promise<SuggestionOutcome> => {
       try {
         const raw = await this.deps.provider.complete({
-          ...providerInput(req, sid),
+          ...input,
           signal: controller.signal,
           onDelta: streamed ? onDelta : undefined,
           // evidence only; a discarded speculation's spend is still counted
