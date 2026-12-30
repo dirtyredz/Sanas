@@ -71,6 +71,9 @@ export interface LatencyRecord {
   path?: RunPath
   /** What was asked: chat, Answer now, automatic, detail, … (run-observation.ts). */
   requestKind?: RequestKind
+  /** Characters of text prompt sent. A run cancelled before the provider's first event has
+   *  no `usage`, so this is the only measure of what it cost. */
+  promptChars?: number
   /** 'n/a' for Answer now and next points, which bypass the classifier. */
   classification: 'applies' | 'n/a'
   /** Canonical verdict ("question room", "none") or failure category ("timeout"). */
@@ -142,6 +145,7 @@ interface Run {
   purpose: SuggestionPurpose
   path: RunPath
   requestKind?: RequestKind
+  promptChars?: number
   candidateId?: number
   fallbackOf?: number
   startAt?: number
@@ -293,6 +297,7 @@ export class LatencyTracker {
         effective: e.effective,
         purpose: e.purpose,
         requestKind: e.requestKind,
+        promptChars: e.promptChars,
         path: e.speculative
           ? 'speculative'
           : e.trigger === 'hotkey'
@@ -418,6 +423,7 @@ export class LatencyTracker {
       purpose: r.purpose,
       path: r.path,
       requestKind: r.requestKind,
+      promptChars: r.promptChars,
       fallbackOf: r.fallbackOf,
       outcome,
       discard: outcome === 'discarded' ? (r.discard ?? 'other') : undefined,
