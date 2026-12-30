@@ -205,10 +205,11 @@ async function replayTree(
   )
   const speakerLabel = await L('src/main/services/turns/transcript-format.ts', 'speakerLabel')
   const provider = await L('src/main/services/assistant/provider/claude.ts', 'claudeProvider')
-  const providerUserContent = await L(
-    'src/main/services/meetings/assist/suggestion/run-input.ts',
-    'providerUserContent',
-  )
+  // trees that predate private input have no composer: they sent userContent as built
+  const runInput = 'src/main/services/meetings/assist/suggestion/run-input.ts'
+  const providerUserContent = existsSync(join(t.root, runInput))
+    ? await L(runInput, 'providerUserContent')
+    : (built: { userContent: string }) => built.userContent
 
   const meetings: object[] = []
   const rows: ReplayRow[] = []
