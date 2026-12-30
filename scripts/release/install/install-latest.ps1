@@ -2,7 +2,7 @@ param([switch]$DryRun)
 . (Join-Path $PSScriptRoot '../../owner/owner-run.ps1')
 . (Join-Path $PSScriptRoot 'install-version.ps1')
 . (Join-Path $PSScriptRoot 'backup-retention.ps1')
-. (Join-Path $PSScriptRoot 'backup-destination.ps1')
+. (Join-Path $PSScriptRoot 'cold-backup.ps1')
 $BackupShare = '\\Clan-Synology\home\Backups\_live\SanasBackups'
 function Assert-SanasExited {
   $active = @(Get-CimInstance Win32_Process | Where-Object {
@@ -29,28 +29,8 @@ Invoke-OwnerRun 'install-latest' {
   $verifiedBackup = $null
   if (Test-Path -LiteralPath $source) {
     if ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'User data root is a reparse point; backup needs manual inspection.' }
-    $backup = New-SanasBackupFolder -Primary $BackupShare -Fallback (Join-Path $env:APPDATA 'sanas-backups')
-    $manifest = @()
-    foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -Force) {
-      if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'User data contains a reparse point; backup needs manual inspection.' }
-      $relative = $file.FullName.Substring($source.Length + 1)
-      $target = Join-Path $backup $relative
-      if ($file.PSIsContainer) { New-Item -ItemType Directory -Path $target -Force | Out-Null; continue }
-      New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
-      $before = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-      Copy-Item -LiteralPath $file.FullName -Destination $target
-      $after = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-      if ($before -ne $after -or $before -ne (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash) { throw 'Cold backup verification failed.' }
-      $manifest += @{ path = $relative; sha256 = $before }
-    }
-    if (@(Get-ChildItem -LiteralPath $source -File -Recurse -Force).Count -ne $manifest.Count) { throw 'User data changed during backup.' }
-    Assert-SanasExited
-    foreach ($entry in $manifest) {
-      if ((Get-FileHash -LiteralPath (Join-Path $source $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256 -or (Get-FileHash -LiteralPath (Join-Path $backup $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) { throw 'Backup manifest verification failed.' }
-    }
-    ConvertTo-Json -InputObject $manifest -Depth 3 | Set-Content -LiteralPath ($backup + '.manifest.json')
-    Write-OwnerLog "Verified cold backup: $backup"
-    $verifiedBackup = $backup
+    $verifiedBackup = New-SanasBackup -Source $source -Primary $BackupShare -Fallback (Join-Path $env:APPDATA 'sanas-backups')
+    Write-OwnerLog "Verified cold backup: $verifiedBackup"
   }
   Assert-SanasExited
   $installer = Join-Path $folder "Sanas-$version-x64-Setup.exe"

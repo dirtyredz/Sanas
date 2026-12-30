@@ -218,7 +218,7 @@ Mic (getUserMedia, renderer)
   durations above, and provider usage: one usage report per provider attempt, summed per run
   (`usage`, with `usageReports` counting the attempts, so a budget retry shows as a second paid attempt).
   A run cancelled before the provider's first event (most discarded speculations) has no usage: the
-  API has sent no counts yet. `promptChars` (text prompt size, on every run) is its cost measure.
+  API has sent no counts yet. `promptChars` (text prompt size, on every run) is a prompt-size proxy, not a cost figure.
   Rehearsal reports and Mock feed the same tracker (docs/REHEARSAL.md).
 - **Answer latency evidence** (extends the observers above; no database change):
   - Run records carry a tracker `sessionId`, meeting/run/stored-suggestion IDs, the effective

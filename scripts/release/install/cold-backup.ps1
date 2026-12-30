@@ -1,0 +1,56 @@
+# The install cold backup, from destination to verified manifest. The NAS is tried first; a failure
+# writing or reading it retries in the local fallback. A changed source or a hash mismatch throws.
+# Needs Write-OwnerLog and Assert-SanasExited from the caller.
+function New-SanasBackup {
+  param([string]$Source, [string]$Primary, [string]$Fallback)
+  $ErrorActionPreference = 'Stop'
+  $folder = Join-Path $Primary ([guid]::NewGuid().ToString('N'))
+  $created = $false
+  try {
+    [IO.Directory]::CreateDirectory($folder) | Out-Null
+    $created = $true
+    Copy-SanasBackup -Source $Source -Folder $folder
+    return $folder
+  } catch [IO.InvalidDataException] {
+    throw
+  } catch {
+    Write-OwnerLog "Backup share failed: $Primary ($($_.Exception.Message)). Backing up locally to $Fallback instead." | Out-Host
+    if ($created) {
+      try {
+        foreach ($partial in "$folder.manifest.json", $folder) {
+          if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+        }
+      } catch {
+        Write-OwnerLog "Partial backup left behind: $folder" | Out-Host
+      }
+    }
+  }
+  $folder = Join-Path $Fallback ([guid]::NewGuid().ToString('N'))
+  [IO.Directory]::CreateDirectory($folder) | Out-Null
+  Copy-SanasBackup -Source $Source -Folder $folder
+  return $folder
+}
+
+# InvalidDataException marks the failures that another destination must not paper over.
+function Copy-SanasBackup {
+  param([string]$Source, [string]$Folder)
+  $manifest = @()
+  foreach ($file in Get-ChildItem -LiteralPath $Source -Recurse -Force) {
+    if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw [IO.InvalidDataException]::new('User data contains a reparse point; backup needs manual inspection.') }
+    $relative = $file.FullName.Substring($Source.Length + 1)
+    $target = Join-Path $Folder $relative
+    if ($file.PSIsContainer) { New-Item -ItemType Directory -Path $target -Force | Out-Null; continue }
+    New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+    $before = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    Copy-Item -LiteralPath $file.FullName -Destination $target
+    $after = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    if ($before -ne $after -or $before -ne (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash) { throw [IO.InvalidDataException]::new('Cold backup verification failed.') }
+    $manifest += @{ path = $relative; sha256 = $before }
+  }
+  if (@(Get-ChildItem -LiteralPath $Source -File -Recurse -Force).Count -ne $manifest.Count) { throw [IO.InvalidDataException]::new('User data changed during backup.') }
+  try { Assert-SanasExited } catch { throw [IO.InvalidDataException]::new($_.Exception.Message) }
+  foreach ($entry in $manifest) {
+    if ((Get-FileHash -LiteralPath (Join-Path $Source $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256 -or (Get-FileHash -LiteralPath (Join-Path $Folder $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) { throw [IO.InvalidDataException]::new('Backup manifest verification failed.') }
+  }
+  ConvertTo-Json -InputObject $manifest -Depth 3 | Set-Content -LiteralPath ($Folder + '.manifest.json')
+}
