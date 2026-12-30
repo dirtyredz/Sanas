@@ -205,6 +205,10 @@ async function replayTree(
   )
   const speakerLabel = await L('src/main/services/turns/transcript-format.ts', 'speakerLabel')
   const provider = await L('src/main/services/assistant/provider/claude.ts', 'claudeProvider')
+  const providerUserContent = await L(
+    'src/main/services/meetings/assist/suggestion/run-input.ts',
+    'providerUserContent',
+  )
 
   const meetings: object[] = []
   const rows: ReplayRow[] = []
@@ -239,6 +243,7 @@ async function replayTree(
           detailSource,
           speakerLabel,
           provider,
+          providerUserContent,
         }),
       )
     } finally {
@@ -531,7 +536,7 @@ async function replayMeeting(
             model: built.model,
             system: built.system,
             cacheableContext: built.cacheableContext,
-            userContent: built.userContent,
+            userContent: p.providerUserContent(built),
             maxTokens: built.maxTokens,
             effort: built.effort,
             timeoutMs: built.timeoutMs,
