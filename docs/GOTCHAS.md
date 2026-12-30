@@ -145,6 +145,8 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
 
 ## Storage
 
+- **Never print the app's raw `settings.json`.** It holds credentials. Read it only by field
+  allowlist, never dump it, and redact `smtpPass` and anything named like key, pass or token.
 - **Deleting a meeting is two deletes.** The row (segments, suggestions, names cascade) and
   the WAV on disk. `db/repos/meeting/meetings.deleteMeeting` is row-only by design — go through
   `services/meetings/records/remove.ts` (`removeMeeting`) from anywhere outside repos, or the file
