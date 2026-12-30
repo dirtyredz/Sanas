@@ -26,7 +26,10 @@ export function isDeliveredAutomatic(r: LatencyRecord): boolean {
   return r.kind === 'run' && r.classification === 'applies' && r.outcome === 'done'
 }
 
-/** The per-stage durations a trial report distributes (field names of `LatencyRecord`). */
+/**
+ * The per-stage durations a trial report distributes (field names of `LatencyRecord`).
+ * @public read by scripts/rehearsal/trials/summarize.mjs from a runtime bundle.
+ */
 export const STAGE_FIELDS = [
   'classifierMs',
   'closeToClassifierStartMs',
@@ -47,7 +50,10 @@ export const STAGE_FIELDS = [
   'captureIntervalWidthMs',
 ] as const satisfies readonly (keyof LatencyRecord)[]
 
-/** The turn-assembly durations a trial report distributes (field names of `TurnAssemblyTiming`). */
+/**
+ * The turn-assembly durations a trial report distributes (field names of `TurnAssemblyTiming`).
+ * @public read by scripts/rehearsal/trials/summarize.mjs from a runtime bundle.
+ */
 export const ASSEMBLY_FIELDS = [
   'lastFinalToCloseMs',
   'boundaryToCloseMs',

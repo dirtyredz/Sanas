@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "entry": [
+    // Paid prompt evals and their vitest config, run by scripts/eval/*.ps1.
+    "scripts/eval/vitest.config.mts",
+    "scripts/eval/**/*.eval.ts",
+    // Run by hand (asset generator).
+    "scripts/icons/make-icons.mjs",
+    // Run by the .ps1 of the same name / folder.
+    "scripts/owner/*.cjs",
+    "scripts/rehearsal/trials/*.mjs",
+    "scripts/release/install/validate-download.mjs",
+    "scripts/validation/answer-speed-compare.mjs",
+    "scripts/validation/overlay-steering-probe.mjs",
+    // Bundled by path in scripts/rehearsal/trials/history-latency.mjs.
+    "src/main/diagnostics/rehearsal/runner/history-latency.ts",
+    // Aliased over `electron` by path in vitest.config.ts and the eval config.
+    "src/main/test-support/electron-stub.ts",
+    // AudioWorklet, loaded by URL in src/renderer/src/audio/mic.ts.
+    "src/renderer/public/downsample-processor.js"
+  ],
+  "ignoreDependencies": [
+    // Run by scripts/git-hooks/pre-commit.sh (`npx lint-staged`), which knip does not parse.
+    "lint-staged",
+    // Script-only imports that arrive with vite (esbuild) and electron-builder (js-yaml, asar).
+    "esbuild",
+    "js-yaml",
+    "@electron/asar"
+  ]
+}
