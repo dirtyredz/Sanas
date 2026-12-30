@@ -31,6 +31,12 @@ vi.mock('@anthropic-ai/sdk', () => ({
                 usage: { input_tokens: 900, output_tokens: 1200 },
                 content: [{ type: 'thinking', thinking: 'secret reasoning' }],
               }
+            if (stop === 'truncated')
+              return {
+                stop_reason: 'max_tokens',
+                usage: { input_tokens: 900, output_tokens: 600 },
+                content: [{ type: 'text', text: 'partial secret answer' }],
+              }
             return {
               stop_reason: 'end_turn',
               content: [{ type: 'text', text: 'question' }],
@@ -78,6 +84,36 @@ describe('Claude provider request options', () => {
     ).resolves.toBe('question')
     expect(sdk.calls).toHaveLength(2)
     expect(sdk.calls[1].body).toMatchObject({ max_tokens: 3600, output_config: { effort: 'low' } })
+  })
+
+  it.each([
+    ['first attempt', ['truncated'], 600],
+    ['retry', ['max_tokens', 'truncated'], 1800],
+  ])('logs numbers only for a truncated non-empty answer on the %s', async (_n, stops, cap) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      sdk.stops = [...stops]
+      await claudeProvider.complete({ ...base, maxTokens: 600 })
+      const lines = warn.mock.calls.filter(([line]) => String(line).includes('truncated'))
+      expect(lines).toEqual([
+        [
+          `[assistant] truncated completion model=claude-haiku-5-5 outputCount=600 maxOutput=${cap} answerChars=21`,
+        ],
+      ])
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('secret')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('logs nothing for an answer that ended normally', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await claudeProvider.complete(base)
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('never retries a single-call request or one carrying an image', async () => {
@@ -168,13 +204,16 @@ describe('Claude provider request options', () => {
     expect(sdk.calls[0].body).not.toHaveProperty('thinking')
   })
 
-  it('sends between_tools plus effort for Sonnet at a short budget', async () => {
-    await claudeProvider.complete({ ...base, model: 'claude-sonnet-5-5', maxTokens: 220 })
-    expect(sdk.calls[0].body).toMatchObject({
-      thinking: { type: 'between_tools' },
-      output_config: { effort: 'low' },
-    })
-  })
+  it.each([220, 600])(
+    'sends between_tools plus effort for Sonnet at %i tokens',
+    async (maxTokens) => {
+      await claudeProvider.complete({ ...base, model: 'claude-sonnet-5-5', maxTokens })
+      expect(sdk.calls[0].body).toMatchObject({
+        thinking: { type: 'between_tools' },
+        output_config: { effort: 'low' },
+      })
+    },
+  )
 
   it.each(['claude-opus-5-5', 'my-custom-model'])(
     'sends no thinking parameter for %s at a short budget (the API would 400)',
