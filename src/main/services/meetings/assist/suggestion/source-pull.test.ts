@@ -279,3 +279,39 @@ describe('work-mode job background per lane', () => {
     expect(detail.system).toBe(typed.system)
   })
 })
+
+describe('prior supporting lines while the reference gate is closed', () => {
+  const told = [
+    { headline: 'Apigee first', detail: 'Apigee OAuth2 carries the writeback token.' },
+    { headline: 'Plain second', detail: 'Ship behind a flag and watch it.' },
+  ]
+  const snap = (over: Partial<AssistSnapshot> = {}): AssistSnapshot => ({
+    ...snapshot(OFF_TOPIC),
+    assistanceMode: 'work',
+    told: told.map((s) => ({ ...s })),
+    ...over,
+  })
+  const lanes = (s: AssistSnapshot, text: string): string[] => [
+    automaticAnswerRequest(s, settings, turn(text), [turn(text)]).userContent,
+    answerNowRequest(s, settings, question(text)).userContent,
+  ]
+
+  it('omits only the matching line in work mode, leaving the stored stories', () => {
+    const s = snap()
+    for (const content of lanes(s, OFF_TOPIC)) {
+      expect(content).toContain(
+        '- Apigee first\n- Plain second / Ship behind a flag and watch it.\n',
+      )
+      expect(content).not.toContain(told[0]!.detail)
+    }
+    expect(s.told).toEqual(told)
+  })
+  it('keeps every line with an open gate, in interview mode, or without a reference', () => {
+    for (const [s, text] of [
+      [snap(), AUTH],
+      [snap({ assistanceMode: 'interview' }), OFF_TOPIC],
+      [snap({ reference: undefined }), OFF_TOPIC],
+    ] as const)
+      for (const content of lanes(s, text)) expect(content).toContain(told[0]!.detail)
+  })
+})

@@ -1085,3 +1085,13 @@ target, not proof of it: older transcript material (72:874) and earlier generate
 (72:912) remain paths, and the live validation is held pending an approved cost estimate. No
 separate provenance field yet (deferred until the validator needs one); admission is visible in
 the prompt window.
+
+## 2026-12-29 — Work meetings: prior supporting lines follow the reference gate
+
+Earlier answers' first supporting lines reintroduced the reference document's subject into later
+prompts through the already-suggested list (dk-2b148f01). In a work meeting's automatic and Answer
+now requests, while the reference gate is closed, a story's supporting line that names one of the
+frozen reference identifiers is left out (`toldFor`, `suggestion-requests.ts`). Headline, order,
+the six-entry limit, other lines and the stored ledger are unchanged; an open gate, interview mode
+and jobs without a reference keep complete stories. Tradeoff: with only the headline left,
+anti-repetition is weaker for those entries (headline-only was not enough on 2026-11-04).

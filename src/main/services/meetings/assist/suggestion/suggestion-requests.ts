@@ -20,8 +20,8 @@ import {
 } from '../../../assistant/coach/coach-prompts'
 import { suggestionTimeoutMs, type SuggestionTrigger } from './suggestion-in-flight'
 import type { SuggestionRequest } from './suggestion-runner'
-import type { ReferenceIndex } from '../../../assistant/relevance/reference-gate'
-import { pullSources } from './source-pull'
+import { referenceGate, type ReferenceIndex } from '../../../assistant/relevance/reference-gate'
+import { pullSources, type SourcePull } from './source-pull'
 
 // Turns "what the meeting looks like right now" plus the saved settings into a complete,
 // self-contained SuggestionRequest. Pure; the snapshot is taken synchronously by the
@@ -176,13 +176,24 @@ export function answerRequest(
       buildUserContent(snap.window, trigger, s.whisperMode, {
         names: snap.names,
         focus,
-        told: snap.told,
+        told: toldFor(snap, sources.sourcePull),
         mode: snap.assistanceMode,
       }) +
       meetingContext(snap) +
       sources.context,
     sourcePull: sources.sourcePull,
   }
+}
+
+/** The stories an answer prompt lists. In a work meeting, while the reference gate is closed,
+ *  a supporting line naming one of the reference's identifiers is left out, so an earlier
+ *  answer cannot bring the document's subject back on its own. */
+function toldFor(snap: AssistSnapshot, pull: SourcePull): readonly ToldStory[] {
+  const reference = snap.reference
+  if (snap.assistanceMode !== 'work' || !reference || pull.reference.length) return snap.told
+  return snap.told.map((s) =>
+    referenceGate(reference, s.detail).length ? { ...s, detail: '' } : s,
+  )
 }
 
 /** The automatic answer to a completed turn, carrying the still-unanswered questions
