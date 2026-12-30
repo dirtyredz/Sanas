@@ -69,6 +69,21 @@ try {
   $failed = $false
   try { New-SanasBackup -Source $data -Primary $flaky -Fallback $local | Out-Null } catch [IO.InvalidDataException] { $failed = $true }
   if (!$failed -or @(Get-ChildItem -LiteralPath $local -Force).Count -ne $before) { throw 'Hash mismatch was not fatal' }
+
+  # An unreadable or vanished source aborts; it is not a share failure.
+  function Assert-SourceFatal([string]$Case) {
+    $failed = $false
+    try { New-SanasBackup -Source $data -Primary $share -Fallback $local | Out-Null } catch [IO.InvalidDataException] { $failed = $true }
+    if (!$failed -or @(Get-ChildItem -LiteralPath $local -Force).Count -ne $before) { throw "$Case source was not fatal" }
+  }
+  Remove-Item -LiteralPath Function:\Copy-Item
+  $lock = [IO.File]::Open("$data\sub\db", 'Open', 'Read', 'None')
+  try { Assert-SourceFatal 'Locked' } finally { $lock.Dispose() }
+  function Copy-Item([string]$LiteralPath, [string]$Destination) {
+    Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination
+    Remove-Item -LiteralPath $LiteralPath
+  }
+  Assert-SourceFatal 'Vanished'
 } finally {
   $junction = "$(BackupPath 10)\link"
   if ([IO.Directory]::Exists($junction)) { [IO.Directory]::Delete($junction) }

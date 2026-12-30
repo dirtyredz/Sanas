@@ -1,5 +1,6 @@
 # The install cold backup, from destination to verified manifest. The NAS is tried first; a failure
-# writing or reading it retries in the local fallback. A changed source or a hash mismatch throws.
+# writing or reading it retries in the local fallback. An unreadable or changed source, or a hash
+# mismatch, throws.
 # Needs Write-OwnerLog and Assert-SanasExited from the caller.
 function New-SanasBackup {
   param([string]$Source, [string]$Primary, [string]$Fallback)
@@ -31,26 +32,36 @@ function New-SanasBackup {
   return $folder
 }
 
+function Read-SanasSource([scriptblock]$Read) {
+  try { & $Read } catch { throw [IO.InvalidDataException]::new("User data could not be read: $($_.Exception.Message)") }
+}
+
 # InvalidDataException marks the failures that another destination must not paper over.
 function Copy-SanasBackup {
   param([string]$Source, [string]$Folder)
   $manifest = @()
-  foreach ($file in Get-ChildItem -LiteralPath $Source -Recurse -Force) {
+  foreach ($file in Read-SanasSource { Get-ChildItem -LiteralPath $Source -Recurse -Force -ErrorAction Stop }) {
     if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw [IO.InvalidDataException]::new('User data contains a reparse point; backup needs manual inspection.') }
     $relative = $file.FullName.Substring($Source.Length + 1)
     $target = Join-Path $Folder $relative
     if ($file.PSIsContainer) { New-Item -ItemType Directory -Path $target -Force | Out-Null; continue }
     New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
-    $before = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-    Copy-Item -LiteralPath $file.FullName -Destination $target
-    $after = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-    if ($before -ne $after -or $before -ne (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash) { throw [IO.InvalidDataException]::new('Cold backup verification failed.') }
+    $before = (Read-SanasSource { (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash })
+    try {
+      Copy-Item -LiteralPath $file.FullName -Destination $target
+    } catch {
+      # A copy fails from either end; a source that no longer reads is what aborts.
+      (Read-SanasSource { (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash }) | Out-Null
+      throw
+    }
+    $after = (Read-SanasSource { (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash })
+    if ($before -ne $after -or $before -ne (Get-FileHash -LiteralPath $target -Algorithm SHA256 -ErrorAction Stop).Hash) { throw [IO.InvalidDataException]::new('Cold backup verification failed.') }
     $manifest += @{ path = $relative; sha256 = $before }
   }
-  if (@(Get-ChildItem -LiteralPath $Source -File -Recurse -Force).Count -ne $manifest.Count) { throw [IO.InvalidDataException]::new('User data changed during backup.') }
+  if (@(Read-SanasSource { Get-ChildItem -LiteralPath $Source -File -Recurse -Force -ErrorAction Stop }).Count -ne $manifest.Count) { throw [IO.InvalidDataException]::new('User data changed during backup.') }
   try { Assert-SanasExited } catch { throw [IO.InvalidDataException]::new($_.Exception.Message) }
   foreach ($entry in $manifest) {
-    if ((Get-FileHash -LiteralPath (Join-Path $Source $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256 -or (Get-FileHash -LiteralPath (Join-Path $Folder $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) { throw [IO.InvalidDataException]::new('Backup manifest verification failed.') }
+    if ((Read-SanasSource { (Get-FileHash -LiteralPath (Join-Path $Source $entry.path) -Algorithm SHA256 -ErrorAction Stop).Hash }) -ne $entry.sha256 -or (Get-FileHash -LiteralPath (Join-Path $Folder $entry.path) -Algorithm SHA256 -ErrorAction Stop).Hash -ne $entry.sha256) { throw [IO.InvalidDataException]::new('Backup manifest verification failed.') }
   }
   ConvertTo-Json -InputObject $manifest -Depth 3 | Set-Content -LiteralPath ($Folder + '.manifest.json')
 }
