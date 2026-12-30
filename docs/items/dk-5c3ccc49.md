@@ -2,8 +2,8 @@
 id: dk-5c3ccc49
 type: bug
 created: 2026-12-04
-status: todo
-since: 2026-12-04
+status: verify
+since: 2026-12-29
 area: window
 priority: P2
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzy
