@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'backup-retention.ps1')
+. (Join-Path $PSScriptRoot 'backup-destination.ps1')
+function Write-OwnerLog([string]$Message) { Write-Output $Message }
 $fixture = [IO.DirectoryInfo]::new((Join-Path $PSScriptRoot "../../../.tmp/retention-$([guid]::NewGuid())"))
 $root = Join-Path $fixture.FullName 'AppData\Roaming\sanas-backups'
 function BackupPath([int]$id) { Join-Path $root ($id.ToString('x32')) }
@@ -20,10 +22,10 @@ try {
     $day = if ($id -eq 7) { 20 } else { 11 - $id }
     [IO.File]::SetLastWriteTimeUtc("$folder.manifest.json", [datetime]::new(2026, 1, $day))
   }
-  Remove-OldSanasBackups -Current (BackupPath 7) -ProfileRoot $fixture.FullName
+  Remove-OldSanasBackups -Current (BackupPath 7) -Root $root
   if (!(Test-Path -LiteralPath (BackupPath 5))) { throw 'Pruned without a complete current backup' }
   $current = BackupPath 6
-  Remove-OldSanasBackups -Current $current -ProfileRoot $fixture.FullName
+  Remove-OldSanasBackups -Current $current -Root $root
   foreach ($id in 1..10) {
     $folder = BackupPath $id
     $keep = $id -notin 4,5
@@ -32,6 +34,16 @@ try {
       throw "Unexpected retention for backup $id"
     }
   }
+
+  $share = Join-Path $fixture.FullName 'share\SanasBackups'
+  $local = Join-Path $fixture.FullName 'local\sanas-backups'
+  $made = New-SanasBackupFolder -Primary $share -Fallback $local
+  if ((Split-Path $made) -ne $share -or (Test-Path -LiteralPath $local)) { throw 'Reachable share not used' }
+  # A file where a folder should be stands in for an unreachable share.
+  $blocked = Join-Path $fixture.FullName 'blocked'
+  Set-Content -LiteralPath $blocked -Value 'x'
+  $made = New-SanasBackupFolder -Primary (Join-Path $blocked 'SanasBackups') -Fallback $local
+  if ($made -isnot [string] -or (Split-Path $made) -ne $local) { throw 'Unreachable share did not fall back' }
 } finally {
   $junction = "$(BackupPath 10)\link"
   if ([IO.Directory]::Exists($junction)) { [IO.Directory]::Delete($junction) }

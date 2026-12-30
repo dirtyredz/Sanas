@@ -1,12 +1,13 @@
 function Remove-OldSanasBackups {
-  param([string]$Current, [string]$ProfileRoot)
+  param([string]$Current, [string]$Root)
   $ErrorActionPreference = 'Stop'
-  if ($ProfileRoot -notmatch '^[a-z]:\\') { return }
-  $root = [IO.DirectoryInfo]::new("$ProfileRoot\AppData\Roaming\sanas-backups")
-  if ([IO.Path]::GetDirectoryName($Current) -ine $root.FullName) { return }
+  # Only a drive or UNC folder named as install-latest.ps1 names its backup roots.
+  if ($Root -notmatch '\A([a-z]:\\|\\\\)' -or (Split-Path $Root -Leaf) -notin 'sanas-backups', 'SanasBackups') { return }
+  $base = [IO.DirectoryInfo]::new($Root)
+  if ([IO.Path]::GetDirectoryName($Current) -ine $base.FullName) { return }
   $link = [IO.FileAttributes]::ReparsePoint
   $parents = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
-  for ($dir = $root; $dir; $dir = $dir.Parent) { $parents.Push($dir) }
+  for ($dir = $base; $dir; $dir = $dir.Parent) { $parents.Push($dir) }
   foreach ($dir in $parents) {
     if ($dir.Attributes -band $link) { return }
   }
@@ -43,8 +44,8 @@ function Remove-OldSanasBackups {
   }
 
   $manifests = [Collections.Generic.Dictionary[string,IO.FileInfo]]::new([StringComparer]::Ordinal)
-  foreach ($file in $root.GetFiles()) { $manifests.Add($file.Name, $file) }
-  $pairs = foreach ($folder in $root.GetDirectories()) {
+  foreach ($file in $base.GetFiles()) { $manifests.Add($file.Name, $file) }
+  $pairs = foreach ($folder in $base.GetDirectories()) {
     if ($folder.Name -notmatch '\A[0-9a-f]{32}\z') { continue }
     $manifest = $manifests[$folder.Name + '.manifest.json']
     if (!$manifest) { continue }
