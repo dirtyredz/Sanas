@@ -173,13 +173,20 @@ async function completeOnce(req: AssistRequest, retry = false): Promise<string> 
       reportUsage(req.onUsage, usageFromAnthropic(stream.currentMessage?.usage, true))
       throw tagProviderError(e, failureCategory(e))
     }
-    reportUsage(req.onUsage, usageFromAnthropic(final.usage, false))
+    const usage = usageFromAnthropic(final.usage, false)
+    reportUsage(req.onUsage, usage)
     const text = final.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('')
     const evidence = text ? undefined : emptyAnswerEvidence(final, req, retry)
     if (evidence) console.warn('[assistant] empty completion', evidence)
+    else if (final.stop_reason === 'max_tokens') {
+      // a cut-off answer is returned as is, so this line is its only trace: never add the text
+      console.warn(
+        `[assistant] truncated completion model=${req.model} outputCount=${usage?.outputCount ?? 'unknown'} maxOutput=${req.maxTokens} answerChars=${text.length}`,
+      )
+    }
     return completionText({ stopReason: final.stop_reason, text }, evidence)
   }
 }
