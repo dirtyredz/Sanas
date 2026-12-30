@@ -15,7 +15,7 @@ Owner asks: both rows kept unchanged. Live validation stays HELD (Skippy/owner O
 
 ## Owner asks (verbatim)
 
-**Implementation prerequisite:** an applicable diagnosis-challenge report is missing. **Live validation: HELD pending owner OK and a numerical cost estimate.**
+Historical plan text (2026-12-10). The diagnosis challenge and live validation have since run: see "As built, validation and waiver" at the end.
 
 | #   | Owner's words (verbatim, with source)                                                                                                                                         | Slice                                      | Real-data acceptance check                                                                                                               | Status |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -28,7 +28,7 @@ Remove the demonstrated unconditional Project scope/Glossary exposure from work-
 
 Diagnosis: `.tmp/diag2/relevance-report.md`, §4.1, supplemented by `.tmp/rv/a2-past-meeting-validator3.md` and retained pm3 prompts/results.
 
-Challenge: **missing for this remaining exposure path**. The historical diagnosis describes earlier code; its still-present static-background finding must receive an applicable written challenge. Only UPHELD advances implementation; REFUTED returns to diagnosis and UNPROVEN requires missing evidence.
+Challenge: UPHELD for the narrow static-background claim; see the disposition at the end.
 
 The retained evidence identifies the target:
 
@@ -159,9 +159,55 @@ Before release from HELD, the validator must provide the completed dollar estima
 
 ## Open questions / assumptions
 
-- This is a conditional implementation spec until the missing challenge report is supplied. The available evidence establishes exposure, not that this repair will achieve ≤5%.
+- At planning time the evidence established exposure, not that this repair would achieve ≤5%.
 - The smallest planned scope is Project scope plus Glossary. It preserves the already-trimmed Notes and other job fields; it does not edit owner data.
 - Keeping complete admitted background favors recall over finer relevance and moves those tokens out of the stable system prefix. Actual cost and remaining drift require measurement.
 - Row 874’s older transcript and already-saved contaminated answers remain possible AS9 sources. Any further repair follows evidence from this slice; no acceptance row is narrowed or dropped.
 - Paid validation and its baseline remain HELD. Missing prices, credentials or budget controls are unresolved prerequisites, not permission to run.
 - The workspace is read-only. This full closing message is the artifact for the launcher to save as `docs/plans/as9-unprompted.md`.
+
+## As built, validation and waiver (2026-12-29)
+
+Supersedes the HELD and pending statements elsewhere in this file.
+
+### Chosen scope as built
+
+First increment (lead, 2026-12-29):
+
+- KEPT: cherry-pick of `94920aa` (the background gate) with its placement, tests and DECISIONS/STRUCTURE text.
+- KEPT: replay fidelity fix in `scripts/eval/relevance/replay.eval.ts`: the measured tree's private input goes to the provider; saved prompt files are unchanged.
+- KEPT: free checks (gate, focused vitest, dry run on both trees, frozen hashes) and the stale GOTCHAS reference-document line.
+- CUT: replay-provider extraction, spend-guard flags, historical-tree fallback, new job-background modules.
+- DEFERRED: ARCHITECTURE/FEATURES/plan doc reconciliation (dk-0e9ceca7).
+
+Second increment (from the sweep 1 diagnosis, `8123f9e`): in work-mode automatic and Answer now requests, while the reference gate is closed, a prior story's supporting line that names a reference identifier is left out. Typed transcript handling (request 892) is unchanged.
+
+### Diagnosis challenge
+
+- Static background exposure: UPHELD for the narrow claim, not proven sufficient for the 5% target.
+- Prior supporting lines: UNPROVEN (removal not shown to change answers), then SHOWN by a paid A/B: mentions 6/18 before, 0/18 after; repeated headlines 0/18 in both; cost $0.62.
+
+### Validator result: FAIL (compare, `51772a0` baseline vs `8123f9e`)
+
+| Metric                                    | Candidate 1  | Candidate 2  | Baseline     |
+| ----------------------------------------- | ------------ | ------------ | ------------ |
+| Unprompted AS9 (A1)                       | 2/41 (4.88%) | 2/41 (4.88%) | 3/40 (7.50%) |
+| Answered / failed / suppressed            | 61/0/6       | 61/0/6       | 60/0/7       |
+| All-facts answer recall                   | 7/11         | 7/11         | 6/11         |
+| X-NxA-Service recall                      | 2/4          | 3/4          | 3/4          |
+| Historical positives / complete documents | 5/5, 11/11   | 5/5, 11/11   | 5/5, 11/11   |
+
+The A1 target (at most 5%) was met. X-NxA-Service recall fell from 75% to 62.5% (5/8), which trips the no-per-fact-regression rule.
+
+### Targeted recall A/B: difference classified NOISE
+
+| Fact                 | Baseline     | Fix          | Fisher p |
+| -------------------- | ------------ | ------------ | -------- |
+| x-nxa-service pooled | 7/12 (58.3%) | 7/12 (58.3%) | 0.6599   |
+| 857 selector         | 1/6 (16.7%)  | 2/6 (33.3%)  | 0.9091   |
+
+Spend across all paid runs: $13.21 of $17. The A/B does not replace the sweep verdict.
+
+### Owner waiver
+
+The owner waived the validator FAIL on 2026-12-29 via Command Deck Mailbox, matter sanas-as9-merge-waiver-1229.
