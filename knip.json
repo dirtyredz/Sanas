@@ -1,5 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Hides `export`s that are used inside their own file (surplus keyword, not dead code). It also
+  // hides a re-export the re-exporting file uses itself: check with this off when adding barrels.
   "ignoreExportsUsedInFile": true,
   "entry": [
     // Paid prompt evals and their vitest config, run by scripts/eval/*.ps1.
@@ -8,7 +10,7 @@
     // Run by hand (asset generator).
     "scripts/icons/make-icons.mjs",
     // Run by the .ps1 of the same name / folder.
-    "scripts/owner/*.cjs",
+    "scripts/owner/{constellation-notes-*,seed-job7-glossary}.cjs",
     "scripts/rehearsal/trials/*.mjs",
     "scripts/release/install/validate-download.mjs",
     "scripts/validation/answer-speed-compare.mjs",
