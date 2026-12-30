@@ -168,13 +168,16 @@ describe('Claude provider request options', () => {
     expect(sdk.calls[0].body).not.toHaveProperty('thinking')
   })
 
-  it('sends between_tools plus effort for Sonnet at a short budget', async () => {
-    await claudeProvider.complete({ ...base, model: 'claude-sonnet-5-5', maxTokens: 220 })
-    expect(sdk.calls[0].body).toMatchObject({
-      thinking: { type: 'between_tools' },
-      output_config: { effort: 'low' },
-    })
-  })
+  it.each([220, 600])(
+    'sends between_tools plus effort for Sonnet at %i tokens',
+    async (maxTokens) => {
+      await claudeProvider.complete({ ...base, model: 'claude-sonnet-5-5', maxTokens })
+      expect(sdk.calls[0].body).toMatchObject({
+        thinking: { type: 'between_tools' },
+        output_config: { effort: 'low' },
+      })
+    },
+  )
 
   it.each(['claude-opus-5-5', 'my-custom-model'])(
     'sends no thinking parameter for %s at a short budget (the API would 400)',
