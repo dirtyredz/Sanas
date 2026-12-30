@@ -153,6 +153,7 @@ describe('Claude provider request options', () => {
     ['classifier', 64],
     ['points', 220],
     ['smart', 500],
+    ['audience', 600],
   ])(
     'turns thinking off for the short %s budget so it cannot spend it all on reasoning',
     async (_n, maxTokens) => {
@@ -160,6 +161,12 @@ describe('Claude provider request options', () => {
       expect(sdk.calls[0].body).toMatchObject({ thinking: { type: 'disabled' } })
     },
   )
+
+  it('gives an audience question on Opus room to think inside max_tokens', async () => {
+    await claudeProvider.complete({ ...base, model: 'claude-opus-5-5', maxTokens: 600 })
+    expect(sdk.calls[0].body).toMatchObject({ max_tokens: 600, output_config: { effort: 'low' } })
+    expect(sdk.calls[0].body).not.toHaveProperty('thinking')
+  })
 
   it('sends between_tools plus effort for Sonnet at a short budget', async () => {
     await claudeProvider.complete({ ...base, model: 'claude-sonnet-5-5', maxTokens: 220 })

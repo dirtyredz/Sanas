@@ -284,7 +284,7 @@ it('initial live answers run at low effort on the answer model; detail and image
 
 it('audience prompts request one question and use their bounded profile', () => {
   const req = manualRequest(snap, settings, { meetingId: 1, kind: 'audience' })
-  expect(req).toMatchObject({ maxTokens: 200, effort: 'low', timeoutMs: 25000 })
+  expect(req).toMatchObject({ maxTokens: 600, effort: 'low', timeoutMs: 25000 })
   expect(req.userContent).toContain('exactly one short, speakable question')
   expect(req.userContent).toContain('<meeting-context>\ncorrection')
   expect(req.userContent).not.toMatch(/slide|current-visit/i)

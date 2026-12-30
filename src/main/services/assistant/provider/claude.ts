@@ -7,10 +7,10 @@ import { reportUsage, reportTiming } from './provider-evidence'
 import { tagProviderError, type ProviderFailureCategory } from './provider-error'
 
 /** Calls whose output budget is at or under this are short, speakable answers (classifier,
- *  points, smart, coach, interviewer). A model that thinks first would spend the whole
+ *  points, smart, audience, coach, interviewer). A model that thinks first would spend the whole
  *  budget on reasoning and return no text (stop_reason max_tokens), so thinking is turned off.
  *  'Full' answers (1200+) keep the model's default. This is the one place the rule lives. */
-const SHORT_BUDGET_MAX_TOKENS = 500
+const SHORT_BUDGET_MAX_TOKENS = 600
 
 type ThinkingOff = { type: 'disabled' } | { type: 'between_tools' }
 

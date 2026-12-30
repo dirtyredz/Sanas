@@ -2,8 +2,8 @@
 id: dk-d8dd4a56
 type: task
 created: 2026-12-03
-status: verify
-since: 2026-12-27
+status: done
+since: 2026-12-29
 area: assistant
 priority: P1
 rank: zzz
@@ -25,3 +25,7 @@ Sweep 2026-12-22 (code read only, not device-checked): appears built (0982fd1, f
 ### 2026-12-23T15:01:47.775Z · open · agent
 
 WIP reconcile 2026-12-23: Pending: released (0982fd1, fc2deab); 15 paid live replays of 72:891 need owner OK on cost.
+
+### 2026-12-30T00:18:08.501Z · open · agent
+
+Live check 2026-12-29 (owner OK, $0.41): 15 replays of 72:891 on origin/main, Opus 5.5 effort low, max 200: 0 empty, 0 errors; 5 first attempts stopped empty at the cap and all 5 retries (600) returned text. Fix confirmed. Cap-truncation gap filed separately.

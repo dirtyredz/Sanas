@@ -3,6 +3,7 @@ import type { SuggestionGroundingRow } from '../../../../db/repos/suggestion/sug
 import { compactContract } from '../../../assistant/contracts/compact-contract'
 import {
   AUDIENCE_INSTRUCTION,
+  AUDIENCE_MAX_TOKENS,
   DETAIL_INSTRUCTION,
   TYPED_INSTRUCTION,
 } from '../../../assistant/live-controls/prompts'
@@ -201,7 +202,7 @@ export function manualRequest(
     return {
       ...base,
       effort: 'low',
-      maxTokens: 200,
+      maxTokens: AUDIENCE_MAX_TOKENS,
       timeoutMs: 25000,
       userContent: AUDIENCE_INSTRUCTION + '\n' + context + sources.context,
       sourcePull: sources.sourcePull,
