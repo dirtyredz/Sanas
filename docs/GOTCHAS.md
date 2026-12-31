@@ -874,3 +874,7 @@ A press re-shows the question's existing card only while it streams or within 10
   release-candidate". Re-dispatch the release instead.
 - **The packaged smoke is a manual pre-dispatch step** (`scripts/release/smoke/smoke.ps1` after
   `npm run dist`, on Valhalla); no workflow runs it.
+
+## Pre-rewrite git mirrors
+
+The original mirrors moved to the owner's NAS; see the repo-hygiene dk-0dfdf2be manifest.
