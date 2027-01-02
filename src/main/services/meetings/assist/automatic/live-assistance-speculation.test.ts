@@ -39,6 +39,16 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+it('dispatches Opus exactly once after acceptance with speculation enabled', async () => {
+  const t = speculating({ nudgeModel: 'claude-opus-5-5' })
+  await otherTurn(t.assist, 'What is the Atlas budget?', 0, 1000)
+  expect(t.generations).toHaveLength(0)
+  await t.classify(0, t.question)
+  expect(t.generations.map((g) => g.req.model)).toEqual(['claude-opus-5-5'])
+  expect(events('speculation-started')).toEqual([])
+  t.assist.halt()
+})
+
 describe('frozen historical evidence', () => {
   it('promotes with identical evidence and does not wait for late retrieval', async () => {
     const t = setup(

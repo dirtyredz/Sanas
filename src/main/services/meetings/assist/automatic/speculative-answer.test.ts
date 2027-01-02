@@ -18,6 +18,13 @@ describe('SpeculativeAnswer.admit', () => {
     }
   }
 
+  it('waits for a verdict only for Opus models', () => {
+    const { spec, handle } = setup({ free: true })
+    expect(spec.begin(turn, { ...request, model: 'claude-opus-5-5' })).toBeNull()
+    expect(spec.takeCounts()).toBeNull()
+    expect(spec.begin(turn, { ...request, model: 'claude-sonnet-5-5' })).toBe(handle)
+  })
+
   it('is busy without a speculation when the ambient lane is taken', () => {
     const { spec } = setup({ free: false })
     expect(spec.admit(turn, request)).toEqual({ lane: 'busy' })

@@ -55,8 +55,8 @@ import {
 // unfinished turn and all pending automatic work; anything that resolves for an older epoch
 // is ignored. Interims and VAD only ever count as activity — never as transcript text.
 //
-// When the classifier starts on a free ambient lane, the neutral automatic answer starts with
-// it, unpublished (./speculative-answer.ts), so classifier latency overlaps the answer's time
+// On a free ambient lane, non-Opus automatic answers can start alongside the classifier,
+// unpublished (./speculative-answer.ts), so classifier latency overlaps the answer's time
 // to first text for every accepted verdict (question, request or objection; Me or the room).
 // The verdict promotes it when the ordinary request would be the same prompt, or it is
 // discarded silently and the ordinary path runs. Every way a candidate ends (drop, verdict,

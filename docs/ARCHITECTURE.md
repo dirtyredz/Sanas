@@ -184,7 +184,7 @@ Mic (getUserMedia, renderer)
   give a nominal ≈1.9 s on the endpoint path, but owner measurements are slower: treat it as
   nominal; the stage timing evidence below is how to find where the time goes.
 - **Speculative answer** (`assist/automatic/speculative-answer.ts`, `SuggestionRunner.speculate`): when the
-  classifier starts on a free ambient lane, the answer is built with the neutral automatic
+  classifier starts on a free ambient lane with a non-Opus answer model, the answer is built with the neutral automatic
   focus block (`answer-context/automatic-turn.ts`: one wording for all six accepted verdicts, never
   stating kind or addressee) and starts with it, **unpublished**: it owns the ambient lane and the meeting hold, but emits no event and
   stores nothing; deltas are buffered. On the verdict, the ordinary request is rebuilt from the

@@ -239,6 +239,11 @@ resumes tree.
   with a JSON summary, or non-zero with one stderr line (shown sanitized, max 160 chars). The
   producer owns generation and also removes packs that dropped below interview.
 
+## 2027-01-02 - Opus waits for classification
+
+Only non-Opus models speculate. Meeting 83 discarded 49 of 57 early calls for a modeled
+574 ms median saving on six delivered answers. Check the resolved model in either mode.
+
 ## 2026-11-05 — Neutral speculation for every accepted verdict (answer latency, round 2)
 
 One neutral prompt serves all six accepted verdicts, allowing promotion without a verdict-only
