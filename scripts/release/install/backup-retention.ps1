@@ -1,16 +1,24 @@
+# The one contract for a backup root: why retention would not prune it, or nothing if it would.
+# -AllowMissing is for a destination that has not been created yet.
+function Get-SanasBackupRootRefusal {
+  param([string]$Root, [switch]$AllowMissing)
+  # Only a drive or UNC folder named as install-latest.ps1 names its backup roots.
+  if ($Root -notmatch '\A([a-z]:\\|\\\\)' -or (Split-Path $Root -Leaf) -notin 'sanas-backups', 'SanasBackups') {
+    return 'it is not a drive or UNC folder named SanasBackups or sanas-backups'
+  }
+  for ($dir = [IO.DirectoryInfo]::new($Root); $dir; $dir = $dir.Parent) {
+    if ($AllowMissing -and !$dir.Exists) { continue }
+    if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 'its path is redirected or cannot be read' }
+  }
+}
+
 function Remove-OldSanasBackups {
   param([string]$Current, [string]$Root)
   $ErrorActionPreference = 'Stop'
-  # Only a drive or UNC folder named as install-latest.ps1 names its backup roots.
-  if ($Root -notmatch '\A([a-z]:\\|\\\\)' -or (Split-Path $Root -Leaf) -notin 'sanas-backups', 'SanasBackups') { return }
+  if (Get-SanasBackupRootRefusal $Root) { return }
   $base = [IO.DirectoryInfo]::new($Root)
   if ([IO.Path]::GetDirectoryName($Current) -ine $base.FullName) { return }
   $link = [IO.FileAttributes]::ReparsePoint
-  $parents = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
-  for ($dir = $base; $dir; $dir = $dir.Parent) { $parents.Push($dir) }
-  foreach ($dir in $parents) {
-    if ($dir.Attributes -band $link) { return }
-  }
 
   function Test-CompletePair($folder, $manifest, $removals) {
     $folder.Refresh()

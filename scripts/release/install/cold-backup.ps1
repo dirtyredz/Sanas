@@ -1,11 +1,27 @@
 # The install cold backup, from destination to verified manifest. The NAS is tried first; a failure
-# writing or reading it retries in the local fallback, and an unset share goes straight there. An unreadable
-# or changed source, or a hash mismatch, throws.
-# Needs Write-OwnerLog and Assert-SanasExited from the caller.
+# writing or reading it retries in the local fallback. An unset share, or one retention would not prune,
+# goes straight there. An unreadable or changed source, or a hash mismatch, throws.
+# Needs Write-OwnerLog and Assert-SanasExited from the caller, and backup-retention.ps1.
+function Test-SanasBackupShare {
+  param([string]$Share, [string]$Fallback)
+  if (!$Share) {
+    Write-OwnerLog "SANAS_BACKUP_SHARE is not set. Backing up locally to $Fallback." | Out-Host
+    return $false
+  }
+  # Judge the root retention will be handed: the parent of a backup folder inside the share.
+  $root = [IO.Path]::GetDirectoryName([IO.Path]::Combine($Share, 'backup'))
+  $refusal = Get-SanasBackupRootRefusal $root -AllowMissing
+  if ($refusal) {
+    Write-OwnerLog "Not writing to the backup share $Share, which retention would not prune: $refusal. Backing up locally to $Fallback." | Out-Host
+    return $false
+  }
+  return $true
+}
+
 function New-SanasBackup {
   param([string]$Source, [string]$Primary, [string]$Fallback)
   $ErrorActionPreference = 'Stop'
-  if ($Primary) {
+  if (Test-SanasBackupShare $Primary $Fallback) {
     $folder = Join-Path $Primary ([guid]::NewGuid().ToString('N'))
     $created = $false
     try {
@@ -27,8 +43,6 @@ function New-SanasBackup {
         }
       }
     }
-  } else {
-    Write-OwnerLog "SANAS_BACKUP_SHARE is not set. Backing up locally to $Fallback." | Out-Host
   }
   $folder = Join-Path $Fallback ([guid]::NewGuid().ToString('N'))
   [IO.Directory]::CreateDirectory($folder) | Out-Null

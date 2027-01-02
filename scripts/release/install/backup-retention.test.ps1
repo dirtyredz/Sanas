@@ -48,6 +48,21 @@ try {
   if ($made -isnot [string] -or (Split-Path $made) -ne $local -or !(Test-Path -LiteralPath "$made.manifest.json")) {
     throw 'Unset share did not back up locally'
   }
+  # A share that retention would not prune is never written to.
+  $otherName = Join-Path $fixture.FullName 'share\OtherName'
+  $junction = Join-Path $fixture.FullName 'redirected'
+  New-Item -ItemType Junction -Path $junction -Target (Split-Path $share) | Out-Null
+  try {
+    $kept = @(Get-ChildItem -LiteralPath $share -Force).Count
+    foreach ($refused in $otherName, (Join-Path $junction 'SanasBackups')) {
+      $made = New-SanasBackup -Source $data -Primary $refused -Fallback $local
+      if ((Split-Path $made) -ne $local -or !(Test-Path -LiteralPath "$made.manifest.json") -or
+          (Test-Path -LiteralPath $otherName) -or
+          @(Get-ChildItem -LiteralPath $share -Force).Count -ne $kept) { throw "Unprunable share used: $refused" }
+    }
+  } finally {
+    [IO.Directory]::Delete($junction)
+  }
   # A file where a folder should be stands in for an unreachable share.
   $blocked = Join-Path $fixture.FullName 'blocked'
   Set-Content -LiteralPath $blocked -Value 'x'

@@ -13,7 +13,7 @@ function Assert-SanasExited {
 }
 Invoke-OwnerRun 'install-latest' {
   if ($DryRun) {
-    $destination = if ($BackupShare) { "$BackupShare (local sanas-backups if unreachable)" } else { 'local sanas-backups (SANAS_BACKUP_SHARE is not set)' }
+    $destination = if (Test-SanasBackupShare $BackupShare 'local sanas-backups') { "$BackupShare (local sanas-backups if unreachable)" } else { 'local sanas-backups' }
     Write-OwnerLog "DRY RUN: validate latest stable installer, require Sanas exited, cold-backup and hash all user data to $destination, install and verify version. No download, backup or installation performed."
     return
   }
