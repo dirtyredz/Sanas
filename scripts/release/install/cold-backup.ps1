@@ -1,30 +1,34 @@
 # The install cold backup, from destination to verified manifest. The NAS is tried first; a failure
-# writing or reading it retries in the local fallback. An unreadable or changed source, or a hash
-# mismatch, throws.
+# writing or reading it retries in the local fallback, and an unset share goes straight there. An unreadable
+# or changed source, or a hash mismatch, throws.
 # Needs Write-OwnerLog and Assert-SanasExited from the caller.
 function New-SanasBackup {
   param([string]$Source, [string]$Primary, [string]$Fallback)
   $ErrorActionPreference = 'Stop'
-  $folder = Join-Path $Primary ([guid]::NewGuid().ToString('N'))
-  $created = $false
-  try {
-    [IO.Directory]::CreateDirectory($folder) | Out-Null
-    $created = $true
-    Copy-SanasBackup -Source $Source -Folder $folder
-    return $folder
-  } catch [IO.InvalidDataException] {
-    throw
-  } catch {
-    Write-OwnerLog "Backup share failed: $Primary ($($_.Exception.Message)). Backing up locally to $Fallback instead." | Out-Host
-    if ($created) {
-      try {
-        foreach ($partial in "$folder.manifest.json", $folder) {
-          if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+  if ($Primary) {
+    $folder = Join-Path $Primary ([guid]::NewGuid().ToString('N'))
+    $created = $false
+    try {
+      [IO.Directory]::CreateDirectory($folder) | Out-Null
+      $created = $true
+      Copy-SanasBackup -Source $Source -Folder $folder
+      return $folder
+    } catch [IO.InvalidDataException] {
+      throw
+    } catch {
+      Write-OwnerLog "Backup share failed: $Primary ($($_.Exception.Message)). Backing up locally to $Fallback instead." | Out-Host
+      if ($created) {
+        try {
+          foreach ($partial in "$folder.manifest.json", $folder) {
+            if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+          }
+        } catch {
+          Write-OwnerLog "Partial backup left behind: $folder" | Out-Host
         }
-      } catch {
-        Write-OwnerLog "Partial backup left behind: $folder" | Out-Host
       }
     }
+  } else {
+    Write-OwnerLog "SANAS_BACKUP_SHARE is not set. Backing up locally to $Fallback." | Out-Host
   }
   $folder = Join-Path $Fallback ([guid]::NewGuid().ToString('N'))
   [IO.Directory]::CreateDirectory($folder) | Out-Null

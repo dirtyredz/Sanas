@@ -44,6 +44,10 @@ try {
   $made = New-SanasBackup -Source $data -Primary $share -Fallback $local
   if ((Split-Path $made) -ne $share -or !(Test-Path -LiteralPath "$made.manifest.json") -or
       (Test-Path -LiteralPath $local)) { throw 'Reachable share not used' }
+  $made = New-SanasBackup -Source $data -Primary $null -Fallback $local
+  if ($made -isnot [string] -or (Split-Path $made) -ne $local -or !(Test-Path -LiteralPath "$made.manifest.json")) {
+    throw 'Unset share did not back up locally'
+  }
   # A file where a folder should be stands in for an unreachable share.
   $blocked = Join-Path $fixture.FullName 'blocked'
   Set-Content -LiteralPath $blocked -Value 'x'

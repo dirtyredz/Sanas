@@ -3,7 +3,7 @@ param([switch]$DryRun)
 . (Join-Path $PSScriptRoot 'install-version.ps1')
 . (Join-Path $PSScriptRoot 'backup-retention.ps1')
 . (Join-Path $PSScriptRoot 'cold-backup.ps1')
-$BackupShare = '\\Clan-Synology\home\Backups\_live\SanasBackups'
+$BackupShare = [Environment]::GetEnvironmentVariable('SANAS_BACKUP_SHARE', 'User')
 function Assert-SanasExited {
   $active = @(Get-CimInstance Win32_Process | Where-Object {
     $_.Name -ieq 'Sanas.exe' -or
@@ -12,7 +12,11 @@ function Assert-SanasExited {
   if ($active.Count) { throw 'Exit dev and installed Sanas before installing. No processes were stopped.' }
 }
 Invoke-OwnerRun 'install-latest' {
-  if ($DryRun) { Write-OwnerLog "DRY RUN: validate latest stable installer, require Sanas exited, cold-backup and hash all user data to $BackupShare (local sanas-backups if unreachable), install and verify version. No download, backup or installation performed."; return }
+  if ($DryRun) {
+    $destination = if ($BackupShare) { "$BackupShare (local sanas-backups if unreachable)" } else { 'local sanas-backups (SANAS_BACKUP_SHARE is not set)' }
+    Write-OwnerLog "DRY RUN: validate latest stable installer, require Sanas exited, cold-backup and hash all user data to $destination, install and verify version. No download, backup or installation performed."
+    return
+  }
   Assert-SanasExited
   $repo = Get-ReleaseRepo
   $release = Invoke-GhJson @('api', "repos/$repo/releases/latest")

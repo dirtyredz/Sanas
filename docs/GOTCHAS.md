@@ -644,8 +644,8 @@ PW_RENDERFULLCONTENT=2)` renders it with the caption buttons even when covered.
   skips the instance lock, windows, settings, providers, audio, retention and updater. Only its temp
   directory is removed; reports remain under the worktree .tmp/smoke directory.
 - Install backup manifests are siblings of the 32-hex directories under
-  `\\Clan-Synology\home\Backups\_live\SanasBackups`, or the profile's `AppData/Roaming/sanas-backups`
-  when writing or reading the share fails at any step (a changed source or hash mismatch aborts the install); retention keeps 3 in the folder used. Any file the NAS adds
+  the owner's NAS share (user environment variable `SANAS_BACKUP_SHARE`), or the profile's `AppData/Roaming/sanas-backups`
+  when the variable is unset or writing or reading the share fails at any step (a changed source or hash mismatch aborts the install); retention keeps 3 in the folder used. Any file the NAS adds
   inside a backup (e.g. `@eaDir`) makes retention keep it. Retention skips redirected roots and reparse points.
   Migration and job-deletion copies live separately in `sanas/backups`.
 - Unsigned installers can trigger SmartScreen. Update SHA-512 integrity is not publisher identity;
