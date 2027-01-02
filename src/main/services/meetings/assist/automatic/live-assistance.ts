@@ -24,7 +24,17 @@ import type {
 } from '../../../assistant/classifier/classifier'
 import { QuestionLedger } from './question-ledger'
 import { speakerLabel } from '../../../turns/transcript-format'
-import type { SuggestionHandle, SuggestionRunner } from '../suggestion/suggestion-runner'
+import {
+  acceptAmbient,
+  AFTER_TOLERANCE_MS,
+  CANDIDATE_LIFETIME_MS,
+  USER_RESPONSE_MIN_WORDS,
+} from '../suggestion/ambient-overlap'
+import type {
+  SuggestionHandle,
+  SuggestionRequest,
+  SuggestionRunner,
+} from '../suggestion/suggestion-runner'
 import { SpeculativeAnswer } from './speculative-answer'
 import { ClassifierBreaker } from './breaker/classifier-breaker'
 import { AnswerCoverage, type AnswerReservation } from '../suggestion/answers/answer-coverage'
@@ -64,12 +74,7 @@ import {
 //
 // Decisions are observed with a monotonic stamp from `now` (./latency.ts reads them).
 
-export const CANDIDATE_LIFETIME_MS = 6_000
 export const CLASSIFIER_SPACING_MS = 1_000
-/** New speech must pass the candidate's end by this much to count as "after" it. */
-const AFTER_TOLERANCE_MS = 250
-/** A user final this short ("yeah", "good question") is not the user answering yet. */
-const USER_RESPONSE_MIN_WORDS = 3
 const RECENT_TURNS = 3
 
 const TURN_DOWN_CATEGORY = {
@@ -509,6 +514,17 @@ export class LiveAssistance {
       .then((outcome) => this.guard(() => this.onClassified(c, epoch, outcome)))
   }
 
+  private guardedAnswer(request: SuggestionRequest, turn: CompletedTurn): SuggestionRequest {
+    const epoch = this.epoch
+    const { meetingId } = request
+    request.accept = (text, complete) => {
+      const current = this.deps.snapshot()
+      if (epoch !== this.epoch || current?.meetingId !== meetingId) return false
+      return acceptAmbient(current, text, complete, turn, this.deps.now())
+    }
+    return request
+  }
+
   /** Starts the neutral automatic answer alongside the classifier when the ambient lane is free.
    *  Expiry, suspension, key and cooldown checks have already passed; nothing here consumes
    *  the cooldown or the ledger — only a promotion does. */
@@ -518,7 +534,10 @@ export class LiveAssistance {
     if (!c.reservation || !this.coverage.owns(c.reservation)) return
     const handle = this.speculation.begin(
       c.turn,
-      automaticAnswerRequest(snap, s, c.turn, asked, 'automatic', c.evidence),
+      this.guardedAnswer(
+        automaticAnswerRequest(snap, s, c.turn, asked, 'automatic', c.evidence),
+        c.turn,
+      ),
       this.coverage.lifecycle(c.reservation, () => this.unanswered.cover(asked)),
     )
     if (handle) this.afterRun(handle) // when it ends, a waiting candidate or next point may go
@@ -605,13 +624,16 @@ export class LiveAssistance {
     // to another participant (Answer every question), which is never published from one
     const request =
       snap &&
-      automaticAnswerRequest(
-        snap,
-        s,
+      this.guardedAnswer(
+        automaticAnswerRequest(
+          snap,
+          s,
+          c.turn,
+          asked,
+          c.addressee === 'other' ? 'reference' : 'automatic',
+          c.evidence,
+        ),
         c.turn,
-        asked,
-        c.addressee === 'other' ? 'reference' : 'automatic',
-        c.evidence,
       )
     // a speculation is published only when it is exactly this request; otherwise it is
     // discarded (freeing the lane) and this request starts in its place

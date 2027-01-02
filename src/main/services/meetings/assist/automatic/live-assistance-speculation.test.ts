@@ -49,6 +49,38 @@ it('dispatches Opus exactly once after acceptance with speculation enabled', asy
   t.assist.halt()
 })
 
+it('holds a promoted headline through the first newline and never withdraws it', async () => {
+  const t = speculating()
+  t.window.push({ speaker: -1, isUser: true, text: 'Check the quarterly forecast', tEndMs: 950 })
+  await otherTurn(t.assist, 'What is the Atlas budget?', 0, 1000)
+  const { req, d } = t.generations[0]
+  req.onDelta?.('**Review budget limits**')
+  await t.classify(0, t.question)
+  expect(events('speculation-promoted')).toHaveLength(1)
+  expect(t.events).toEqual([])
+  req.onDelta?.('\n')
+  expect(t.events.map((e) => e.kind)).toEqual(['start', 'delta'])
+  t.window.push({ speaker: -1, isUser: true, text: 'Review budget limits', tEndMs: 1000 })
+  req.onDelta?.('Details')
+  d.resolve('**Review budget limits**\nDetails')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(t.events.map((e) => e.kind)).toEqual(['start', 'delta', 'delta', 'done'])
+  expect(t.stored).toHaveLength(1)
+  t.assist.halt()
+})
+
+it('checks a single-line ordinary answer at completion', async () => {
+  const t = setup()
+  await otherTurn(t.assist, 'What is the Atlas budget?', 0, 1000)
+  await t.classify(0, t.question)
+  const { req, d } = t.generations[0]
+  t.window.push({ speaker: -1, isUser: true, text: 'Review budget limits', tEndMs: 1000 })
+  req.onDelta?.('Review budget limits')
+  d.resolve('Review budget limits')
+  await nothingLeaked(t)
+  t.assist.halt()
+})
+
 describe('frozen historical evidence', () => {
   it('promotes with identical evidence and does not wait for late retrieval', async () => {
     const t = setup(

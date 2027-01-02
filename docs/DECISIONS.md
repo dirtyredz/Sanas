@@ -239,6 +239,14 @@ resumes tree.
   with a JSON summary, or non-zero with one stderr line (shown sanitized, max 160 chars). The
   producer owns generation and also removes packs that dropped below interview.
 
+## 2027-01-02 - Ambient first publication
+
+Reject a repeated headline at three shared content terms and 60% coverage. Card #1099 also
+requires matching two of three terms in a labelled opening clause and folding doubled consonants
+in -ing forms. The narrower clause check keeps additional detail from masking a repeated opening.
+Use finalized speech and the existing candidate thresholds for a change of floor. Leave explicit
+requests and visible streams alone.
+
 ## 2027-01-02 - Opus waits for classification
 
 Only non-Opus models speculate. Meeting 83 discarded 49 of 57 early calls for a modeled
