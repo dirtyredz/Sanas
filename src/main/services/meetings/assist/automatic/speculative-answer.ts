@@ -29,7 +29,7 @@ import type {
 // speculation shows nothing and stores nothing; cooldown and ledger coverage are the
 // caller's, applied only to a promoted answer.
 //
-// Cost: every prefilter candidate classified while the ambient lane is free pays for one
+// Cost: Opus waits for acceptance. For other models every prefilter candidate classified while the ambient lane is free pays for one
 // answer call, including those the classifier then rejects. The started / promoted /
 // discarded diagnostics make that spend countable.
 
@@ -82,7 +82,7 @@ export class SpeculativeAnswer {
     request: SuggestionRequest,
     lifecycle?: SuggestionLifecycle,
   ): SpeculativeHandle | null {
-    if (this.pending) return null
+    if (this.pending || /opus/i.test(request.model)) return null
     const handle = this.runner.speculate(request, lifecycle)
     if (!handle) return null
     this.pending = { turn, request, handle }

@@ -1,3 +1,4 @@
+import { acceptAmbient } from '../suggestion/ambient-overlap'
 import { CoachPolicy } from '../../../assistant/coach/coach-policy'
 import { COACH_QUESTION_MS, latestQuestion } from '../../../turns/latest-question'
 import type { CompletedTurn, IdentityRole, TurnFinal } from '../../../turns/types'
@@ -180,14 +181,15 @@ export class CoachCoordinator {
     const runner = this.host.runner
     let handle: SuggestionHandle | null = null
     // the runner has already discarded the no-op; this is the "still current?" check
-    const accept = (): boolean => {
+    const accept = (text: string): boolean => {
       if (epoch !== this.host.epoch() || this.run !== handle || this.host.candidatePending())
         return false
       const current = this.host.snapshot()
       return (
         !!current &&
         current.contextRevision === snap.contextRevision &&
-        steeringRevision(current) === steeringRevision(snap)
+        steeringRevision(current) === steeringRevision(snap) &&
+        acceptAmbient(current, text, true) === true
       )
     }
     handle = runner.start(coachRequest(snap, s, input, accept, evidence))

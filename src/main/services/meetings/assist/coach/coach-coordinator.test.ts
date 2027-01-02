@@ -25,6 +25,16 @@ describe('live assistance: next point while the user talks', () => {
     t.assist.final(me(words(25), 10_000, 21_000))
   }
 
+  it('skips a point already spoken during generation', async () => {
+    const t = setup({ coachWhileTalking: true })
+    explain(t)
+    t.window.push({ speaker: -1, isUser: true, text: 'Audit every deployment', tEndMs: 990 })
+    t.generations[0].d.resolve('**Audit every deployment**')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.events).toEqual([])
+    expect(t.stored).toEqual([])
+  })
+
   it('is off by default', () => {
     const t = setup()
     explain(t)

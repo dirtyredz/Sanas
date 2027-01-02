@@ -4,6 +4,10 @@ _Capability inventory. Status: ✅ done · 🔨 in progress · 📋 planned · �
 
 ## Core loop
 
+Automatic Opus answers wait for classification. Automatic answers and next points skip
+headlines that repeat recent owner speech. Slow, still-hidden answers expire when someone
+else takes the floor. Explicit requests and already visible answers are unaffected.
+
 Initial automatic, typed and captured-screen answers share a compact prompt contract: a
 speakable lead, at most two supporting points, target 80 prose words excluding one runnable
 minimal code replacement. Missing personal facts are filled with a plausible first-person answer; improvised

@@ -266,8 +266,8 @@ export function answerNowRequest(
 }
 
 /** Request fields that do NOT make two requests a different prompt. `atMs` only stamps the
- *  stored suggestion's audio time; `accept` is a per-request closure (buffered requests only,
- *  never a speculation) that could never compare equal. Everything else, including
+ *  stored suggestion's audio time; `accept` is a per-request closure, excluded from equality.
+ *  Everything else, including
  *  `contextRevision` and `delivery`/`maxRetries` (provider behaviour), counts: a NEW field is
  *  compared by default, so a speculation can never be published for a request that differs
  *  in something nobody remembered to list. */

@@ -82,7 +82,13 @@ export function setup(
     log: () => undefined,
     now: () => Date.now(), // the same fake clock as the coordinator, for stage evidence
   })
-  const window: { speaker: number; isUser: boolean; text: string; tStartMs?: number }[] = []
+  const window: {
+    speaker: number
+    isUser: boolean
+    text: string
+    tStartMs?: number
+    tEndMs?: number
+  }[] = []
   const recent: string[] = []
   const told: ToldStory[] = []
   const assist = new LiveAssistance({

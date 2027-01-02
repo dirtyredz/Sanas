@@ -1,3 +1,4 @@
+import { acceptAmbient } from './ambient-overlap'
 import { AnswerCoverage } from './answers/answer-coverage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SuggestionEvent } from '@shared/types'
@@ -318,6 +319,82 @@ describe('suggestion runner: speculative answers', () => {
 
   const auto = (over: Partial<SuggestionRequest> = {}): SuggestionRequest =>
     answer({ allowNoop: true, ...over })
+
+  it('compares only the headline against timed recent owner speech', () => {
+    const line = { speaker: -1, isUser: true, text: 'Deploy stable builds', tEndMs: 1000 }
+    const snap = { atMs: 31000, window: [line] }
+    expect(acceptAmbient(snap, '**Deploy stable builds weekly safely**', false)).toBe('hold')
+    expect(acceptAmbient(snap, '**Deploy stable builds weekly safely**\n', false)).toBe(false)
+    expect(acceptAmbient(snap, 'Deploy stable builds weekly safely tomorrow', true)).toBe(true)
+    expect(acceptAmbient(snap, 'Check capacity\nDeploy stable builds', false)).toBe(true)
+    expect(acceptAmbient(snap, 'Deploy stable', true)).toBe(true)
+    for (const patch of [
+      { tEndMs: 999 },
+      { tEndMs: 31001 },
+      { tEndMs: undefined },
+      { isUser: false },
+    ]) {
+      expect(
+        acceptAmbient({ ...snap, window: [{ ...line, ...patch }] }, 'Deploy stable builds', false),
+      ).toBe(true)
+    }
+    line.text = 'Start shipping packages'
+    expect(
+      acceptAmbient(snap, 'First: ship priority packages, then review delivery schedules.', true),
+    ).toBe(false)
+  })
+
+  it('expires only after six seconds and a substantial change of floor', () => {
+    const turn = { endMs: 1000, speaker: 1, completedAt: 500 }
+    const line = { speaker: 2, isUser: false, text: 'Another person speaks', tEndMs: 1251 }
+    const allowed = (patch: Partial<typeof line>, now = 6501) =>
+      acceptAmbient(
+        { atMs: 9000, window: [{ ...line, ...patch }] },
+        'Fresh answer',
+        true,
+        turn,
+        now,
+      )
+    expect(allowed({}, 6500)).toBe(true)
+    expect(allowed({})).toBe(false)
+    expect(allowed({ speaker: -1, isUser: true })).toBe(false)
+    for (const patch of [
+      { speaker: 1 },
+      { speaker: -1 },
+      { tEndMs: 1250 },
+      { text: 'Good question' },
+    ]) {
+      expect(allowed(patch)).toBe(true)
+    }
+  })
+
+  it.each(['success', 'failure'])(
+    'keeps a rejected promotion hidden through provider %s',
+    async (end) => {
+      const t = harness()
+      const coverage = new AnswerCoverage(() => 0)
+      const question = { id: 1, channel: 0, text: 'Why?' }
+      const entry = coverage.reserve(7, [question], 'automatic', () => {})!
+      const published = vi.fn()
+      const accept = vi.fn((text: string) => (text.includes('\n') ? false : ('hold' as const)))
+      const run = t.runner.speculate(auto({ accept }), coverage.lifecycle(entry, published))!
+      const p = t.pending[0]
+      p.req.onDelta?.('Repeated')
+      expect(accept).not.toHaveBeenCalled()
+      expect(run.promote()).toBe(true)
+      p.req.onDelta?.(' headline\n')
+      accept.mockReturnValue('hold')
+      p.req.onDelta?.('later')
+      if (end === 'failure') p.reject(new Error('offline'))
+      else p.resolve('Repeated headline\nlater')
+      expect(await run.done).toBe('noop')
+      expect(accept).toHaveBeenCalledTimes(2)
+      expect(t.events).toEqual([])
+      expect(t.stored).toEqual([])
+      expect(published).not.toHaveBeenCalled()
+      expect(coverage.find(7, question)).toBeUndefined()
+    },
+  )
 
   it('records the prompt size of a discard cancelled before the provider reported usage', async () => {
     const latency = observeLatency()

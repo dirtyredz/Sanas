@@ -82,8 +82,8 @@ export interface SuggestionRequest extends SuggestionMetadata, LiveSuggestionTag
    *  shown or stored, and a streamed answer shows nothing until its text cannot be the
    *  no-op. Requested answers never decline. */
   allowNoop?: boolean
-  /** Buffered only: last-moment check that the result is still useful and current. */
-  accept?: (text: string) => boolean
+  /** Check before first visibility. A partial headline can wait for more text. */
+  accept?: (text: string, complete: boolean) => boolean | 'hold'
   /** Which reference sections and past-meeting snippets the builder included (source-pull.ts).
    *  Absent on More detail, which replays its source's prompt unchanged. */
   sourcePull?: SourcePull
@@ -271,10 +271,15 @@ export class SuggestionRunner {
     const controller = new AbortController()
     // what is visible so far; a speculation also waits on it, after its provider call,
     // until it is promoted or discarded
-    const gate = new RunPublication(!speculative, req.allowNoop, {
-      start: () => emit('start', ''),
-      delta: (text) => emit('delta', text),
-    })
+    const gate = new RunPublication(
+      !speculative,
+      req.allowNoop,
+      {
+        start: () => emit('start', ''),
+        delta: (text) => emit('delta', text),
+      },
+      req.accept,
+    )
     let sawText = false
     if (streamed) gate.reveal()
     const onDelta = (delta: string): void => {
@@ -312,7 +317,7 @@ export class SuggestionRunner {
         if (cancelled) return 'cancelled'
         // declined: nothing displayed, nothing persisted; the lane frees in `finally`
         if (req.allowNoop && !gate.shown && isNoSuggestion(text)) return 'noop'
-        if (!streamed && !(req.accept?.(text) ?? true)) return 'noop'
+        if (!gate.acceptFinal(text)) return 'noop'
         if (!text.trim()) {
           if (gate.shown) emit('error', 'No answer returned. Try again.')
           return 'noop'
@@ -325,6 +330,7 @@ export class SuggestionRunner {
       } catch (e) {
         if (!gate.published) return 'discarded' // never shown, so never an error card either
         if (cancelled) return 'cancelled'
+        if (gate.rejected) return 'noop'
         const timedOut = controller.signal.aborted
         if (streamed) {
           if (!timedOut) this.deps.log(`answer failed: ${e instanceof Error ? e.message : e}`)

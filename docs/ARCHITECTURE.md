@@ -183,12 +183,16 @@ Mic (getUserMedia, renderer)
   speculation (next bullet). Warm 2026-11-04 medians (Haiku 697 ms, Sonnet first token 1,182 ms)
   give a nominal ≈1.9 s on the endpoint path, but owner measurements are slower: treat it as
   nominal; the stage timing evidence below is how to find where the time goes.
+- Before first display, ambient cards compare the headline with owner finals ending in the last
+  30 seconds of audio. With recent speech, streamed answers wait for the first newline or completion.
+  After six seconds from turn close, an unseen answer also expires on a substantial later final
+  from the owner or a different known speaker. A rejection settles silently without coverage or storage.
 - **Speculative answer** (`assist/automatic/speculative-answer.ts`, `SuggestionRunner.speculate`): when the
-  classifier starts on a free ambient lane, the answer is built with the neutral automatic
+  classifier starts on a free ambient lane with a non-Opus answer model, the answer is built with the neutral automatic
   focus block (`answer-context/automatic-turn.ts`: one wording for all six accepted verdicts, never
   stating kind or addressee) and starts with it, **unpublished**: it owns the ambient lane and the meeting hold, but emits no event and
   stores nothing; deltas are buffered. On the verdict, the ordinary request is rebuilt from the
-  state at that moment with the same builder; the speculation is **promoted** (held text shown at once, then it streams
+  state at that moment with the same builder; the speculation is **promoted** (held text passes the first-publication check, then streams
   and persists like any answer) only if that request is the identical prompt (same
   window, told stories, grounding, carried questions, model). Otherwise it is
   **discarded** silently and the ordinary request starts: `none`, failures, `other` under Answer
