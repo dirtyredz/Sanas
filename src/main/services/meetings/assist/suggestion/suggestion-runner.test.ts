@@ -368,6 +368,26 @@ describe('suggestion runner: speculative answers', () => {
     }
   })
 
+  it('expires on a new ask from the original speaker, not a continuation', () => {
+    const turn = { endMs: 1000, speaker: 1, completedAt: 500 }
+    const allowed = (text: string, speaker = 1, now = 6501, tStartMs = 1100) =>
+      acceptAmbient(
+        { atMs: 9000, window: [{ speaker, isUser: false, text, tStartMs, tEndMs: 1251 }] },
+        'Fresh answer',
+        true,
+        turn,
+        now,
+      )
+    const ask = 'How would you test it?'
+    expect(allowed(ask)).toBe(false)
+    expect(allowed('Tell me about your last rollback')).toBe(false)
+    expect(allowed(ask, 1, 6500)).toBe(true)
+    expect(allowed(ask, -1)).toBe(true)
+    expect(allowed(ask, 1, 6501, 200)).toBe(true)
+    expect(allowed('and that applies to the release process too')).toBe(true)
+    expect(allowed('yeah okay right')).toBe(true)
+  })
+
   it.each(['success', 'failure'])(
     'keeps a rejected promotion hidden through provider %s',
     async (end) => {

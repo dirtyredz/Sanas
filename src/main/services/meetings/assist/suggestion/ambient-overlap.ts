@@ -1,4 +1,5 @@
 import { suggestionPlainText } from '@shared/suggestion/filler-marker'
+import { looksLikeResponseCandidate } from '../../../assistant/classifier/triggers'
 import { terms } from '../../../assistant/coach/coverage/catalog'
 import { headlineOf } from '../../../assistant/contracts/compact-contract'
 import type { CompletedTurn } from '../../../turns/types'
@@ -26,8 +27,13 @@ export function acceptAmbient(
       turn &&
       now - turn.completedAt > CANDIDATE_LIFETIME_MS &&
       line.tEndMs > turn.endMs + AFTER_TOLERANCE_MS &&
-      (line.isUser || (line.speaker >= 0 && line.speaker !== turn.speaker)) &&
-      line.text.trim().split(/\s+/).length >= USER_RESPONSE_MIN_WORDS
+      line.text.trim().split(/\s+/).length >= USER_RESPONSE_MIN_WORDS &&
+      (line.isUser ||
+        (line.speaker >= 0 &&
+          (line.speaker !== turn.speaker ||
+            // A final that began inside the turn may only be repeating the original ask.
+            ((line.tStartMs ?? 0) >= turn.endMs - AFTER_TOLERANCE_MS &&
+              looksLikeResponseCandidate(line.text)))))
     )
       return false
     if (line.isUser && snap.atMs - line.tEndMs <= 30_000 && line.text.trim()) speech.push(line.text)

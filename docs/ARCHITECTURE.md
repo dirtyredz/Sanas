@@ -178,15 +178,17 @@ Mic (getUserMedia, renderer)
   channels are independent.
 - **Latency paths (speech end → first readable answer):** a turn closes by endpoint
   (`endpointing=600`) + 150 ms grace; by UtteranceEnd (`utterance_end_ms=1000`, ≈1.15 s path); or by
-  the 1,800 ms fallback after the last ADVANCING receipt (not acoustic speech end). Then
-  max(classifier complete, answer first text) + IPC/paint; the classifier and answer overlap through
-  speculation (next bullet). Warm 2026-11-04 medians (Haiku 697 ms, Sonnet first token 1,182 ms)
+  the 1,800 ms fallback after the last ADVANCING receipt (not acoustic speech end). Then IPC/paint
+  follows the answer path. Opus is serial: classifier complete, then generation to first text.
+  Other models speculate (next bullets), so it is max(classifier complete, answer first text).
+  Headline holding (below) can delay first display on either path. Warm 2026-11-04 medians (Haiku 697 ms, Sonnet first token 1,182 ms)
   give a nominal ≈1.9 s on the endpoint path, but owner measurements are slower: treat it as
   nominal; the stage timing evidence below is how to find where the time goes.
 - Before first display, ambient cards compare the headline with owner finals ending in the last
   30 seconds of audio. With recent speech, streamed answers wait for the first newline or completion.
   After six seconds from turn close, an unseen answer also expires on a substantial later final
-  from the owner or a different known speaker. A rejection settles silently without coverage or storage.
+  from the owner or a different known speaker, or on a new question or request from the original
+  speaker (not a continuation, and not a final that began inside the turn). A rejection settles silently without coverage or storage.
 - **Speculative answer** (`assist/automatic/speculative-answer.ts`, `SuggestionRunner.speculate`): when the
   classifier starts on a free ambient lane with a non-Opus answer model, the answer is built with the neutral automatic
   focus block (`answer-context/automatic-turn.ts`: one wording for all six accepted verdicts, never

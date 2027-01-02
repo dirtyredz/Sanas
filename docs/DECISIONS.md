@@ -244,7 +244,8 @@ resumes tree.
 Reject a repeated headline at three shared content terms and 60% coverage. Card #1099 also
 requires matching two of three terms in a labelled opening clause and folding doubled consonants
 in -ing forms. The narrower clause check keeps additional detail from masking a repeated opening.
-Use finalized speech and the existing candidate thresholds for a change of floor. Leave explicit
+Use finalized speech and the existing candidate thresholds for a change of floor, including a new
+question or request from the original speaker (`looksLikeResponseCandidate`). Leave explicit
 requests and visible streams alone.
 
 ## 2027-01-02 - Opus waits for classification
