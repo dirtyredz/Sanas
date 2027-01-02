@@ -9,7 +9,7 @@ import {
   type MalformedShape,
 } from './classifier-verdict'
 
-export type { Addressee, ClassifierVerdict, ResponseKind } from './classifier-verdict'
+export type { Addressee, ResponseKind } from './classifier-verdict'
 
 // "Does this completed turn need a response from Me?" — one bounded, non-streaming call
 // through the AssistantProvider seam. It FAILS CLOSED: a timeout, cancellation, provider

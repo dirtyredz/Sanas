@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'backup-retention.ps1')
-. (Join-Path $PSScriptRoot 'backup-destination.ps1')
+. (Join-Path $PSScriptRoot 'cold-backup.ps1')
 function Write-OwnerLog([string]$Message) { Write-Output $Message }
+function Assert-SanasExited {}
 $fixture = [IO.DirectoryInfo]::new((Join-Path $PSScriptRoot "../../../.tmp/retention-$([guid]::NewGuid())"))
 $root = Join-Path $fixture.FullName 'AppData\Roaming\sanas-backups'
 function BackupPath([int]$id) { Join-Path $root ($id.ToString('x32')) }
@@ -35,15 +36,58 @@ try {
     }
   }
 
+  $data = Join-Path $fixture.FullName 'userdata'
+  [IO.Directory]::CreateDirectory("$data\sub") | Out-Null
+  Set-Content -LiteralPath "$data\sub\db" -Value 'fixture'
   $share = Join-Path $fixture.FullName 'share\SanasBackups'
   $local = Join-Path $fixture.FullName 'local\sanas-backups'
-  $made = New-SanasBackupFolder -Primary $share -Fallback $local
-  if ((Split-Path $made) -ne $share -or (Test-Path -LiteralPath $local)) { throw 'Reachable share not used' }
+  $made = New-SanasBackup -Source $data -Primary $share -Fallback $local
+  if ((Split-Path $made) -ne $share -or !(Test-Path -LiteralPath "$made.manifest.json") -or
+      (Test-Path -LiteralPath $local)) { throw 'Reachable share not used' }
+  $made = New-SanasBackup -Source $data -Primary $null -Fallback $local
+  if ($made -isnot [string] -or (Split-Path $made) -ne $local -or !(Test-Path -LiteralPath "$made.manifest.json")) {
+    throw 'Unset share did not back up locally'
+  }
   # A file where a folder should be stands in for an unreachable share.
   $blocked = Join-Path $fixture.FullName 'blocked'
   Set-Content -LiteralPath $blocked -Value 'x'
-  $made = New-SanasBackupFolder -Primary (Join-Path $blocked 'SanasBackups') -Fallback $local
+  $made = New-SanasBackup -Source $data -Primary (Join-Path $blocked 'SanasBackups') -Fallback $local
   if ($made -isnot [string] -or (Split-Path $made) -ne $local) { throw 'Unreachable share did not fall back' }
+
+  # The share accepts the folder, then fails a later write.
+  $flaky = Join-Path $fixture.FullName 'flaky\SanasBackups'
+  function Copy-Item([string]$LiteralPath, [string]$Destination) {
+    if ($Destination.StartsWith($flaky)) { throw [IO.IOException]::new('share dropped') }
+    Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination
+  }
+  $made = New-SanasBackup -Source $data -Primary $flaky -Fallback $local
+  if ((Split-Path $made) -ne $local -or !(Test-Path -LiteralPath "$made.manifest.json") -or
+      (Get-FileHash -LiteralPath "$made\sub\db").Hash -ne (Get-FileHash -LiteralPath "$data\sub\db").Hash) {
+    throw 'Failed share write did not produce a verified local backup'
+  }
+  if (@(Get-ChildItem -LiteralPath $flaky -Force).Count) { throw 'Partial share backup left behind' }
+
+  # A copy that does not match its source is fatal, with no second destination.
+  function Copy-Item([string]$LiteralPath, [string]$Destination) { Set-Content -LiteralPath $Destination -Value 'bad' }
+  $before = @(Get-ChildItem -LiteralPath $local -Force).Count
+  $failed = $false
+  try { New-SanasBackup -Source $data -Primary $flaky -Fallback $local | Out-Null } catch [IO.InvalidDataException] { $failed = $true }
+  if (!$failed -or @(Get-ChildItem -LiteralPath $local -Force).Count -ne $before) { throw 'Hash mismatch was not fatal' }
+
+  # An unreadable or vanished source aborts; it is not a share failure.
+  function Assert-SourceFatal([string]$Case) {
+    $failed = $false
+    try { New-SanasBackup -Source $data -Primary $share -Fallback $local | Out-Null } catch [IO.InvalidDataException] { $failed = $true }
+    if (!$failed -or @(Get-ChildItem -LiteralPath $local -Force).Count -ne $before) { throw "$Case source was not fatal" }
+  }
+  Remove-Item -LiteralPath Function:\Copy-Item
+  $lock = [IO.File]::Open("$data\sub\db", 'Open', 'Read', 'None')
+  try { Assert-SourceFatal 'Locked' } finally { $lock.Dispose() }
+  function Copy-Item([string]$LiteralPath, [string]$Destination) {
+    Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination
+    Remove-Item -LiteralPath $LiteralPath
+  }
+  Assert-SourceFatal 'Vanished'
 } finally {
   $junction = "$(BackupPath 10)\link"
   if ([IO.Directory]::Exists($junction)) { [IO.Directory]::Delete($junction) }

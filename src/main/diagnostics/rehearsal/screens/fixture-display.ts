@@ -1,7 +1,6 @@
 import { BrowserWindow, nativeImage, screen, type NativeImage } from 'electron'
 import { readFileSync } from 'node:fs'
 import {
-  captureDisplay,
   electronDesktop,
   type DesktopDeps,
   type CaptureDisplay,
@@ -204,6 +203,3 @@ export class RehearsalScreens {
     this.contentBounds = null
   }
 }
-
-// Keep the production deadline behavior testable without an Electron desktop.
-export { captureDisplay }

@@ -3,7 +3,7 @@ id: dk-5c3ccc49
 type: bug
 created: 2026-12-04
 status: verify
-since: 2026-12-29
+since: 2027-01-02
 area: window
 priority: P2
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzy
@@ -20,3 +20,9 @@ On-screen check 2027-01-02 (branch e2a57a8 vs main eff9eee), reproduced and pass
 - Before: header controls pass the caption area by 58-118px idle and 36-136px crowded at 1000-1100px; "Mock interview" wraps up to 1140px.
 - After: every control ends 12px left of the caption area at all widths, no label wraps, nav never overlaps the actions.
 Screenshots and results.json (untracked): .tmp/dk-5c3ccc49/ in the main checkout.
+
+## Notes
+
+### 2026-12-30T03:23:12.943Z · open · agent
+
+The header fix waits on branch work/dk-5c3ccc49/s1 (c941894) for an on-screen before/after check; it is not in this release.
