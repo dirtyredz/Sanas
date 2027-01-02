@@ -23,3 +23,16 @@ it('lets every header control take clicks instead of dragging the window', () =>
     expect.arrayContaining(['button', 'a', 'input', 'select']),
   )
 })
+
+it('sheds header content before a crowded window pushes it under the caption buttons', () => {
+  const hiddenFrom = (selector: string): number =>
+    Math.max(
+      ...[...css.matchAll(/@media \(max-width: (\d+)px\) \{([\s\S]*?)\r?\n\}/g)]
+        .filter(([, , body]) => body.includes(selector))
+        .map(([, width]) => Number(width)),
+    )
+  expect(hiddenFrom('.overlay-toggle .kbd')).toBeGreaterThan(hiddenFrom('.brand-name'))
+  expect(hiddenFrom('.brand-name')).toBeGreaterThan(hiddenFrom('.app-nav-label'))
+  expect(hiddenFrom('.app-nav-label')).toBeGreaterThan(900)
+  expect(rule('.app-header-actions')).toMatch(/flex-shrink:\s*0/)
+})
